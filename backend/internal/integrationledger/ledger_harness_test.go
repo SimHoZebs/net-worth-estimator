@@ -148,10 +148,10 @@ func ledgerSetup(t *testing.T, gmailService *gmail.Service) *ledgerWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	world.plan = api.New(world.ownerSC, api.Config{ReceiptSource: source, GmailService: gmailService, GmailFrontendBaseURL: "https://app.example"})
-	world.groups = groups.New(db, ledgerIssuer, groups.Config{})
-	world.sharing = sharing.New(db, ledgerIssuer, sharing.Config{})
-	world.inbox = inbox.New(db, ledgerIssuer, inbox.Config{})
+	world.groups = groups.New(db, ledgerIssuer)
+	world.sharing = sharing.New(db, ledgerIssuer)
+	world.inbox = inbox.New(db, ledgerIssuer)
+	world.plan = api.New(world.ownerSC, api.Config{ReceiptSource: source, GmailService: gmailService, GmailFrontendBaseURL: "https://app.example", Social: []api.SocialRegistrar{world.groups, world.sharing, world.inbox}})
 	// Apply every bank feed but the last: the pack repeats its final feed
 	// so the re-sync spec can prove the repeat adds nothing.
 	ledgerApplyFeeds(t, world, 0, len(world.pack.BankFeeds())-1)

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -33,7 +34,7 @@ func TestClaimedPendingVanishReleasesOccurrenceForReclaim(t *testing.T) {
 	// Claimed pending hold on the scheduled 2026-02-01 occurrence.
 	pending := types.Transaction{
 		Name:            "Rent",
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: &checking,
 		Amount:          autoClaimAmount("1000"),
 		PostedTime:      0,
@@ -41,9 +42,9 @@ func TestClaimedPendingVanishReleasesOccurrenceForReclaim(t *testing.T) {
 		Enabled:         false,
 		Pending:         true,
 	}
-	applyDirectives(t, database, []BankDirective{{Upsert: &BankUpsert{
+	applyDirectives(t, database, []store.BankDirective{{Upsert: &store.BankUpsert{
 		Transaction: pending,
-		Keys:        bankKeys(ProviderSimpleFIN, "bridge-prime", "hold1"),
+		Keys:        bankKeys(store.ProviderSimpleFIN, "bridge-prime", "hold1"),
 	}}})
 
 	loaded, err := database.LoadModel()
@@ -76,7 +77,7 @@ func TestClaimedPendingVanishReleasesOccurrenceForReclaim(t *testing.T) {
 	}
 
 	// The bank authorization vanishes.
-	if _, err := database.ApplySync(nil, []BankDirective{{Void: holdID}}); err != nil {
+	if _, err := database.ApplySync(nil, []store.BankDirective{{Void: holdID}}); err != nil {
 		t.Fatalf("void vanished hold: %v", err)
 	}
 	voidedModel, err := database.LoadModel()
@@ -148,7 +149,7 @@ func TestClaimedPendingVanishAllowsAutoClaimReclaim(t *testing.T) {
 
 	pending := types.Transaction{
 		Name:            "Rent",
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: &checking,
 		Amount:          autoClaimAmount("1000"),
 		PostedTime:      0,
@@ -156,9 +157,9 @@ func TestClaimedPendingVanishAllowsAutoClaimReclaim(t *testing.T) {
 		Enabled:         false,
 		Pending:         true,
 	}
-	applyDirectives(t, database, []BankDirective{{Upsert: &BankUpsert{
+	applyDirectives(t, database, []store.BankDirective{{Upsert: &store.BankUpsert{
 		Transaction: pending,
-		Keys:        bankKeys(ProviderSimpleFIN, "bridge-prime", "hold1"),
+		Keys:        bankKeys(store.ProviderSimpleFIN, "bridge-prime", "hold1"),
 	}}})
 	loaded, err := database.LoadModel()
 	if err != nil || len(loaded.Transactions) != 1 {
@@ -173,12 +174,12 @@ func TestClaimedPendingVanishAllowsAutoClaimReclaim(t *testing.T) {
 	}
 
 	// The claimed hold vanishes; then a fresh matching bank row arrives.
-	if _, err := database.ApplySync(nil, []BankDirective{{Void: holdID}}); err != nil {
+	if _, err := database.ApplySync(nil, []store.BankDirective{{Void: holdID}}); err != nil {
 		t.Fatalf("void vanished hold: %v", err)
 	}
 	fresh := types.Transaction{
 		Name:            "Rent",
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: &checking,
 		Amount:          autoClaimAmount("1000"),
 		PostedTime:      0,
@@ -186,9 +187,9 @@ func TestClaimedPendingVanishAllowsAutoClaimReclaim(t *testing.T) {
 		Enabled:         false,
 		Pending:         true,
 	}
-	if _, err := database.ApplySync(nil, []BankDirective{{Upsert: &BankUpsert{
+	if _, err := database.ApplySync(nil, []store.BankDirective{{Upsert: &store.BankUpsert{
 		Transaction: fresh,
-		Keys:        bankKeys(ProviderSimpleFIN, "bridge-prime", "hold2"),
+		Keys:        bankKeys(store.ProviderSimpleFIN, "bridge-prime", "hold2"),
 	}}}); err != nil {
 		t.Fatalf("fresh row sync: %v", err)
 	}

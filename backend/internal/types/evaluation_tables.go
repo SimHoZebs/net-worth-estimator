@@ -125,7 +125,10 @@ var evaluationKindWireTypes = map[string]evaluationWireTypes{}
 // for the OpenAPI table schemas. Incomplete declarations are ignored so
 // test-local definitions never shadow a shipped kind.
 func RegisterEvaluationKindWireTypes(kind string, config, deterministic, probabilistic reflect.Type) {
-	if config == nil || deterministic == nil || probabilistic == nil {
+	// A nil probabilistic type is a complete declaration for kinds that
+	// never accumulate stochastically: their envelopes always carry a
+	// null probabilistic payload (see evaluationResultKindSchema).
+	if config == nil || deterministic == nil {
 		return
 	}
 	evaluationKindWireTypes[kind] = evaluationWireTypes{
@@ -250,6 +253,16 @@ func evaluationInstanceKindSchema(registry huma.Registry, wire evaluationWireTyp
 	}
 }
 
+// probabilisticKindSchema describes one kind's probabilistic payload.
+// Kinds without a probabilistic type never produce one, so the field is
+// exactly null; the envelope field itself stays present and nullable.
+func probabilisticKindSchema(registry huma.Registry, probabilistic reflect.Type) *huma.Schema {
+	if probabilistic == nil {
+		return &huma.Schema{Type: huma.TypeNull}
+	}
+	return nullableRefSchema(registry, probabilistic)
+}
+
 func evaluationResultKindSchema(registry huma.Registry, wire evaluationWireTypes) *huma.Schema {
 	return &huma.Schema{
 		Type:                 huma.TypeObject,
@@ -265,7 +278,7 @@ func evaluationResultKindSchema(registry huma.Registry, wire evaluationWireTypes
 				},
 			},
 			"deterministic": nullableRefSchema(registry, wire.deterministic),
-			"probabilistic": nullableRefSchema(registry, wire.probabilistic),
+			"probabilistic": probabilisticKindSchema(registry, wire.probabilistic),
 			"diagnostics": {
 				Type:     huma.TypeArray,
 				Nullable: true,

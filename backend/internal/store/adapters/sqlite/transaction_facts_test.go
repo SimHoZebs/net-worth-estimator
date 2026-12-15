@@ -20,9 +20,9 @@ func seedSourceFacts(t *testing.T, scoped store.Store, accountID, bankID, payee,
 		Payee:       payee,
 		Metadata:    map[string]string{"merchant_name": merchant},
 	}
-	applyDirectives(t, scoped, []BankDirective{categoryUpsertDirective(
+	applyDirectives(t, scoped, []store.BankDirective{categoryUpsertDirective(
 		bankSeedTransaction("Editable name", accountID, "12.00", false),
-		ProviderSimpleFIN, "bridge", bankID, facts,
+		store.ProviderSimpleFIN, "bridge", bankID, facts,
 	)})
 	model, err := scoped.LoadModel()
 	if err != nil || len(model.Transactions) != 1 {

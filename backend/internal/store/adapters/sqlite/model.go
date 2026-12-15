@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -173,6 +174,11 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 			}
 		}
 	}
+	// Preserved accounts are stored rows kept only because synced rows
+	// still reference them; their stored provenance is restored after
+	// creation below (creation helpers force owner provenance, which is
+	// right for document accounts but must not rewrite preserved rows).
+	preservedIDs := map[string]struct{}{}
 	preserveAccount := func(id string) {
 		if _, ok := accountIDs[id]; ok || storedModel == nil {
 			return
@@ -180,6 +186,7 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 		if account, ok := storedByID[id]; ok {
 			accounts = append(accounts, account)
 			accountIDs[id] = struct{}{}
+			preservedIDs[id] = struct{}{}
 		}
 	}
 	for _, checkpoint := range syncedCheckpoints {
@@ -196,25 +203,26 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 	if err := deleteModelRows(tx); err != nil {
 		return err
 	}
+	// The row creates below claim IDs in entity_ids like the reviewed
+	// import helpers do; clear the stale claims of the deleted rows
+	// first (ImportModel re-derives the registry from the tables later in
+	// the same transaction, before commit, so nothing is lost).
+	if _, err := tx.Exec(`DELETE FROM entity_ids WHERE user_id = ?`); err != nil {
+		return fmt.Errorf("clear entity ids: %w", err)
+	}
 	// Model replacement re-keys owner rows, so cached stream membership
 	// cannot survive: force a full rebuild on the next worker pass.
 	if _, err := tx.Exec(`DELETE FROM analysis_payment_streams WHERE user_id = ?`); err != nil {
 		return err
 	}
 
-	position := 0
-	for _, account := range accounts {
-		minBalance := valueOr(account.MinBalance, types.NoFloor)
-		maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
-		color := nullable(account.Color)
-		if _, err := tx.Exec(
-			`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, kind_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, ?)`,
-			account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.KindSource), boolToInt(account.Enabled),
-		); err != nil {
-			return fmt.Errorf("insert account %s: %w", account.ID, err)
-		}
-		position++
-	}
+	// Accounts go through the same creation helper reviewed import and
+	// manual creation use, so seeded rows carry the same provenance:
+	// statement closing day and its source from the account, and kind
+	// source forced to owner (a document cannot forge system). Accounts
+	// claimed as components of a two-component display stay display-less,
+	// exactly as before; every other account gets its passthrough or
+	// authored display from the helper.
 	claimed := map[string]bool{}
 	for _, account := range accounts {
 		if account.Display != nil && len(account.Display.Components) == 2 {
@@ -224,14 +232,18 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 		}
 	}
 	for _, account := range accounts {
-		if account.Display == nil && !claimed[account.ID] {
-			account.Display = types.PassthroughDisplay(account.ID, account.Name)
-		}
-		if account.Display == nil {
-			continue
-		}
-		if err := saveAccountDisplay(tx, account); err != nil {
+		if account.Display == nil && claimed[account.ID] {
+			created := account
+			if err := insertAccountTx(tx, &created); err != nil {
+				return err
+			}
+		} else if err := createAccountTx(tx, account); err != nil {
 			return err
+		}
+		if _, preserved := preservedIDs[account.ID]; preserved {
+			if _, err := tx.Exec(`UPDATE accounts SET kind_source = ? WHERE id = ? AND user_id = ?`, nullable(storedByID[account.ID].KindSource), account.ID); err != nil {
+				return fmt.Errorf("restore preserved account %s provenance: %w", account.ID, err)
+			}
 		}
 	}
 	if _, err := remergeCheckpoints(tx, model.Checkpoints, syncedCheckpoints, 0); err != nil {
@@ -240,8 +252,8 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 	if _, err := remergeTransactions(tx, model.Transactions, syncedTransactions, 0); err != nil {
 		return err
 	}
-	for position, purchase := range model.PlannedPurchases {
-		if err := insertPlannedPurchase(tx, position, purchase); err != nil {
+	for _, purchase := range model.PlannedPurchases {
+		if err := createPlannedPurchaseTx(tx, purchase); err != nil {
 			return err
 		}
 	}
@@ -256,16 +268,33 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 	if err := restoreAnalysis(); err != nil {
 		return err
 	}
-	position = 0
 	for _, rule := range model.Schedules {
-		if err := insertRule(tx, position, &rule); err != nil {
+		if err := createScheduleTx(tx, rule); err != nil {
 			return err
 		}
-		position++
 	}
 	for _, kind := range types.EvaluationTypeOrder {
-		if err := saveEvaluationTable(tx, kind, evaluationRowsOf(model.Evaluations.Rows[kind])); err != nil {
-			return err
+		for _, item := range model.Evaluations.Rows[kind] {
+			// Seed writes evaluation configs verbatim like the row
+			// writers do; unlike reviewed import it does not re-validate
+			// them, so a stored model always round-trips through a
+			// reseed. Only the object shape is required, which every
+			// loadable config already has.
+			config := map[string]any{}
+			if item.Config != nil {
+				raw, err := json.Marshal(item.Config)
+				if err != nil {
+					return fmt.Errorf("marshal evaluation %s config: %w", item.InstanceID, err)
+				}
+				if err := json.Unmarshal(raw, &config); err != nil {
+					return fmt.Errorf("evaluation %s config must be a JSON object", item.InstanceID)
+				}
+			}
+			if err := createEvaluationTx(tx, store.EvaluationUpdate{
+				Type: kind, InstanceID: item.InstanceID, Name: item.Name, Enabled: item.Enabled, Config: config,
+			}); err != nil {
+				return err
+			}
 		}
 	}
 	if err := savePaymentTerms(tx, model.PaymentTerms); err != nil {
@@ -313,7 +342,7 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id)
 		 VALUES (?,?,?,?,?,?,?,?,?,?, ?)`,
 		transaction.ID, transaction.Name, nullable(transaction.SourceAccountID), string(destinationsJSON), string(amountJSON),
-		transaction.PostedTime, transaction.TransactionTime, source, boolToInt(source != SourceUser && transaction.Pending), boolToInt(transaction.Void),
+		transaction.PostedTime, transaction.TransactionTime, source, boolToInt(source != store.SourceUser && transaction.Pending), boolToInt(transaction.Void),
 	); err != nil {
 		return fmt.Errorf("insert transaction %s: %w", transaction.ID, err)
 	}
@@ -321,7 +350,7 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 	// force an unclaimed pending bank row disabled here (mirroring
 	// upsertClaimTx below, which enables a claimed one), so the sim row
 	// never stores enabled-without-a-claim from a verbatim restore.
-	if source != SourceUser && transaction.Pending && transaction.Claim == nil {
+	if source != store.SourceUser && transaction.Pending && transaction.Claim == nil {
 		transaction.Enabled = false
 	}
 	if _, err := tx.Exec(
@@ -341,7 +370,7 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 			return fmt.Errorf("insert transaction claim %s: %w", transaction.ID, err)
 		}
 	}
-	// Group-share discovery stays consistent in the same write: every
+	// store.Group-share discovery stays consistent in the same write: every
 	// insert path (owner create, rule conversion, bank sync, seed import)
 	// funnels here, so late-imported and backdated rows qualify exactly
 	// like pre-existing ones with no extra review step.

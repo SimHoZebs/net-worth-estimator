@@ -17,10 +17,10 @@ func TestEvaluationKindSchemasArePerKind(t *testing.T) {
 	registry := huma.NewMapRegistry("#/components/schemas/", huma.DefaultSchemaNamer)
 	want := map[string][3]string{
 		types.EvaluationTypeFinancialIndependence:  {"FIPlan", "FIAnalysisResult", "FIProbabilisticResult"},
-		types.EvaluationTypeNetWorthThreshold:      {"NetWorthThresholdConfig", "ReachedDatePathResult", "ReachedDateProbabilisticResult"},
-		types.EvaluationTypeAccountBalance:         {"AccountBalanceConfig", "ReachedDatePathResult", "ReachedDateProbabilisticResult"},
-		types.EvaluationTypeTransactionFulfillment: {"TransactionFulfillmentConfig", "TransactionFulfillmentPathResult", "TransactionFulfillmentProbabilisticResult"},
-		types.EvaluationTypeCycleFulfillment:       {"CycleFulfillmentConfig", "CycleFulfillmentPathResult", "CycleFulfillmentProbabilisticResult"},
+		types.EvaluationTypeNetWorthThreshold:      {"NetWorthThresholdConfig", "ReachedDatePathResult", ""},
+		types.EvaluationTypeAccountBalance:         {"AccountBalanceConfig", "ReachedDatePathResult", ""},
+		types.EvaluationTypeTransactionFulfillment: {"TransactionFulfillmentConfig", "TransactionFulfillmentPathResult", ""},
+		types.EvaluationTypeCycleFulfillment:       {"CycleFulfillmentConfig", "CycleFulfillmentPathResult", ""},
 	}
 	tables := types.EvaluationTables{}.TransformSchema(registry, nil)
 	results := types.EvaluationResultTables{}.TransformSchema(registry, nil)
@@ -42,6 +42,14 @@ func TestEvaluationKindSchemasArePerKind(t *testing.T) {
 			"probabilistic": names[2],
 		} {
 			schema := resultItems.Properties[prop]
+			if wantName == "" {
+				// Kinds that never accumulate carry an exactly-null
+				// probabilistic payload.
+				if schema.Type != huma.TypeNull {
+					t.Fatalf("%s %s schema = %+v, want exactly null", kind, prop, schema)
+				}
+				continue
+			}
 			if len(schema.AnyOf) != 2 || schema.AnyOf[1].Type != huma.TypeNull ||
 				!strings.Contains(schema.AnyOf[0].Ref, wantName) {
 				t.Fatalf("%s %s schema = %+v, want nullable ref to %s", kind, prop, schema, wantName)

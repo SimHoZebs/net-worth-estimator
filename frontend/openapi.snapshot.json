@@ -1939,33 +1939,6 @@
 				],
 				"type": "object"
 			},
-			"CycleFulfillmentProbabilisticResult": {
-				"additionalProperties": false,
-				"properties": {
-					"runCount": {
-						"format": "int64",
-						"type": "integer"
-					},
-					"spentPercentiles": {
-						"$ref": "#/components/schemas/PercentileBands"
-					},
-					"withinBudgetProbability": {
-						"format": "double",
-						"type": "number"
-					},
-					"withinBudgetRunCount": {
-						"format": "int64",
-						"type": "integer"
-					}
-				},
-				"required": [
-					"runCount",
-					"spentPercentiles",
-					"withinBudgetProbability",
-					"withinBudgetRunCount"
-				],
-				"type": "object"
-			},
 			"Delete-amount-presetResponse": {
 				"additionalProperties": false,
 				"properties": {
@@ -2450,14 +2423,7 @@
 									"type": "string"
 								},
 								"probabilistic": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/ReachedDateProbabilisticResult"
-										},
-										{
-											"type": "null"
-										}
-									]
+									"type": "null"
 								},
 								"status": {
 									"enum": [
@@ -2504,14 +2470,7 @@
 									"type": "string"
 								},
 								"probabilistic": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/CycleFulfillmentProbabilisticResult"
-										},
-										{
-											"type": "null"
-										}
-									]
+									"type": "null"
 								},
 								"status": {
 									"enum": [
@@ -2612,14 +2571,7 @@
 									"type": "string"
 								},
 								"probabilistic": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/ReachedDateProbabilisticResult"
-										},
-										{
-											"type": "null"
-										}
-									]
+									"type": "null"
 								},
 								"status": {
 									"enum": [
@@ -2666,14 +2618,7 @@
 									"type": "string"
 								},
 								"probabilistic": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/TransactionFulfillmentProbabilisticResult"
-										},
-										{
-											"type": "null"
-										}
-									]
+									"type": "null"
 								},
 								"status": {
 									"enum": [
@@ -5358,33 +5303,6 @@
 				"required": ["paymentTerms"],
 				"type": "object"
 			},
-			"PercentileBands": {
-				"additionalProperties": false,
-				"properties": {
-					"p10": {
-						"format": "double",
-						"type": "number"
-					},
-					"p25": {
-						"format": "double",
-						"type": "number"
-					},
-					"p50": {
-						"format": "double",
-						"type": "number"
-					},
-					"p75": {
-						"format": "double",
-						"type": "number"
-					},
-					"p90": {
-						"format": "double",
-						"type": "number"
-					}
-				},
-				"required": ["p10", "p25", "p50", "p75", "p90"],
-				"type": "object"
-			},
 			"PinnedEvaluationsInputBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -6127,31 +6045,6 @@
 					}
 				},
 				"required": ["firstReachedDate", "reached"],
-				"type": "object"
-			},
-			"ReachedDateProbabilisticResult": {
-				"additionalProperties": false,
-				"properties": {
-					"medianReachedDate": {
-						"type": ["string", "null"]
-					},
-					"p10ReachedDate": {
-						"type": ["string", "null"]
-					},
-					"p90ReachedDate": {
-						"type": ["string", "null"]
-					},
-					"probability": {
-						"format": "double",
-						"type": "number"
-					}
-				},
-				"required": [
-					"medianReachedDate",
-					"p10ReachedDate",
-					"p90ReachedDate",
-					"probability"
-				],
 				"type": "object"
 			},
 			"Receipt": {
@@ -9819,33 +9712,6 @@
 					"realizedAmount",
 					"requestedAmount",
 					"unfulfilledAmount"
-				],
-				"type": "object"
-			},
-			"TransactionFulfillmentProbabilisticResult": {
-				"additionalProperties": false,
-				"properties": {
-					"fulfilledRunCount": {
-						"format": "int64",
-						"type": "integer"
-					},
-					"fullFulfillmentProbability": {
-						"format": "double",
-						"type": "number"
-					},
-					"runCount": {
-						"format": "int64",
-						"type": "integer"
-					},
-					"unfulfilledAmountPercentiles": {
-						"$ref": "#/components/schemas/PercentileBands"
-					}
-				},
-				"required": [
-					"fulfilledRunCount",
-					"fullFulfillmentProbability",
-					"runCount",
-					"unfulfilledAmountPercentiles"
 				],
 				"type": "object"
 			},

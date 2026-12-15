@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,13 +19,13 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-// The production router carries ReadOnly at two levels (the api-level
-// middleware and each social handler). Social operations opt out of the
-// middleware and enforce the switch in their handlers, so a locked
-// write through api.New returns the handler's legacy detail rather than
-// the generic "server is read-only" middleware problem. The
-// counts-only sharing preview persists nothing and stays available in
-// read-only mode, as it was under the mux handlers.
+// The read-only middleware enforces the kill switch on every write
+// operation, social writes included, rendering each social operation's
+// registered legacy detail rather than the generic "server is
+// read-only" middleware problem. The counts-only sharing preview
+// persists nothing, registers as compute, and stays available in
+// read-only mode. A user without write permission is rejected the same
+// way, in the social shape.
 func TestSocialReadOnlyThroughAPIRouter(t *testing.T) {
 	const issuer = "https://issuer.test"
 	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "social-readonly.db"))
@@ -43,9 +44,9 @@ func TestSocialReadOnlyThroughAPIRouter(t *testing.T) {
 	handler := api.New(apitest.OpenStore(t), api.Config{
 		ReadOnly: true,
 		Social: []api.SocialRegistrar{
-			groups.New(database, issuer, groups.Config{ReadOnly: true}),
-			sharing.New(database, issuer, sharing.Config{ReadOnly: true}),
-			inbox.New(database, issuer, inbox.Config{ReadOnly: true}),
+			groups.New(database, issuer),
+			sharing.New(database, issuer),
+			inbox.New(database, issuer),
 		},
 	})
 	do := func(method, target, body string) *httptest.ResponseRecorder {
@@ -82,6 +83,32 @@ func TestSocialReadOnlyThroughAPIRouter(t *testing.T) {
 				t.Fatalf("problem = %+v, want legacy handler detail %q (not the generic middleware detail)", problem, route.detail)
 			}
 		})
+	}
+
+	// A social write by a user without write permission is rejected by
+	// the same middleware, in the social problem shape.
+	noWrite := api.New(apitest.OpenStore(t), api.Config{
+		CanWrite: func(context.Context) bool { return false },
+		Social:   []api.SocialRegistrar{groups.New(database, issuer)},
+	})
+	request := httptest.NewRequest(http.MethodPost, "/v1/groups", strings.NewReader(`{"name":"x"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request = request.WithContext(identity.PrincipalContext(request.Context(), authcontract.Principal{Subject: "alice", Name: "alice"}))
+	response := httptest.NewRecorder()
+	noWrite.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("social write without permission = %d, want 403, body %s", response.Code, response.Body.String())
+	}
+	var denied struct {
+		Status int    `json:"status"`
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &denied); err != nil {
+		t.Fatalf("decode permission problem: %v, body %s", err, response.Body.String())
+	}
+	if denied.Status != http.StatusForbidden || denied.Title != "Forbidden" || denied.Detail != "Write permission is required" {
+		t.Fatalf("permission problem = %+v, want social-shaped write-permission problem", denied)
 	}
 
 	preview := do(http.MethodPost, "/v1/shared/policies/"+group.ID+"/preview", `{"accountIds":[]}`)

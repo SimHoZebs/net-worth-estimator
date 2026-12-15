@@ -23,8 +23,8 @@ func TestApplySyncDirtiesProjectionAtomically(t *testing.T) {
 	if _, _, served, err := database.ReadDeterministicProjection(state.ID, state.Revision); err != nil || !served {
 		t.Fatalf("clean projection not readable before sync: served=%v err=%v", served, err)
 	}
-	summary, err := database.ApplySync([]SyncCheckpoint{{
-		AccountID: "checking", Balance: 500, Source: SourceBankSync, Provider: ProviderSimpleFIN, ObservedAt: 1785628800,
+	summary, err := database.ApplySync([]store.SyncCheckpoint{{
+		AccountID: "checking", Balance: 500, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785628800,
 	}}, nil)
 	if err != nil || summary.CheckpointsInserted != 1 {
 		t.Fatalf("sync = %+v, err %v", summary, err)
@@ -54,14 +54,14 @@ func TestApplySyncObservationOnlyKeepsProjectionClean(t *testing.T) {
 	if err != nil || !published {
 		t.Fatalf("publish = %v %v", published, err)
 	}
-	summary, err := database.ApplySync(nil, []BankDirective{{Observe: &BankObservation{
-		Keys:  bankKeys(ProviderSimpleFIN, "bridge-checking", "unknown"),
+	summary, err := database.ApplySync(nil, []store.BankDirective{{Observe: &store.BankObservation{
+		Keys:  bankKeys(store.ProviderSimpleFIN, "bridge-checking", "unknown"),
 		Facts: types.TransactionFacts{Description: "observe", Amount: "1", Currency: "USD"},
 	}}})
 	if err != nil {
 		t.Fatalf("observe sync: %v", err)
 	}
-	if summary != (SyncApplySummary{}) {
+	if summary != (store.SyncApplySummary{}) {
 		t.Fatalf("observe sync counted: %+v", summary)
 	}
 	after, err := database.GetProjectionState()
@@ -79,8 +79,8 @@ func TestApplySyncObservationOnlyKeepsProjectionClean(t *testing.T) {
 func TestDeleteSyncCheckpointsDirtiesProjectionAtomically(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "checking")
-	summary, err := database.ApplySync([]SyncCheckpoint{{
-		AccountID: "checking", Balance: 500, Source: SourceBankSync, Provider: ProviderSimpleFIN, ObservedAt: 1785628800,
+	summary, err := database.ApplySync([]store.SyncCheckpoint{{
+		AccountID: "checking", Balance: 500, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785628800,
 	}}, nil)
 	if err != nil || summary.CheckpointsInserted != 1 {
 		t.Fatalf("seed sync = %+v, err %v", summary, err)
@@ -100,8 +100,8 @@ func TestDeleteSyncCheckpointsDirtiesProjectionAtomically(t *testing.T) {
 	if _, _, served, err := database.ReadDeterministicProjection(state.ID, cleanRevision); err != nil || !served {
 		t.Fatalf("clean projection not readable before delete: served=%v err=%v", served, err)
 	}
-	deleted, err := database.DeleteSyncCheckpoints([]SyncCheckpointKey{{
-		AccountID: "checking", ObservedAt: 1785628800, Provider: ProviderSimpleFIN,
+	deleted, err := database.DeleteSyncCheckpoints([]store.SyncCheckpointKey{{
+		AccountID: "checking", ObservedAt: 1785628800, Provider: store.ProviderSimpleFIN,
 	}})
 	if err != nil || deleted != 1 {
 		t.Fatalf("delete = %d, err %v", deleted, err)
@@ -121,15 +121,15 @@ func TestDeleteSyncCheckpointsDirtiesProjectionAtomically(t *testing.T) {
 func TestApplySyncUnchangedLeavesProjectionCurrent(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "checking")
-	checkpoint := SyncCheckpoint{
-		AccountID: "checking", Balance: 500, Source: SourceBankSync, Provider: ProviderSimpleFIN, ObservedAt: 1785628800,
+	checkpoint := store.SyncCheckpoint{
+		AccountID: "checking", Balance: 500, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785628800,
 	}
-	if summary, err := database.ApplySync([]SyncCheckpoint{checkpoint}, nil); err != nil || summary.CheckpointsInserted != 1 {
+	if summary, err := database.ApplySync([]store.SyncCheckpoint{checkpoint}, nil); err != nil || summary.CheckpointsInserted != 1 {
 		t.Fatalf("seed sync = %+v, err %v", summary, err)
 	}
 	_, cleanRevision := publishCleanProjection(t, database)
 
-	summary, err := database.ApplySync([]SyncCheckpoint{checkpoint}, nil)
+	summary, err := database.ApplySync([]store.SyncCheckpoint{checkpoint}, nil)
 	if err != nil {
 		t.Fatalf("repeat sync: %v", err)
 	}
@@ -151,8 +151,8 @@ func TestApplySyncUnchangedLeavesProjectionCurrent(t *testing.T) {
 func TestApplySyncVoidOnlyDirtiesProjection(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
-	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", true), ProviderSimpleFIN, "bridge-prime", "pend1")
-	if first := applyDirectives(t, database, []BankDirective{upsert}); first.PendingInserted != 1 {
+	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", true), store.ProviderSimpleFIN, "bridge-prime", "pend1")
+	if first := applyDirectives(t, database, []store.BankDirective{upsert}); first.PendingInserted != 1 {
 		t.Fatalf("seed hold = %+v", first)
 	}
 	loaded, err := database.LoadModel()
@@ -175,7 +175,7 @@ func TestApplySyncVoidOnlyDirtiesProjection(t *testing.T) {
 	}
 	_, cleanRevision := publishCleanProjection(t, database)
 
-	summary, err := database.ApplySync(nil, []BankDirective{{Void: holdID}})
+	summary, err := database.ApplySync(nil, []store.BankDirective{{Void: holdID}})
 	if err != nil {
 		t.Fatalf("void sync: %v", err)
 	}
@@ -197,14 +197,14 @@ func TestApplySyncAutoClaimSweepDirtiesExactlyOnce(t *testing.T) {
 	checking := "checking"
 	settled := types.Transaction{
 		Name:            "Rent",
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: &checking,
 		Amount:          autoClaimAmount("1000"),
 		PostedTime:      autoClaimNoon("2026-03-01"),
 		TransactionTime: autoClaimNoon("2026-03-01"),
 		Enabled:         true,
 	}
-	if summary, err := database.ApplySync(nil, []BankDirective{bankUpsertDirective(settled, ProviderSimpleFIN, "bridge-checking", "post-mar")}); err != nil || summary.SettledInserted != 1 {
+	if summary, err := database.ApplySync(nil, []store.BankDirective{bankUpsertDirective(settled, store.ProviderSimpleFIN, "bridge-checking", "post-mar")}); err != nil || summary.SettledInserted != 1 {
 		t.Fatalf("seed settled = %+v, err %v", summary, err)
 	}
 	if _, err := database.CreateSchedule(autoClaimSchedule("rent", "checking")); err != nil {
@@ -213,7 +213,7 @@ func TestApplySyncAutoClaimSweepDirtiesExactlyOnce(t *testing.T) {
 	_, cleanRevision := publishCleanProjection(t, database)
 
 	// A write-free sync whose sweep claims the seeded row bumps once.
-	if summary, err := database.ApplySync(nil, nil); err != nil || summary != (SyncApplySummary{}) {
+	if summary, err := database.ApplySync(nil, nil); err != nil || summary != (store.SyncApplySummary{}) {
 		t.Fatalf("sweep-only sync = %+v, err %v", summary, err)
 	}
 	afterSweep, err := database.GetProjectionState()
@@ -236,7 +236,7 @@ func TestApplySyncAutoClaimSweepDirtiesExactlyOnce(t *testing.T) {
 	next := settled
 	next.PostedTime = autoClaimNoon("2026-04-01")
 	next.TransactionTime = autoClaimNoon("2026-04-01")
-	if summary, err := database.ApplySync(nil, []BankDirective{bankUpsertDirective(next, ProviderSimpleFIN, "bridge-checking", "post-apr")}); err != nil || summary.SettledInserted != 1 {
+	if summary, err := database.ApplySync(nil, []store.BankDirective{bankUpsertDirective(next, store.ProviderSimpleFIN, "bridge-checking", "post-apr")}); err != nil || summary.SettledInserted != 1 {
 		t.Fatalf("insert sync = %+v, err %v", summary, err)
 	}
 	afterInsert, err := database.GetProjectionState()

@@ -68,7 +68,7 @@ func TestPassthroughProvisionedOnSync(t *testing.T) {
 	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]SyncProvision{{BridgeID: "b1", Name: "Synced", Currency: "USD"}})
+	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{{BridgeID: "b1", Name: "Synced", Currency: "USD"}})
 	if err != nil {
 		t.Fatal(err)
 	}

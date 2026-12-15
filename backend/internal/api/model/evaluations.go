@@ -24,9 +24,9 @@ func instanceIDOf(instance types.EvaluationInstance[types.JsonValue]) string {
 	return instance.InstanceID
 }
 
-func (s *handler) createEvaluation(_ context.Context, input *evaluationInput) (*evaluationOutput, error) {
+func (s *handler) createEvaluation(ctx context.Context, input *evaluationInput) (*evaluationOutput, error) {
 	item := input.Body
-	row, issues, saved, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.Evaluations.SetTable(item.Type, replaceByID(model.Evaluations.Rows[item.Type], item.InstanceID, instanceIDOf, evalToInstance(item)))
 	}, func() (store.EvaluationUpdate, error) {
 		return s.store.CreateEvaluation(item)
@@ -37,13 +37,13 @@ func (s *handler) createEvaluation(_ context.Context, input *evaluationInput) (*
 	return &evaluationOutput{Body: writeResult[store.EvaluationUpdate]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) updateEvaluation(_ context.Context, input *struct {
+func (s *handler) updateEvaluation(ctx context.Context, input *struct {
 	InstanceID string                 `path:"instanceId"`
 	Body       store.EvaluationUpdate `json:"body"`
 }) (*evaluationOutput, error) {
 	item := input.Body
 	item.InstanceID = input.InstanceID
-	row, issues, saved, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runRowWrite(ctx, s, func(model *types.FinancialModel) {
 		// A type change removes the instance from its current kind slice
 		// and inserts it into the new kind's slice. The store does the
 		// same as a delete plus an insert in one transaction on the
@@ -61,11 +61,11 @@ func (s *handler) updateEvaluation(_ context.Context, input *struct {
 	return &evaluationOutput{Body: writeResult[store.EvaluationUpdate]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) deleteEvaluation(_ context.Context, input *struct {
+func (s *handler) deleteEvaluation(ctx context.Context, input *struct {
 	InstanceID string `path:"instanceId"`
 }) (*modelstate.ReorderOutput, error) {
 	instanceID := input.InstanceID
-	_, _, _, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
+	_, _, _, revision, err := runRowWrite(ctx, s, func(model *types.FinancialModel) {
 		for _, evalType := range types.EvaluationTypeOrder {
 			model.Evaluations.Rows[evalType] = removeByID(model.Evaluations.Rows[evalType], instanceID, instanceIDOf)
 		}

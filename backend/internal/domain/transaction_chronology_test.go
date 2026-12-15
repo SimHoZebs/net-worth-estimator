@@ -167,7 +167,7 @@ func TestBankPostedDayDrivesOccurrenceGroupingAndFlowGraph(t *testing.T) {
 		}
 	})
 	t.Run("flow graph", func(t *testing.T) {
-		graph, err := BuildFlowGraph(model, nil, nil, "2026-01-06", "2026-01-06")
+		graph, err := BuildFlowGraphWithLinks(model, nil, nil, "2026-01-06", "2026-01-06", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -389,7 +389,7 @@ func TestClaimedOccurrenceCrossingCycleBoundaryPostsInNewCycle(t *testing.T) {
 	if len(run.TransactionAttempts) != 0 {
 		t.Fatalf("claimed scheduled occurrence or posted actual ran again: %+v", run.TransactionAttempts)
 	}
-	path := BuildProjectionPath(prepared, &run)
+	path := BuildProjectionPathWithLinks(prepared, &run, nil)
 	result := EvaluateCycleFulfillmentTimeline(types.TimelineFromPath(path), types.CycleFulfillmentConfig{AccountIDs: []string{card}, StatementDay: 15, Budget: 100})
 	if result.CycleStart != "2026-09-15" || result.CycleEnd != "2026-10-14" {
 		t.Fatalf("cycle = %s/%s, want posted cycle", result.CycleStart, result.CycleEnd)

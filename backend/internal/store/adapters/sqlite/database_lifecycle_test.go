@@ -43,6 +43,7 @@ func TestDatabaseRejectedSourcesStayUnchanged(t *testing.T) {
 		{"missing-sharing", `DROP TABLE sharing_grants`, ErrSetupRequired},
 		{"missing-sharing-policies", `DROP TABLE sharing_policies`, ErrSetupRequired},
 		{"missing-card-total-shares", `DROP TABLE card_total_shares`, ErrSetupRequired},
+		{"missing-card-total-marker", `DELETE FROM schema_migrations WHERE name = 'card-total-shares-v1'`, ErrSetupRequired},
 		{"missing-sharing-visibility", `DROP TABLE sharing_visibility`, ErrSetupRequired},
 		{"missing-sharing-audit", `DROP TABLE sharing_audit`, ErrSetupRequired},
 		{"missing-sharing-requests", `DROP TABLE sharing_requests`, ErrSetupRequired},
@@ -306,7 +307,7 @@ func TestOrdinarySchemaReadsDoNotChangeSQLiteMaster(t *testing.T) {
 	if _, err := s.ListAnalysisPaymentStreams(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetAnalysisPaymentStream("missing"); !IsNotFound(err) {
+	if _, err := s.GetAnalysisPaymentStream("missing"); !store.IsNotFound(err) {
 		t.Fatalf("missing analysis stream = %v", err)
 	}
 	if after := databaseSchemaSnapshot(t, d); !reflect.DeepEqual(after, before) {

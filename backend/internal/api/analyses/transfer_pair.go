@@ -124,7 +124,7 @@ func (s *handler) removeTransferLink(ctx context.Context, input *struct {
 	return output, nil
 }
 
-func (s *handler) listTransferLinks(_ context.Context, _ *struct{}) (*struct {
+func (s *handler) listTransferLinks(ctx context.Context, _ *struct{}) (*struct {
 	CacheControl string `header:"Cache-Control"`
 	Body         struct {
 		Links []types.TransferLink `json:"links"`
@@ -132,7 +132,7 @@ func (s *handler) listTransferLinks(_ context.Context, _ *struct{}) (*struct {
 }, error) {
 	links, err := s.store.ListTransferLinks()
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	output := &struct {
 		CacheControl string `header:"Cache-Control"`

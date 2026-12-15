@@ -7,13 +7,13 @@
 import type { EvaluationDiagnostic } from './evaluationDiagnostic.ts';
 import type { EvaluationResultTablesTransactionFulfillmentItemStatus } from './evaluationResultTablesTransactionFulfillmentItemStatus.ts';
 import type { TransactionFulfillmentPathResult } from './transactionFulfillmentPathResult.ts';
-import type { TransactionFulfillmentProbabilisticResult } from './transactionFulfillmentProbabilisticResult.ts';
 
 export type EvaluationResultTablesTransactionFulfillmentItem = {
   deterministic: TransactionFulfillmentPathResult | null;
   /** @nullable */
   diagnostics: EvaluationDiagnostic[] | null;
   instanceId: string;
-  probabilistic: TransactionFulfillmentProbabilisticResult | null;
+  /** @nullable */
+  probabilistic: null;
   status: EvaluationResultTablesTransactionFulfillmentItemStatus;
 };

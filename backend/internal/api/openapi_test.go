@@ -38,9 +38,9 @@ func openAPIHandler(t *testing.T) http.Handler {
 	}
 	t.Cleanup(func() { _ = full.Close() })
 	return api.New(st, api.Config{Social: []api.SocialRegistrar{
-		groups.New(full, "https://issuer.test", groups.Config{}),
-		sharing.New(full, "https://issuer.test", sharing.Config{}),
-		inbox.New(full, "https://issuer.test", inbox.Config{}),
+		groups.New(full, "https://issuer.test"),
+		sharing.New(full, "https://issuer.test"),
+		inbox.New(full, "https://issuer.test"),
 	}})
 }
 

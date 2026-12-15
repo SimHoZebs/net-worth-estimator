@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"regexp"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/origin"
 )
 
 const (
@@ -24,7 +24,7 @@ var validSecret = regexp.MustCompile(`^[A-Za-z0-9_-]{32,256}$`)
 // Host-preserving deployments keep their current behavior. With a secret, every
 // request must come through a proxy that replaces both ingress headers.
 // Public origins come from the identity configuration, never forwarded headers.
-// Origins are validated through the shared api.CanonicalOrigin checker so a
+// Origins are validated through the shared origin.CanonicalOrigin checker so a
 // trailing "/" normalizes identically and paths, userinfo, and trailing-dot
 // hosts are rejected at every boundary.
 func New(secret string, publicOrigins []string) (func(http.Handler) http.Handler, error) {
@@ -35,8 +35,8 @@ func New(secret string, publicOrigins []string) (func(http.Handler) http.Handler
 		return nil, fmt.Errorf("PROXY_SECRET must contain 32–256 URL-safe characters")
 	}
 	origins := make(map[string]*url.URL, len(publicOrigins))
-	for _, origin := range publicOrigins {
-		canonical, err := api.CanonicalOrigin(origin)
+	for _, publicOrigin := range publicOrigins {
+		canonical, err := origin.CanonicalOrigin(publicOrigin)
 		if err != nil {
 			return nil, fmt.Errorf("proxy public origins must be canonical HTTP/S origins: %w", err)
 		}
@@ -59,24 +59,24 @@ func New(secret string, publicOrigins []string) (func(http.Handler) http.Handler
 				reject(w)
 				return
 			}
-			var origin *url.URL
+			var matchedOrigin *url.URL
 			if len(originsHeader) == 1 {
-				if canonical, err := api.CanonicalOrigin(originsHeader[0]); err == nil {
-					origin = origins[canonical]
+				if canonical, err := origin.CanonicalOrigin(originsHeader[0]); err == nil {
+					matchedOrigin = origins[canonical]
 				}
 			}
-			if origin == nil {
+			if matchedOrigin == nil {
 				reject(w)
 				return
 			}
 			request := r.Clone(r.Context())
-			request.Host = origin.Host
-			request.URL.Host, request.URL.Scheme = origin.Host, origin.Scheme
+			request.Host = matchedOrigin.Host
+			request.URL.Host, request.URL.Scheme = matchedOrigin.Host, matchedOrigin.Scheme
 			request.Header.Del(SecretHeader)
 			request.Header.Del(OriginHeader)
 			request.Header.Del("Forwarded")
-			request.Header.Set("X-Forwarded-Host", origin.Host)
-			request.Header.Set("X-Forwarded-Proto", origin.Scheme)
+			request.Header.Set("X-Forwarded-Host", matchedOrigin.Host)
+			request.Header.Set("X-Forwarded-Proto", matchedOrigin.Scheme)
 			next.ServeHTTP(w, request)
 		})
 	}, nil

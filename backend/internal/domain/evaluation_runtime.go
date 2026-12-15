@@ -111,52 +111,6 @@ type PathResult interface{}
 // Accumulator consumes per-sample path results.
 type Accumulator interface{}
 
-// binaryOutcomeAccumulator is shared by evaluations whose stochastic result
-// is a success ratio plus percentiles of one measured amount.
-type binaryOutcomeAccumulator struct {
-	runCount     int
-	successCount int
-	amounts      []float64
-}
-
-func (a *binaryOutcomeAccumulator) add(success bool, amount float64) {
-	a.runCount++
-	if success {
-		a.successCount++
-	}
-	a.amounts = append(a.amounts, amount)
-}
-
-func (a *binaryOutcomeAccumulator) successProbability() float64 {
-	if a.runCount == 0 {
-		return 0
-	}
-	return float64(a.successCount) / float64(a.runCount)
-}
-
-// binaryOutcomeStatus is the shared status verdict for evaluations whose
-// stochastic payload carries one success probability, read by probability
-// from the kind's typed probabilistic struct. When a probabilistic payload
-// is present the verdict is satisfied only when that probability is
-// exactly 1; otherwise it falls back to the deterministic result through
-// satisfied.
-func binaryOutcomeStatus(deterministic PathResult, probabilistic types.JsonValue, probabilityOf func(types.JsonValue) (float64, bool), satisfied func(PathResult) bool) types.EvaluationResultStatus {
-	if probabilistic != nil {
-		probability, ok := probabilityOf(probabilistic)
-		if !ok {
-			return types.StatusNotSatisfied
-		}
-		if probability == 1 {
-			return types.StatusSatisfied
-		}
-		return types.StatusNotSatisfied
-	}
-	if deterministic != nil && satisfied != nil && satisfied(deterministic) {
-		return types.StatusSatisfied
-	}
-	return types.StatusNotSatisfied
-}
-
 // Evaluator is one concrete shipped evaluation definition.
 type Evaluator struct {
 	Type string
@@ -375,7 +329,7 @@ func (r *instanceRuntime) evaluateDeterministic(inputs *EvaluationInputs) {
 }
 
 func (r *instanceRuntime) startStochastic(configuredConfig any) {
-	if r.definition == nil || r.deterministic == nil || r.hasErrors() {
+	if r.definition == nil || r.definition.CreateAccumulator == nil || r.deterministic == nil || r.hasErrors() {
 		return
 	}
 	accumulator, err := r.definition.CreateAccumulator(configuredConfig, r.deterministic)

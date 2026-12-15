@@ -121,7 +121,7 @@ type transferLegEvidence struct {
 
 // loadTransferLeg reads one leg's current model route plus its saved bank
 // evidence in the caller's transaction. A leg without a row belongs to
-// another scope (or is gone) and reports ErrNotFound; a leg without saved
+// another scope (or is gone) and reports store.ErrNotFound; a leg without saved
 // evidence cannot be validated as a detector pair.
 func loadTransferLeg(tx *userTx, id string) (transferLegEvidence, error) {
 	var leg transferLegEvidence
@@ -314,6 +314,11 @@ func (s *sqliteStore) ConfirmTransferPair(findingID, peerTransactionID, actor st
 		}
 	}
 	link = types.TransferLink{LegA: legA, LegB: legB, FindingID: findingID, Actor: actor, CreatedAt: now}
+	// A confirmed pair changes how the projection nets these legs, so the
+	// cached projection must be dirtied in the same transaction.
+	if err := markProjectionDirtyTx(tx); err != nil {
+		return types.TransferLink{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return types.TransferLink{}, err
 	}
@@ -321,7 +326,7 @@ func (s *sqliteStore) ConfirmTransferPair(findingID, peerTransactionID, actor st
 }
 
 // RemoveTransferLinkByLeg deletes the active link touching one leg. A leg
-// with no active link reports ErrNotFound.
+// with no active link reports store.ErrNotFound.
 func (s *sqliteStore) RemoveTransferLinkByLeg(transactionID string) (types.TransferLink, error) {
 	var link types.TransferLink
 	// Read the stored pair first so the lock key matches Confirm's key for
@@ -354,6 +359,11 @@ func (s *sqliteStore) RemoveTransferLinkByLeg(transactionID string) (types.Trans
 		return types.TransferLink{}, err
 	}
 	if _, err := tx.Exec(`DELETE FROM analysis_transfer_links WHERE leg_a = ? AND leg_b = ? AND user_id = ?`, legA, legB); err != nil {
+		return types.TransferLink{}, err
+	}
+	// Unlinking restores the split-leg totals, so dirty the cached
+	// projection in the same transaction as the delete.
+	if err := markProjectionDirtyTx(tx); err != nil {
 		return types.TransferLink{}, err
 	}
 	return link, tx.Commit()

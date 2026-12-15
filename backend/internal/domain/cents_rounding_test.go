@@ -116,7 +116,7 @@ func TestWireJSONShapeMatchesGoldenKeys(t *testing.T) {
 	model := decodeModel(t, payload["model"])
 	settings := decodeSettings(t, payload["settings"])
 	overrides := decodeOverrides(t, payload["overrides"])
-	result, err := ProjectFinancialModel(model, settings, overrides, nil)
+	_, result, err := ProjectCore(model, settings, overrides, nil, nil, true)
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
@@ -404,7 +404,7 @@ func TestFlowGraphCentsExact(t *testing.T) {
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
-	graph, err := BuildFlowGraph(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2026-01-01", "2026-12-31")
+	graph, err := BuildFlowGraphWithLinks(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2026-01-01", "2026-12-31", nil)
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}

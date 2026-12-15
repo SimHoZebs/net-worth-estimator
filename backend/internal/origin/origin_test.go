@@ -1,4 +1,4 @@
-package api
+package origin
 
 import (
 	"crypto/tls"
@@ -12,7 +12,7 @@ const allowedTestOrigin = "https://app.example.com"
 
 func TestCORSMiddlewareAllowsConfiguredOrigin(t *testing.T) {
 	called := false
-	handler := corsMiddleware([]string{allowedTestOrigin})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := Middleware([]string{allowedTestOrigin})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		called = true
 		if _, ok := w.(http.Flusher); !ok {
 			t.Fatal("CORS middleware removed http.Flusher support")
@@ -43,7 +43,7 @@ func TestCORSMiddlewareAllowsSameOrigin(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		t.Run(method, func(t *testing.T) {
 			called := false
-			handler := corsMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			handler := Middleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				called = true
 				w.WriteHeader(http.StatusOK)
 			}))
@@ -65,7 +65,7 @@ func TestCORSMiddlewareAllowsSameOrigin(t *testing.T) {
 
 func TestCORSMiddlewareUsesTLSForSameOrigin(t *testing.T) {
 	called := false
-	handler := corsMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := Middleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		called = true
 	}))
 	request := httptest.NewRequest(http.MethodGet, "/v1/financial-model", nil)
@@ -97,7 +97,7 @@ func TestCORSMiddlewareNormalizesDefaultPortsForSameOrigin(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			called := false
-			handler := corsMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			handler := Middleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				called = true
 			}))
 			request := httptest.NewRequest(http.MethodGet, test.origin+"/v1/financial-model", nil)
@@ -134,7 +134,7 @@ func TestCORSMiddlewareRejectsSameHostWithDifferentScheme(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			called := false
-			handler := corsMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			handler := Middleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				called = true
 			}))
 			request := httptest.NewRequest(http.MethodGet, test.target, nil)
@@ -171,7 +171,7 @@ func TestCORSMiddlewareUsesValidForwardedProtocolForSameOrigin(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			called := false
-			handler := corsMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			handler := Middleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				called = true
 			}))
 			request := httptest.NewRequest(http.MethodGet, "/v1/financial-model", nil)
@@ -201,7 +201,7 @@ func TestCORSMiddlewareUsesValidForwardedProtocolForSameOrigin(t *testing.T) {
 
 func TestCORSMiddlewareUsesForwardedHostForSameOrigin(t *testing.T) {
 	called := false
-	handler := corsMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := Middleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		called = true
 	}))
 	request := httptest.NewRequest(http.MethodGet, "/assets/app.css", nil)
@@ -222,7 +222,7 @@ func TestCORSMiddlewareUsesForwardedHostForSameOrigin(t *testing.T) {
 
 func TestCORSMiddlewareRejectsAmbiguousForwardedHost(t *testing.T) {
 	called := false
-	handler := corsMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := Middleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		called = true
 	}))
 	request := httptest.NewRequest(http.MethodGet, "/assets/app.css", nil)
@@ -241,7 +241,7 @@ func TestCORSMiddlewareRejectsAmbiguousForwardedHost(t *testing.T) {
 }
 
 func TestCORSMiddlewareHandlesPreflight(t *testing.T) {
-	handler := corsMiddleware([]string{allowedTestOrigin})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := Middleware([]string{allowedTestOrigin})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("preflight reached the application handler")
 	}))
 	request := httptest.NewRequest(http.MethodOptions, "/v1/financial-model", nil)
@@ -270,7 +270,7 @@ func TestCORSMiddlewareHandlesPreflight(t *testing.T) {
 
 func TestCORSMiddlewareAllowsRowMethodPreflights(t *testing.T) {
 	for _, method := range []string{http.MethodPatch, http.MethodDelete} {
-		handler := corsMiddleware([]string{allowedTestOrigin})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		handler := Middleware([]string{allowedTestOrigin})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			t.Fatal("preflight reached the application handler")
 		}))
 		request := httptest.NewRequest(http.MethodOptions, "/v1/accounts/x", nil)
@@ -289,7 +289,7 @@ func TestCORSMiddlewareAllowsRowMethodPreflights(t *testing.T) {
 
 func TestCORSMiddlewareRejectsUnconfiguredOrigin(t *testing.T) {
 	called := false
-	handler := corsMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := Middleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		called = true
 	}))
 	request := httptest.NewRequest(http.MethodPost, "https://app.example.com/v1/financial-model", nil)
@@ -314,7 +314,7 @@ func TestCORSMiddlewareRejectsUnsupportedPreflight(t *testing.T) {
 		{name: "retired bearer header", method: http.MethodPost, headers: "Authorization"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			handler := corsMiddleware([]string{allowedTestOrigin})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			handler := Middleware([]string{allowedTestOrigin})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				t.Fatal("rejected preflight reached the application handler")
 			}))
 			request := httptest.NewRequest(http.MethodOptions, "/v1/financial-model", nil)
@@ -334,7 +334,7 @@ func TestCORSMiddlewareRejectsUnsupportedPreflight(t *testing.T) {
 
 func TestCORSMiddlewareAllowsRequestsWithoutOrigin(t *testing.T) {
 	called := false
-	handler := corsMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := Middleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		called = true
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -381,7 +381,7 @@ func TestCanonicalOriginSingleChecker(t *testing.T) {
 			t.Fatalf("ParseAllowedOrigins(%q) accepted", raw)
 		}
 	}
-	handler := corsMiddleware([]string{"https://app.example.com"})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := Middleware([]string{"https://app.example.com"})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	for _, origin := range []string{"https://app.test/v1", "https://user:pass@app.test", "https://app.test."} {

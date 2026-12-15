@@ -30,8 +30,10 @@ func GetStochasticProgressUpdateRunInterval(runCount int) int {
 	return interval
 }
 
-// StochasticProgressCallback receives progress updates and optional partials.
-type StochasticProgressCallback func(progress types.StochasticProgress, partial *types.StochasticProjectionResult)
+// StochasticProgressCallback receives progress updates. Partial results
+// are never built: no client consumes them, and the final result carries
+// the completed accumulators.
+type StochasticProgressCallback func(progress types.StochasticProgress)
 
 type stochasticSession struct {
 	config                      types.StochasticConfig
@@ -146,7 +148,7 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 			CompletedRuns: 0,
 			TotalRuns:     session.config.RunCount,
 			Fraction:      0,
-		}, nil)
+		})
 	}
 	session.sampler = NewStochasticSampler(session.config.Seed)
 	// The deterministic base path is computed directly on every run.
@@ -177,7 +179,7 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 	selected := SelectedModelEvaluations(model, settings)
 	session.runtimes = NewEvaluationRuntimeSet(&selected, evaluationRegistryInstance)
 	if onProgress != nil {
-		onProgress(session.progress(), nil)
+		onProgress(session.progress())
 	}
 	session.runtimes.EvaluateDeterministic(&EvaluationInputs{
 		Path:        path,
@@ -188,7 +190,7 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 	// the deterministic envelope evaluated above.
 	session.runtimes.StartStochasticForKind(types.EvaluationTypeFinancialIndependence)
 	if onProgress != nil {
-		onProgress(session.progress(), nil)
+		onProgress(session.progress())
 	}
 	return session, nil
 }
@@ -219,13 +221,6 @@ func (s *stochasticSession) projectSample(sample *types.MonteCarloSample) (*type
 	return BuildStochasticSamplePath(s.prepared, &run), nil
 }
 
-// flushBatch closes the evaluation accumulators for the completed runs and
-// snapshots the partial result.
-func (s *stochasticSession) flushBatch() *types.StochasticProjectionResult {
-	s.runtimes.Finalize()
-	return s.buildResult()
-}
-
 func (s *stochasticSession) buildResult() *types.StochasticProjectionResult {
 	return &types.StochasticProjectionResult{
 		Config:      s.config,
@@ -237,5 +232,8 @@ func (s *stochasticSession) result() (*types.StochasticProjectionResult, error) 
 	if s.completedRuns != s.config.RunCount {
 		return nil, fmt.Errorf("Stochastic projection expected %d paths but received %d.", s.config.RunCount, s.completedRuns)
 	}
+	// Accumulators close exactly once, here: progress events never
+	// snapshot a partial result.
+	s.runtimes.Finalize()
 	return s.buildResult(), nil
 }

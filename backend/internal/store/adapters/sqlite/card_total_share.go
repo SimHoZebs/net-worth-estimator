@@ -30,7 +30,7 @@ import (
 // its indexes. The partial unique index is the one-active-grant rule;
 // account IDs are validated against the owner's accounts at write time and
 // deliberately not foreign keys, so a deleted account's grant simply
-// stops resolving at read time. Group deletion cascades (backstopped by
+// stops resolving at read time. store.Group deletion cascades (backstopped by
 // deleteGroupSharingRows); user deletion cascades with the user.
 func cardTotalShareSchemaStatements() []string {
 	return []string{
@@ -130,8 +130,8 @@ func (d *Database) recoverCardTotalCreateRace(ownerID, groupID, accountID string
 // (requirePolicyMember): the owner must currently belong to the group, so
 // a plain member sharing their own card works and nobody can consent for
 // another member. The account must be the owner's own enabled credit
-// card; anything else is ErrGroupInvalid, unknown groups and non-members
-// are ErrNotFound. A create that loses a race to a peer's identical
+// card; anything else is store.ErrGroupInvalid, unknown groups and non-members
+// are store.ErrNotFound. A create that loses a race to a peer's identical
 // create returns the winner's row (see recoverCardTotalCreateRace).
 func (d *Database) CreateCardTotalShare(ownerID, groupID, accountID string) (store.CardTotalShare, error) {
 	if !validSharingUserID(ownerID) {
@@ -213,7 +213,7 @@ func (d *Database) CreateCardTotalShare(ownerID, groupID, accountID string) (sto
 
 // RevokeCardTotalShare stamps revoked_at on one owned share. The row is
 // retained for audit. Revoking again returns the already-revoked row
-// unchanged. Unknown, foreign, or other-group shares are ErrNotFound.
+// unchanged. Unknown, foreign, or other-group shares are store.ErrNotFound.
 func (d *Database) RevokeCardTotalShare(ownerID, groupID, shareID string) (store.CardTotalShare, error) {
 	if !validSharingUserID(ownerID) || !validSharingGroupID(groupID) || strings.TrimSpace(shareID) == "" {
 		return store.CardTotalShare{}, fmt.Errorf("%w: card-total owner, group, and share must identify one share", store.ErrGroupInvalid)
@@ -254,7 +254,7 @@ func (d *Database) RevokeCardTotalShare(ownerID, groupID, shareID string) (store
 
 // ListCardTotalShares returns one owner's shares for one group, revoked
 // rows included for audit display, in creation order. The owner must
-// currently belong to the group; non-members report ErrNotFound like the
+// currently belong to the group; non-members report store.ErrNotFound like the
 // policy reads, so membership is not enumerable.
 func (d *Database) ListCardTotalShares(ownerID, groupID string) ([]store.CardTotalShare, error) {
 	if !validSharingUserID(ownerID) || !validSharingGroupID(groupID) {

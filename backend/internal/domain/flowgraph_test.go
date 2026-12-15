@@ -88,7 +88,7 @@ func TestFlowGraphSeparatesActualProjectedAndCountsTransferOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
-	graph, err := BuildFlowGraph(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2026-01-01", "2026-12-31")
+	graph, err := BuildFlowGraphWithLinks(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2026-01-01", "2026-12-31", nil)
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestFlowGraphExposesUnmatchedAndCoverageWithoutResetFlows(t *testing.T) {
 		Date: "2026-02-20", IsHistorical: true,
 		AccountSnapshots: []types.AccountSnapshot{{AccountID: "checking", Balance: 1100}},
 	}}
-	graph, err := BuildFlowGraph(model, events, rows, "2026-01-01", "2026-12-31")
+	graph, err := BuildFlowGraphWithLinks(model, events, rows, "2026-01-01", "2026-12-31", nil)
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestFlowGraphExposesUnmatchedAndCoverageWithoutResetFlows(t *testing.T) {
 	model.Checkpoints = []types.Checkpoint{
 		{AccountID: "checking", Balance: 1100, ObservedAt: time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC).Unix()},
 	}
-	observed, err := BuildFlowGraph(model, events, rows, "2026-01-01", "2026-12-31")
+	observed, err := BuildFlowGraphWithLinks(model, events, rows, "2026-01-01", "2026-12-31", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,10 +206,10 @@ func TestFlowGraphExposesUnmatchedAndCoverageWithoutResetFlows(t *testing.T) {
 
 func TestFlowGraphRejectsBadWindow(t *testing.T) {
 	model := flowTestModel()
-	if _, err := BuildFlowGraph(model, nil, nil, "2026-13-01", "2026-12-31"); err == nil {
+	if _, err := BuildFlowGraphWithLinks(model, nil, nil, "2026-13-01", "2026-12-31", nil); err == nil {
 		t.Error("bad start date accepted")
 	}
-	if _, err := BuildFlowGraph(model, nil, nil, "2026-12-31", "2026-01-01"); err == nil {
+	if _, err := BuildFlowGraphWithLinks(model, nil, nil, "2026-12-31", "2026-01-01", nil); err == nil {
 		t.Error("inverted window accepted")
 	}
 }
@@ -317,7 +317,7 @@ func TestFlowGraphSettledHistoryYieldsActuals(t *testing.T) {
 	if len(result.TransactionEvents) != 0 {
 		t.Fatalf("events = %d, want none: every transaction predates the projection start", len(result.TransactionEvents))
 	}
-	graph, err := BuildFlowGraph(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2025-06-01", "2025-12-31")
+	graph, err := BuildFlowGraphWithLinks(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2025-06-01", "2025-12-31", nil)
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}
@@ -424,7 +424,7 @@ func TestFlowGraphWindowWithoutSettledRowsStaysEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
-	graph, err := BuildFlowGraph(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2030-01-01", "2030-12-31")
+	graph, err := BuildFlowGraphWithLinks(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2030-01-01", "2030-12-31", nil)
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}

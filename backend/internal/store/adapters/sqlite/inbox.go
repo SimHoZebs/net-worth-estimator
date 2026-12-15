@@ -127,7 +127,7 @@ func recordInboxSighting(tx *sql.Tx, recipientID, ownerID, transactionID string,
 // a new sender decision: it re-opens a declined share as pending.
 //
 // A current direct grant always post-dates a recorded decline, because
-// declining deletes it — no timestamp comparison needed. Group grants
+// declining deletes it — no timestamp comparison needed. store.Group grants
 // stand through a decline, so only one created after the decision counts;
 // standing grants never reset a recorded decline, keeping group-share
 // refusals stable across lists.
@@ -459,7 +459,7 @@ func (d *Database) AcceptInboxShare(recipientID, ownerID, transactionID string) 
 
 // DeclineInboxShare records the refusal and withdraws the recipient's own
 // direct grant when one addresses them, so they leave the sender's sharing
-// list. Group-audience shares keep their grant: the refusal stays
+// list. store.Group-audience shares keep their grant: the refusal stays
 // recipient-local because the audience belongs to the whole group.
 func (d *Database) DeclineInboxShare(recipientID, ownerID, transactionID string) (store.InboxShareItem, error) {
 	if err := validInboxShare(recipientID, ownerID, transactionID); err != nil {

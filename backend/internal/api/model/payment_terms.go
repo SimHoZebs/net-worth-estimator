@@ -3,7 +3,7 @@ package model
 import (
 	"context"
 
-	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -41,10 +41,10 @@ type paymentTermsListOutput struct {
 	Body paymentTermsList
 }
 
-func (s *handler) listPaymentTerms(_ context.Context, _ *struct{}) (*paymentTermsListOutput, error) {
+func (s *handler) listPaymentTerms(ctx context.Context, _ *struct{}) (*paymentTermsListOutput, error) {
 	terms, revision, err := s.store.ListPaymentTerms()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if terms == nil {
 		terms = []types.PaymentTerms{}
@@ -52,9 +52,9 @@ func (s *handler) listPaymentTerms(_ context.Context, _ *struct{}) (*paymentTerm
 	return &paymentTermsListOutput{Body: paymentTermsList{PaymentTerms: terms, Revision: revision}}, nil
 }
 
-func (s *handler) savePaymentTerms(_ context.Context, input *paymentTermsInput) (*paymentTermsOutput, error) {
+func (s *handler) savePaymentTerms(ctx context.Context, input *paymentTermsInput) (*paymentTermsOutput, error) {
 	terms := input.Body.toTerms()
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		replaced := false
 		for i, existing := range model.PaymentTerms {
 			if existing.AccountID == terms.AccountID {
@@ -74,11 +74,11 @@ func (s *handler) savePaymentTerms(_ context.Context, input *paymentTermsInput) 
 	return &paymentTermsOutput{Body: writeResult[types.PaymentTerms]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) deletePaymentTerms(_ context.Context, input *struct {
+func (s *handler) deletePaymentTerms(ctx context.Context, input *struct {
 	AccountID string `path:"accountId"`
 }) (*modelstate.ReorderOutput, error) {
 	accountID := input.AccountID
-	_, _, _, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	_, _, _, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		kept := model.PaymentTerms[:0]
 		for _, terms := range model.PaymentTerms {
 			if terms.AccountID != accountID {

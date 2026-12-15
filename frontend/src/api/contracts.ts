@@ -70,12 +70,8 @@ import type {
 	FIRunOutcome as GeneratedFIRunOutcome,
 	FIWithdrawalSummary as GeneratedFIWithdrawalSummary,
 	CycleFulfillmentPathResult as GeneratedCycleFulfillmentPathResult,
-	CycleFulfillmentProbabilisticResult as GeneratedCycleFulfillmentProbabilisticResult,
-	PercentileBands as GeneratedPercentileBands,
 	ReachedDatePathResult as GeneratedReachedDatePathResult,
-	ReachedDateProbabilisticResult as GeneratedReachedDateProbabilisticResult,
 	TransactionFulfillmentPathResult as GeneratedTransactionFulfillmentPathResult,
-	TransactionFulfillmentProbabilisticResult as GeneratedTransactionFulfillmentProbabilisticResult,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
 	FinancialProfile as GeneratedFinancialProfile,
@@ -546,16 +542,13 @@ export interface EvaluationResultTables {
 }
 
 /** Generated per-kind result payloads, read directly by the outcome mappers. */
-export type { ReachedDateProbabilisticResult } from "./generated/model/reachedDateProbabilisticResult.ts";
 export type { ReachedDatePathResult } from "./generated/model/reachedDatePathResult.ts";
 export type { FIAnalysisResult } from "./generated/model/fIAnalysisResult.ts";
 export type { FIProbabilisticResult } from "./generated/model/fIProbabilisticResult.ts";
 export type { FIRow } from "./generated/model/fIRow.ts";
 export type { FIRunOutcome } from "./generated/model/fIRunOutcome.ts";
 export type { TransactionFulfillmentPathResult } from "./generated/model/transactionFulfillmentPathResult.ts";
-export type { TransactionFulfillmentProbabilisticResult } from "./generated/model/transactionFulfillmentProbabilisticResult.ts";
 export type { CycleFulfillmentPathResult } from "./generated/model/cycleFulfillmentPathResult.ts";
-export type { CycleFulfillmentProbabilisticResult } from "./generated/model/cycleFulfillmentProbabilisticResult.ts";
 
 export type ProjectionResult = Omit<
 	GeneratedProjectionResult,
@@ -630,10 +623,6 @@ export type FinancialModelResponse = Omit<
 
 export interface ProgressSSEData {
 	progress: StochasticProgress;
-}
-export interface PartialSSEData {
-	progress: StochasticProgress;
-	partial: StochasticProjectionResult;
 }
 export interface ResultSSEData {
 	result: StochasticProjectionResult;
@@ -1130,17 +1119,6 @@ function optionalNullableArray<Item>(
 	return nullableArray(value, build);
 }
 
-function buildPercentileBands(value: unknown): GeneratedPercentileBands {
-	const bands = requiredRecord(value);
-	return {
-		p10: requiredFiniteNumber(bands.p10),
-		p25: requiredFiniteNumber(bands.p25),
-		p50: requiredFiniteNumber(bands.p50),
-		p75: requiredFiniteNumber(bands.p75),
-		p90: requiredFiniteNumber(bands.p90),
-	};
-}
-
 /** Envelope shell shared by every kind: identity, backend status, payload
  * presence and diagnostics. Each kind builder then copies and validates its
  * payload fields; no builder casts the shell to its envelope type. */
@@ -1175,17 +1153,6 @@ function buildReachedDatePath(
 	return {
 		firstReachedDate: requiredNullableString(value.firstReachedDate),
 		reached: requiredBoolean(value.reached),
-	};
-}
-
-function buildReachedDateProbabilistic(
-	value: Record<string, unknown>,
-): GeneratedReachedDateProbabilisticResult {
-	return {
-		medianReachedDate: requiredNullableString(value.medianReachedDate),
-		p10ReachedDate: requiredNullableString(value.p10ReachedDate),
-		p90ReachedDate: requiredNullableString(value.p90ReachedDate),
-		probability: requiredFiniteNumber(value.probability),
 	};
 }
 
@@ -1362,21 +1329,6 @@ function buildTransactionFulfillmentPath(
 	};
 }
 
-function buildTransactionFulfillmentProbabilistic(
-	value: Record<string, unknown>,
-): GeneratedTransactionFulfillmentProbabilisticResult {
-	return {
-		fulfilledRunCount: requiredFiniteNumber(value.fulfilledRunCount),
-		fullFulfillmentProbability: requiredFiniteNumber(
-			value.fullFulfillmentProbability,
-		),
-		runCount: requiredFiniteNumber(value.runCount),
-		unfulfilledAmountPercentiles: buildPercentileBands(
-			value.unfulfilledAmountPercentiles,
-		),
-	};
-}
-
 function buildCycleFulfillmentPath(
 	value: Record<string, unknown>,
 ): GeneratedCycleFulfillmentPathResult {
@@ -1395,19 +1347,6 @@ function buildCycleFulfillmentPath(
 		statementDay: requiredFiniteNumber(value.statementDay),
 		windowStart: requiredString(value.windowStart),
 		withinBudget: requiredBoolean(value.withinBudget),
-	};
-}
-
-function buildCycleFulfillmentProbabilistic(
-	value: Record<string, unknown>,
-): GeneratedCycleFulfillmentProbabilisticResult {
-	return {
-		runCount: requiredFiniteNumber(value.runCount),
-		spentPercentiles: buildPercentileBands(value.spentPercentiles),
-		withinBudgetProbability: requiredFiniteNumber(
-			value.withinBudgetProbability,
-		),
-		withinBudgetRunCount: requiredFiniteNumber(value.withinBudgetRunCount),
 	};
 }
 
@@ -1442,9 +1381,7 @@ function reachedDateEnvelope(value: unknown) {
 		deterministic: shell.deterministic
 			? buildReachedDatePath(shell.deterministic)
 			: null,
-		probabilistic: shell.probabilistic
-			? buildReachedDateProbabilistic(shell.probabilistic)
-			: null,
+		probabilistic: null,
 		diagnostics: shell.diagnostics,
 	};
 }
@@ -1471,9 +1408,7 @@ function normalizeTransactionFulfillmentEnvelope(
 		deterministic: shell.deterministic
 			? buildTransactionFulfillmentPath(shell.deterministic)
 			: null,
-		probabilistic: shell.probabilistic
-			? buildTransactionFulfillmentProbabilistic(shell.probabilistic)
-			: null,
+		probabilistic: null,
 		diagnostics: shell.diagnostics,
 	};
 }
@@ -1488,9 +1423,7 @@ function normalizeCycleFulfillmentEnvelope(
 		deterministic: shell.deterministic
 			? buildCycleFulfillmentPath(shell.deterministic)
 			: null,
-		probabilistic: shell.probabilistic
-			? buildCycleFulfillmentProbabilistic(shell.probabilistic)
-			: null,
+		probabilistic: null,
 		diagnostics: shell.diagnostics,
 	};
 }

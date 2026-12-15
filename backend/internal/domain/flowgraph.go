@@ -86,11 +86,6 @@ func settledHistoryEvents(model *types.FinancialModel, transactions []types.Tran
 	return synthesized
 }
 
-// BuildFlowGraph aggregates windowed events into directed edges.
-func BuildFlowGraph(model *types.FinancialModel, events []types.TransactionEvent, rows []types.ProjectionRow, startDate, endDate string) (*types.FlowGraph, error) {
-	return BuildFlowGraphWithLinks(model, events, rows, startDate, endDate, nil)
-}
-
 // TransferLinkPair names two transaction IDs the user confirmed as one
 // internal movement. Netting renders a confirmed pair count-once: the two
 // single-sided legs collapse into one transfer edge.

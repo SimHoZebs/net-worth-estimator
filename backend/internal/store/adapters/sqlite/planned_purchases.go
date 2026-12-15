@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -58,7 +59,7 @@ func (s *sqliteStore) CreatePlannedPurchase(p types.PlannedPurchase) (types.Plan
 		p.ID = id
 	}
 	if id, err := uuid.Parse(p.ID); err != nil || id.String() != p.ID {
-		return types.PlannedPurchase{}, InvalidID(p.ID)
+		return types.PlannedPurchase{}, store.InvalidID(p.ID)
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
 		if err := createPlannedPurchaseTx(tx, p); err != nil {
@@ -108,7 +109,7 @@ func updatePlannedPurchaseTx(tx *userTx, p types.PlannedPurchase) error {
 	}
 	count, err := result.RowsAffected()
 	if err == nil && count == 0 {
-		return NotFound(p.ID)
+		return store.NotFound(p.ID)
 	}
 	return err
 }
@@ -134,7 +135,7 @@ func deletePlannedPurchaseTx(tx *userTx, id string) error {
 		return err
 	}
 	if count == 0 {
-		return NotFound(id)
+		return store.NotFound(id)
 	}
 	return releaseRowID(tx, id)
 }
@@ -167,10 +168,10 @@ func movePlannedPurchaseTx(tx *userTx, id, beforeID string) error {
 		}
 	}
 	if from < 0 {
-		return NotFound(id)
+		return store.NotFound(id)
 	}
 	if beforeID != "" && to == len(purchases) {
-		return NotFound(beforeID)
+		return store.NotFound(beforeID)
 	}
 	if id == beforeID {
 		return nil

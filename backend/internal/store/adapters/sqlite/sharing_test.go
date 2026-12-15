@@ -196,7 +196,7 @@ func TestSharingRevocationKeepsIndependentGrants(t *testing.T) {
 	}
 }
 
-// Group grants authorize only while both requester and source owner hold
+// store.Group grants authorize only while both requester and source owner hold
 // current membership. Removal denies immediately.
 func TestSharingGroupMembershipGating(t *testing.T) {
 	d := openSharingTestDB(t)

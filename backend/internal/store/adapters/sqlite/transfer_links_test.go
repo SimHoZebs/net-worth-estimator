@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -28,7 +29,7 @@ func seedTransferLinkLeg(t *testing.T, s *sqliteStore, name, modelAccount, bridg
 		t.Fatal(err)
 	}
 	transaction := types.Transaction{
-		Name: name, Source: SourceBankSync, Amount: transferLinkAmount("500.00"),
+		Name: name, Source: store.SourceBankSync, Amount: transferLinkAmount("500.00"),
 		PostedTime: posted, TransactionTime: posted, Enabled: true,
 	}
 	if inflow {
@@ -37,10 +38,10 @@ func seedTransferLinkLeg(t *testing.T, s *sqliteStore, name, modelAccount, bridg
 		account := modelAccount
 		transaction.SourceAccountID = &account
 	}
-	applyDirectives(t, s, []BankDirective{
-		bankUpsertDirective(transaction, ProviderSimpleFIN, bridge, bankID),
-		{Observe: &BankObservation{
-			Keys:  bankKeys(ProviderSimpleFIN, bridge, bankID),
+	applyDirectives(t, s, []store.BankDirective{
+		bankUpsertDirective(transaction, store.ProviderSimpleFIN, bridge, bankID),
+		{Observe: &store.BankObservation{
+			Keys:  bankKeys(store.ProviderSimpleFIN, bridge, bankID),
 			Facts: types.TransactionFacts{Description: name, Amount: factsAmount, Currency: currency, PostedTime: posted},
 		}},
 	})
@@ -127,6 +128,99 @@ func TestTransferPairHappyPathLinksAndConfirms(t *testing.T) {
 	after, err := s.ListAnalysisFindings(types.AnalysisFindingFilter{TransactionIDs: []string{checking}})
 	if err != nil || len(after) != 1 || after[0].Review == nil || after[0].Review.Decision != "confirmed" || after[0].Dismissed {
 		t.Fatalf("finding=%+v err=%v", after, err)
+	}
+}
+
+// TestTransferConfirmAndUnlinkDirtyProjection pins finding 011: confirming
+// and unlinking a same-date opposite pair must dirty the cached projection
+// in the same transaction, because the deterministic totals net the pair.
+func TestTransferConfirmAndUnlinkDirtyProjection(t *testing.T) {
+	s := openSQLiteStore(t)
+	checking, loan := seedTransferPair(t, s, 0)
+	if _, err := s.SaveCheckpoint(types.Checkpoint{
+		AccountID: "checking", Balance: 1000, Source: store.SourceUser,
+		ObservedAt: time.Date(2026, time.February, 28, 12, 0, 0, 0, time.UTC).Unix(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	byTransaction := completeTransferPairAnalysis(t, s, []types.AnalysisDetection{
+		transferPairDetection(checking, loan, "outflow", []string{loan}),
+		transferPairDetection(loan, checking, "inflow", []string{checking}),
+	})
+
+	type totalsShape struct {
+		ExternalInflowAmount   float64 `json:"externalInflowAmount"`
+		ExternalOutflowAmount  float64 `json:"externalOutflowAmount"`
+		InternalTransferAmount float64 `json:"internalTransferAmount"`
+	}
+	totals := func() totalsShape {
+		t.Helper()
+		model, err := s.LoadModel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The bank-seeded accounts carry no kind; projection validation
+		// requires one, and kind does not affect transfer netting.
+		for i := range model.Accounts {
+			model.Accounts[i].Kind = types.AccountKindCash
+		}
+		links, err := s.ListTransferLinks()
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings := types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-03-01", HorizonYears: 1}
+		_, result, err := domain.ProjectCore(model, &settings, types.EmptyModelOverrides(), nil, domain.TransferLinkPairs(links), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Totals
+	}
+	before := totals()
+	if before.InternalTransferAmount != 0 || before.ExternalInflowAmount != 500 || before.ExternalOutflowAmount != 500 {
+		t.Fatalf("unlinked totals = %+v, want split 500 legs", before)
+	}
+
+	// Publish a clean projection, then confirm: the dirty mark must land
+	// with the link so the cached totals cannot survive the netting.
+	state, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := s.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+		StateID: state.ID, Revision: state.Revision, EvaluationsJSON: `{}`,
+	})
+	if err != nil || !published {
+		t.Fatalf("publish clean: %v %v", published, err)
+	}
+	clean, err := s.GetProjectionState()
+	if err != nil || clean.Dirty {
+		t.Fatalf("setup publish not clean: %+v %v", clean, err)
+	}
+	confirmTransferPair(t, s, byTransaction[checking], loan)
+	afterConfirm, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !afterConfirm.Dirty || afterConfirm.Revision != clean.Revision+1 {
+		t.Fatalf("confirm state = %+v, want dirty at revision %d", afterConfirm, clean.Revision+1)
+	}
+	linked := totals()
+	if linked.InternalTransferAmount != 500 || linked.ExternalInflowAmount != 0 || linked.ExternalOutflowAmount != 0 {
+		t.Fatalf("linked totals = %+v, want one netted 500 transfer and no external flow", linked)
+	}
+
+	if _, err := s.RemoveTransferLinkByLeg(loan); err != nil {
+		t.Fatal(err)
+	}
+	afterUnlink, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !afterUnlink.Dirty || afterUnlink.Revision != afterConfirm.Revision+1 {
+		t.Fatalf("unlink state = %+v, want dirty at revision %d", afterUnlink, afterConfirm.Revision+1)
+	}
+	if restored := totals(); restored != before {
+		t.Fatalf("unlinked totals = %+v, want original %+v", restored, before)
 	}
 }
 
@@ -240,11 +334,11 @@ func TestTransferPairRejectsUnsettledAndForeignLegs(t *testing.T) {
 	stamp := time.Date(2026, time.March, 10, 12, 0, 0, 0, time.UTC).Unix()
 	seedAccount(t, s, "checking")
 	seedAccount(t, s, "loan")
-	pending := types.Transaction{Name: "PENDING OUT", Source: SourceBankSync, SourceAccountID: &[]string{"checking"}[0],
+	pending := types.Transaction{Name: "PENDING OUT", Source: store.SourceBankSync, SourceAccountID: &[]string{"checking"}[0],
 		Amount: transferLinkAmount("500.00"), PostedTime: stamp, TransactionTime: stamp, Enabled: false, Pending: true}
-	applyDirectives(t, s, []BankDirective{
-		bankUpsertDirective(pending, ProviderSimpleFIN, "bridge-checking", "pend-1"),
-		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "pend-1"),
+	applyDirectives(t, s, []store.BankDirective{
+		bankUpsertDirective(pending, store.ProviderSimpleFIN, "bridge-checking", "pend-1"),
+		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "pend-1"),
 			Facts: types.TransactionFacts{Description: "PENDING OUT", Amount: "-500.00", Currency: "USD", PostedTime: stamp}}},
 	})
 	loan := seedTransferLinkLeg(t, s, "PAY IN", "loan", "bridge-loan", "in-1", "500.00", "USD", true, stamp)

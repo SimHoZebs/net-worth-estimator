@@ -37,6 +37,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/integrationfixtures"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/obs"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/origin"
 	receiptmock "github.com/simhozebs/net-worth-estimator/backend/internal/receipts/adapters/mock"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
@@ -250,7 +251,7 @@ func main() {
 		port = parsed
 	}
 	dbPath := envOr("NET_WORTH_ESTIMATOR_DB", filepath.Join(os.TempDir(), "waypoint-fixture.db"))
-	allowedOrigins, err := api.ParseAllowedOrigins(os.Getenv("NET_WORTH_ESTIMATOR_ALLOWED_ORIGINS"))
+	allowedOrigins, err := origin.ParseAllowedOrigins(os.Getenv("NET_WORTH_ESTIMATOR_ALLOWED_ORIGINS"))
 	if err != nil {
 		log.Fatalf("configure allowed origins: %v", err)
 	}
@@ -401,18 +402,9 @@ func main() {
 			ResourceID:     fixtureResourceID,
 			AssetService:   assetService,
 			Social: []api.SocialRegistrar{
-				groups.New(application, fixtureIssuer, groups.Config{
-					AllowedOrigins: allowedOrigins,
-					ReadOnly:       readOnly,
-				}),
-				sharing.New(application, fixtureIssuer, sharing.Config{
-					AllowedOrigins: allowedOrigins,
-					ReadOnly:       readOnly,
-				}),
-				inbox.New(application, fixtureIssuer, inbox.Config{
-					AllowedOrigins: allowedOrigins,
-					ReadOnly:       readOnly,
-				}),
+				groups.New(application, fixtureIssuer),
+				sharing.New(application, fixtureIssuer),
+				inbox.New(application, fixtureIssuer),
 			},
 		}))
 		live.set(apiHandler)

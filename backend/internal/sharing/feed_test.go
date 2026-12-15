@@ -2,11 +2,12 @@ package sharing_test
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/socialtest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -73,9 +74,9 @@ func ownerResource(user string) string {
 	return "users/" + user[len("user:"):]
 }
 
-func getFeed(t *testing.T, h *sharing.Handler, target, subject string) (int, feedResponse) {
+func getFeed(t *testing.T, h http.Handler, target, subject string) (int, feedResponse) {
 	t.Helper()
-	w := do(t, h, "GET", target, subject, "")
+	w := socialtest.Do(t, h, "GET", target, subject, "")
 	var response feedResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode feed: %v: %s", err, w.Body.String())
@@ -83,15 +84,15 @@ func getFeed(t *testing.T, h *sharing.Handler, target, subject string) (int, fee
 	return w.Code, response
 }
 
-func feedSetup(t *testing.T) (*sharing.Handler, *sqlite.Database, string, string, string) {
+func feedSetup(t *testing.T) (http.Handler, *sqlite.Database, string, string, string) {
 	t.Helper()
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	_, _ = mustUser(t, db, "bob")
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	_, _ = socialtest.MustUser(t, db, "bob")
 	group := feedGroup(t, db, "alice", "Cabin", "bob")
-	mustTransaction(t, storeA, feedGroupTransactionA)
-	mustTransaction(t, storeA, feedGroupTransactionB)
-	mustTransaction(t, storeA, feedGroupTransactionC)
+	socialtest.MustTransaction(t, storeA, feedGroupTransactionA)
+	socialtest.MustTransaction(t, storeA, feedGroupTransactionB)
+	socialtest.MustTransaction(t, storeA, feedGroupTransactionC)
 	return h, db, alice, group, ownerResource(alice)
 }
 
@@ -182,7 +183,7 @@ func TestGroupFeedClosedToOutsiders(t *testing.T) {
 	if _, err := db.GrantSharedTransaction(alice, feedGroupTransactionA, store.SharingAudienceGroup, group, testRequestKey(t)); err != nil {
 		t.Fatal(err)
 	}
-	mustUser(t, db, "carol")
+	socialtest.MustUser(t, db, "carol")
 	target := "/v1/shared/groups/" + group + "/feed"
 	if code, _ := getFeed(t, h, target, "carol"); code != 404 {
 		t.Fatalf("non-member status = %d, want 404", code)
@@ -229,7 +230,7 @@ func TestGroupFeedRepeatedMemberAndDirectionParams(t *testing.T) {
 	}
 	// Carol joins the group and grants one money-in transaction, so the
 	// feed holds two owners and both directions.
-	carol, storeCarol := mustUser(t, db, "carol")
+	carol, storeCarol := socialtest.MustUser(t, db, "carol")
 	_, code, err := db.CreateInvite(group, alice, 5, 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +283,7 @@ func TestGroupFeedRepeatedMemberAndDirectionParams(t *testing.T) {
 	if code2 != 200 || len(moneyOut.Items) != 2 {
 		t.Fatalf("money-out only = %d items, want alice's 2", len(moneyOut.Items))
 	}
-	w := do(t, h, "GET", base+"?direction=in,out", "bob", "")
+	w := socialtest.Do(t, h, "GET", base+"?direction=in,out", "bob", "")
 	if w.Code != 400 || !strings.Contains(w.Body.String(), "Direction filters are money in, money out, or transfer.") {
 		t.Fatalf("comma direction = %d %s, want legacy 400", w.Code, w.Body.String())
 	}

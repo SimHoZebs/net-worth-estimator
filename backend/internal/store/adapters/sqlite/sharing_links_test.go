@@ -76,7 +76,7 @@ func TestSharingCopyOfBankTransactionMintsNoDuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if copied.Source != SourceUser || copied.Pending || copied.Void {
+	if copied.Source != store.SourceUser || copied.Pending || copied.Void {
 		t.Fatalf("copy kept bank lifecycle: %+v", copied)
 	}
 	var keys int
@@ -102,7 +102,7 @@ func TestSharingCopyOfBankTransactionMintsNoDuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if model.Transactions[0].Source != SourceUser {
+	if model.Transactions[0].Source != store.SourceUser {
 		t.Fatalf("stored copy source = %q, want owner-authored", model.Transactions[0].Source)
 	}
 }

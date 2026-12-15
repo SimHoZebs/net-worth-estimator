@@ -66,7 +66,7 @@ func accountByID(t *testing.T, s store.Store, id string) types.Account {
 // returns its model account id.
 func provisionClassificationCard(t *testing.T, s store.Store, bridgeID, name string) string {
 	t.Helper()
-	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]SyncProvision{
+	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: bridgeID, Name: name, Institution: "Chase Bank", Currency: "USD"},
 	})
 	if err != nil {
@@ -81,7 +81,7 @@ func provisionClassificationCard(t *testing.T, s store.Store, bridgeID, name str
 func TestProvisioningWritesClassificationLogAndNotice(t *testing.T) {
 	s := openSQLiteStore(t)
 	initClassificationModel(t, s)
-	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]SyncProvision{
+	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-card", Name: "Amazon Prime Rewards Visa Signature (4001)", Institution: "Chase Bank", Currency: "USD"},
 		{BridgeID: "bridge-checking", Name: "Total Checking", Institution: "XYZ Bank", Currency: "USD"},
 		{BridgeID: "bridge-loan", Name: "Auto Loan", Institution: "XYZ Bank", Currency: "USD"},
@@ -131,7 +131,7 @@ func TestProvisioningWritesClassificationLogAndNotice(t *testing.T) {
 	}
 
 	// Re-syncing the same bridge account creates no duplicate log row.
-	if _, provisioned, _, err := s.ProvisionSyncAccounts([]SyncProvision{
+	if _, provisioned, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-card", Name: "Amazon Prime Rewards Visa Signature (4001)", Institution: "Chase Bank", Currency: "USD"},
 	}); err != nil || provisioned != 0 {
 		t.Fatalf("re-provision = %d, err %v", provisioned, err)
@@ -193,7 +193,7 @@ func TestDismissClassificationIsIdempotent(t *testing.T) {
 func TestDismissClassificationBatch(t *testing.T) {
 	s := openSQLiteStore(t)
 	initClassificationModel(t, s)
-	resolved, _, _, err := s.ProvisionSyncAccounts([]SyncProvision{
+	resolved, _, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "card-a", Name: "Travel Rewards Card", Institution: "Chase Bank", Currency: "USD"},
 		{BridgeID: "card-b", Name: "Sapphire Preferred", Institution: "Chase Bank", Currency: "USD"},
 	})
@@ -223,7 +223,7 @@ func TestDismissClassificationBatch(t *testing.T) {
 func TestDismissBatchLeavesNonNoticeRowsUntouched(t *testing.T) {
 	s := openSQLiteStore(t)
 	initClassificationModel(t, s)
-	resolved, _, _, err := s.ProvisionSyncAccounts([]SyncProvision{
+	resolved, _, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-card", Name: "Travel Rewards Card", Institution: "Chase Bank", Currency: "USD"},
 		{BridgeID: "bridge-cash", Name: "Total Checking", Institution: "XYZ Bank", Currency: "USD"},
 	})

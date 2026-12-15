@@ -29,16 +29,18 @@ var pathParamPattern = regexp.MustCompile(`\{[^}]*\}`)
 // registrars run and the groups, sharing, and inbox operations are
 // never enumerated here. Those registrars cannot be imported from
 // this in-package test: the groups, sharing, and inbox packages
-// import this api package (for CORSMiddleware, SocialProblem, and
-// OperationReadOnlyHandlerKey), so importing them here would cycle.
+// import this api package (for SocialProblem and
+// OperationReadOnlyDetailKey), so importing them here would cycle.
 // Their safety does not rest on this enumeration: social writes are
 // non-safe methods carrying no effect metadata, so both registries
 // take the method default (write) — registration through
 // EffectForOperation and identity through EffectForRequest — and the
-// state-changing handlers additionally check locked() themselves
-// under the handlerReadOnly mark. The representative social paths
-// asserted after the enumeration pin both defaults without
-// enumerating the registrars.
+// read-only middleware enforces the kill switch for every write,
+// rendering each social operation's registered read-only detail. The
+// one social compute (the sharing-policy preview) declares its
+// compute effect at registration and mirrors it in EffectForRequest.
+// The representative social paths asserted after the enumeration pin
+// both defaults without enumerating the registrars.
 func TestRegisteredNonSocialOperationsMatchIdentityActionMapping(t *testing.T) {
 	st := openAPIStore(t)
 	router := chi.NewRouter()
@@ -85,31 +87,34 @@ func TestRegisteredNonSocialOperationsMatchIdentityActionMapping(t *testing.T) {
 	// in-package: representative real social paths classify identically
 	// on both registries. The identity side is EffectForRequest; the
 	// registration side is operationEffect on a social-style operation
-	// (handlerReadOnly mark, no effect metadata), which resolves
-	// through EffectForOperation's method default exactly as the
-	// groups, sharing, and inbox registrars register theirs. Every
-	// non-safe social write is write on both sides and every social
-	// GET is read on both sides.
+	// (no effect metadata), which resolves through
+	// EffectForOperation's method default exactly as the groups,
+	// sharing, and inbox registrars register theirs — except the
+	// sharing-policy preview, which declares compute at registration.
+	// Every non-safe social write is write on both sides and every
+	// social GET is read on both sides.
 	for _, social := range []struct {
-		method string
-		path   string
-		want   authorization.Effect
+		method   string
+		path     string
+		metadata map[string]any
+		want     authorization.Effect
 	}{
-		{http.MethodPost, "/v1/groups", authorization.EffectWrite},
-		{http.MethodPatch, "/v1/groups/x", authorization.EffectWrite},
-		{http.MethodDelete, "/v1/groups/x", authorization.EffectWrite},
-		{http.MethodPost, "/v1/invites/accept", authorization.EffectWrite},
-		{http.MethodPost, "/v1/shared/grants", authorization.EffectWrite},
-		{http.MethodDelete, "/v1/shared/grants", authorization.EffectWrite},
-		{http.MethodPut, "/v1/shared/policies/x", authorization.EffectWrite},
-		{http.MethodPost, "/v1/shared/copies", authorization.EffectWrite},
-		{http.MethodPost, "/v1/inbox/shares/accept", authorization.EffectWrite},
-		{http.MethodGet, "/v1/groups", authorization.EffectRead},
-		{http.MethodGet, "/v1/inbox", authorization.EffectRead},
+		{http.MethodPost, "/v1/groups", nil, authorization.EffectWrite},
+		{http.MethodPatch, "/v1/groups/x", nil, authorization.EffectWrite},
+		{http.MethodDelete, "/v1/groups/x", nil, authorization.EffectWrite},
+		{http.MethodPost, "/v1/invites/accept", nil, authorization.EffectWrite},
+		{http.MethodPost, "/v1/shared/grants", nil, authorization.EffectWrite},
+		{http.MethodDelete, "/v1/shared/grants", nil, authorization.EffectWrite},
+		{http.MethodPut, "/v1/shared/policies/x", nil, authorization.EffectWrite},
+		{http.MethodPost, "/v1/shared/copies", nil, authorization.EffectWrite},
+		{http.MethodPost, "/v1/inbox/shares/accept", nil, authorization.EffectWrite},
+		{http.MethodPost, "/v1/shared/policies/x/preview", map[string]any{authorization.OperationEffectKey: authorization.EffectCompute}, authorization.EffectCompute},
+		{http.MethodGet, "/v1/groups", nil, authorization.EffectRead},
+		{http.MethodGet, "/v1/inbox", nil, authorization.EffectRead},
 	} {
 		registered := operationEffect(&huma.Operation{
 			Method:   social.method,
-			Metadata: map[string]any{OperationReadOnlyHandlerKey: true},
+			Metadata: social.metadata,
 		})
 		mapped := authorization.EffectForRequest(social.method, social.path)
 		if registered != social.want || mapped != social.want {

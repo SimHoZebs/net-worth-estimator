@@ -64,7 +64,7 @@ func (s *sqliteStore) PreviewPatternToNewSchedule(findingID string) (types.Patte
 }
 
 // findPatternToNewSchedule returns the recorded pattern-to-rule entry for the
-// shared preview loader. A missing record reports ErrNotFound; a record
+// shared preview loader. A missing record reports store.ErrNotFound; a record
 // whose rule was deleted or disabled is still returned so the preview can
 // decide what active means.
 func (s *sqliteStore) findPatternToNewSchedule(patternKey string) (types.PatternToNewSchedule, error) {

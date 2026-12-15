@@ -94,7 +94,7 @@ func TestModelRevisionBumpsOnModelWritesOnly(t *testing.T) {
 	})
 	var evaluationID string
 	bump("create evaluation", func() error {
-		created, err := s.CreateEvaluation(EvaluationUpdate{Type: "netWorthThreshold", Name: "Goal", Enabled: true, Config: map[string]any{}})
+		created, err := s.CreateEvaluation(store.EvaluationUpdate{Type: "netWorthThreshold", Name: "Goal", Enabled: true, Config: map[string]any{}})
 		evaluationID = created.InstanceID
 		return err
 	})
@@ -154,7 +154,7 @@ func TestModelRevisionBumpsOnModelWritesOnly(t *testing.T) {
 		return err
 	})
 	unchanged("save account link", func() error {
-		_, err := s.SaveAccountLink(AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "Checking"})
+		_, err := s.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "Checking"})
 		return err
 	})
 	unchanged("save safe spending settings", func() error {
@@ -320,13 +320,13 @@ func TestModelRevisionSyncNoopRedelivery(t *testing.T) {
 	seedAccount(t, s, "savings")
 
 	available := 90.0
-	checkpoint := SyncCheckpoint{AccountID: "checking", Balance: 100, AvailableBalance: &available, Source: SourceBankSync, Provider: ProviderSimpleFIN, ObservedAt: 1785974399}
-	if _, err := s.ApplySync([]SyncCheckpoint{checkpoint}, nil); err != nil {
+	checkpoint := store.SyncCheckpoint{AccountID: "checking", Balance: 100, AvailableBalance: &available, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785974399}
+	if _, err := s.ApplySync([]store.SyncCheckpoint{checkpoint}, nil); err != nil {
 		t.Fatal(err)
 	}
 	revision := revisionOf(t, s)
 
-	second, err := s.ApplySync([]SyncCheckpoint{checkpoint}, nil)
+	second, err := s.ApplySync([]store.SyncCheckpoint{checkpoint}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +340,7 @@ func TestModelRevisionSyncNoopRedelivery(t *testing.T) {
 	// Same posted balance with a changed available figure is a real change.
 	changedAvailable := 95.0
 	checkpoint.AvailableBalance = &changedAvailable
-	if _, err := s.ApplySync([]SyncCheckpoint{checkpoint}, nil); err != nil {
+	if _, err := s.ApplySync([]store.SyncCheckpoint{checkpoint}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if after := revisionOf(t, s); after == revision {
@@ -362,20 +362,20 @@ func TestModelRevisionSyncNoopRedelivery(t *testing.T) {
 
 	// Bank directives: an identical upsert re-delivery counts nothing and
 	// moves no revision.
-	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "checking", "42.10", true), ProviderSimpleFIN, "bridge-checking", "pend1")
-	if first := applyDirectives(t, s, []BankDirective{upsert}); first.PendingInserted != 1 {
+	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "checking", "42.10", true), store.ProviderSimpleFIN, "bridge-checking", "pend1")
+	if first := applyDirectives(t, s, []store.BankDirective{upsert}); first.PendingInserted != 1 {
 		t.Fatalf("seed directive = %+v", first)
 	}
 	revision = revisionOf(t, s)
-	again := applyDirectives(t, s, []BankDirective{upsert, upsert})
+	again := applyDirectives(t, s, []store.BankDirective{upsert, upsert})
 	if again.PendingUpdated != 0 || again.PendingInserted != 0 {
 		t.Fatalf("identical re-delivery summary = %+v, want no applied work", again)
 	}
 	if after := revisionOf(t, s); after != revision {
 		t.Fatalf("identical directive re-delivery bumped revision %s -> %s", revision, after)
 	}
-	changed := bankUpsertDirective(bankSeedTransaction("Corner Store updated", "checking", "42.10", true), ProviderSimpleFIN, "bridge-checking", "pend1")
-	if updated := applyDirectives(t, s, []BankDirective{changed}); updated.PendingUpdated != 1 {
+	changed := bankUpsertDirective(bankSeedTransaction("Corner Store updated", "checking", "42.10", true), store.ProviderSimpleFIN, "bridge-checking", "pend1")
+	if updated := applyDirectives(t, s, []store.BankDirective{changed}); updated.PendingUpdated != 1 {
 		t.Fatalf("changed directive summary = %+v", updated)
 	}
 	if after := revisionOf(t, s); after == revision {
@@ -419,7 +419,7 @@ func TestNarrowReadsMatchLoadModel(t *testing.T) {
 	if _, err := s.CreatePlannedPurchase(types.PlannedPurchase{ID: uuid.NewString(), Name: "Laptop", FundingAccountID: &checking, Cost: 10, EarliestDate: "2026-11-26", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateEvaluation(EvaluationUpdate{Type: "netWorthThreshold", Name: "Goal", Enabled: true, Config: map[string]any{"target": 100}}); err != nil {
+	if _, err := s.CreateEvaluation(store.EvaluationUpdate{Type: "netWorthThreshold", Name: "Goal", Enabled: true, Config: map[string]any{"target": 100}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -444,8 +444,8 @@ func TestNarrowReadsMatchLoadModel(t *testing.T) {
 	if err != nil || revision != modelRevisionText || !reflect.DeepEqual(gotRule, model.Schedules[0]) {
 		t.Fatalf("get schedule = %+v %q want %+v err %v", gotRule, revision, model.Schedules[0], err)
 	}
-	if _, _, err := s.GetSchedule("missing"); !IsNotFound(err) {
-		t.Fatalf("missing schedule err = %v, want NotFound", err)
+	if _, _, err := s.GetSchedule("missing"); !store.IsNotFound(err) {
+		t.Fatalf("missing schedule err = %v, want store.NotFound", err)
 	}
 	checkpoints, revision, err := s.ListCheckpoints("checking", "2026-08-01", "2026-08-02")
 	if err != nil || revision != modelRevisionText || len(checkpoints) != 1 || !reflect.DeepEqual(checkpoints[0], model.Checkpoints[0]) {

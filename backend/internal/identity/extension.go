@@ -6,7 +6,7 @@ import (
 )
 
 // chromiumExtensionOrigin matches the privileged extension origin scheme.
-// Non-HTTP(S) origins never pass api.CanonicalOrigin, so this regex is the
+// Non-HTTP(S) origins never pass origin.CanonicalOrigin, so this regex is the
 // intentional non-HTTP origin path: it gates extension fetches before the
 // browser CSRF and origin checks, which only understand HTTP(S) origins.
 var chromiumExtensionOrigin = regexp.MustCompile(`^chrome-extension://[a-p]{32}$`)

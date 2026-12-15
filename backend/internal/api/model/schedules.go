@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -226,19 +227,19 @@ type scheduleOutput struct {
 
 func scheduleID(schedule types.Schedule) string { return schedule.ID }
 
-func (s *handler) storedSchedule(id string) (types.Schedule, error) {
+func (s *handler) storedSchedule(ctx context.Context, id string) (types.Schedule, error) {
 	schedule, _, err := s.store.GetSchedule(id)
 	if err != nil {
 		if store.IsNotFound(err) {
 			return types.Schedule{}, huma.Error404NotFound("schedule " + id + " does not exist")
 		}
-		return types.Schedule{}, huma.Error500InternalServerError(err.Error())
+		return types.Schedule{}, apierror.Internal(ctx, err)
 	}
 	return schedule, nil
 }
 
-func (s *handler) saveSchedule(schedule types.Schedule) (*scheduleOutput, error) {
-	row, issues, saved, revision, err := runFinanceRowWriteGuarded(s, func(model *types.FinancialModel) error { return requireOrdinarySchedule(model, schedule.ID) }, func(model *types.FinancialModel) {
+func (s *handler) saveSchedule(ctx context.Context, schedule types.Schedule) (*scheduleOutput, error) {
+	row, issues, saved, revision, err := runFinanceRowWriteGuarded(ctx, s, func(model *types.FinancialModel) error { return requireOrdinarySchedule(model, schedule.ID) }, func(model *types.FinancialModel) {
 		for _, existing := range model.Schedules {
 			if existing.ID == schedule.ID && !slices.Equal(existing.Destinations, schedule.Destinations) {
 				schedule.Destinations = displayDestinations(model, schedule.Destinations)
@@ -255,7 +256,7 @@ func (s *handler) saveSchedule(schedule types.Schedule) (*scheduleOutput, error)
 	return &scheduleOutput{Body: writeResult[types.Schedule]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) createSchedule(_ context.Context, input *scheduleInput) (*scheduleOutput, error) {
+func (s *handler) createSchedule(ctx context.Context, input *scheduleInput) (*scheduleOutput, error) {
 	schedule, err := input.Body.toSchedule("")
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(err.Error())
@@ -263,11 +264,11 @@ func (s *handler) createSchedule(_ context.Context, input *scheduleInput) (*sche
 	if schedule.ID == "" {
 		id, idErr := uuid.NewV7()
 		if idErr != nil {
-			return nil, huma.Error500InternalServerError(idErr.Error())
+			return nil, apierror.Internal(ctx, idErr)
 		}
 		schedule.ID = id.String()
 	}
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		if input.Body.Priority == nil {
 			maximum := -1
 			for _, existing := range model.Schedules {
@@ -288,11 +289,11 @@ func (s *handler) createSchedule(_ context.Context, input *scheduleInput) (*sche
 	return &scheduleOutput{Body: writeResult[types.Schedule]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) amendSchedule(_ context.Context, input *struct {
+func (s *handler) amendSchedule(ctx context.Context, input *struct {
 	ID   string            `path:"id"`
 	Body scheduleAmendBody `json:"body"`
 }) (*scheduleOutput, error) {
-	existing, err := s.storedSchedule(input.ID)
+	existing, err := s.storedSchedule(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -300,14 +301,14 @@ func (s *handler) amendSchedule(_ context.Context, input *struct {
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(err.Error())
 	}
-	return s.saveSchedule(schedule)
+	return s.saveSchedule(ctx, schedule)
 }
 
-func (s *handler) rescheduleSchedule(_ context.Context, input *struct {
+func (s *handler) rescheduleSchedule(ctx context.Context, input *struct {
 	ID   string                 `path:"id"`
 	Body scheduleRescheduleBody `json:"body"`
 }) (*scheduleOutput, error) {
-	existing, err := s.storedSchedule(input.ID)
+	existing, err := s.storedSchedule(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +319,7 @@ func (s *handler) rescheduleSchedule(_ context.Context, input *struct {
 	if !domain.IsValidIsoDate(string(next.StartDate)) {
 		return nil, huma.Error422UnprocessableEntity("startDate must be a YYYY-MM-DD calendar date")
 	}
-	return s.saveSchedule(next)
+	return s.saveSchedule(ctx, next)
 }
 
 type scheduleOccurrencesOutput struct {
@@ -334,7 +335,7 @@ type scheduleOccurrencesOutput struct {
 // uses, so the schedule end-date cap applies once here instead of being
 // reimplemented in the claim UI. A transaction keeps its own happened day;
 // the claim stores the exact scheduled occurrence it fulfils.
-func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
+func (s *handler) listScheduleOccurrences(ctx context.Context, input *struct {
 	ID      string `path:"id"`
 	Through string `query:"through" doc:"Last date YYYY-MM-DD inclusive; defaults to 3 calendar months after today UTC"`
 }) (*scheduleOccurrencesOutput, error) {
@@ -343,13 +344,13 @@ func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
 		if store.IsNotFound(err) {
 			return nil, huma.Error404NotFound("schedule " + input.ID + " does not exist")
 		}
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	through := input.Through
 	if through == "" {
 		defaultThrough, err := domain.DefaultScheduleOccurrencesThrough(time.Now().UTC().Format("2006-01-02"))
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		through = defaultThrough
 	} else if !domain.IsValidIsoDate(through) {
@@ -357,7 +358,7 @@ func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
 	}
 	occurrences, err := domain.RuleScheduleDates(&schedule, through)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	output := &scheduleOccurrencesOutput{}
 	output.Body.ScheduleID = schedule.ID
@@ -366,11 +367,11 @@ func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
 	return output, nil
 }
 
-func (s *handler) deleteSchedule(_ context.Context, input *struct {
+func (s *handler) deleteSchedule(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*modelstate.ReorderOutput, error) {
 	id := input.ID
-	_, _, _, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	_, _, _, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.Schedules = removeByID(model.Schedules, id, scheduleID)
 		for index := range model.Transactions {
 			if model.Transactions[index].Claim != nil &&
@@ -389,14 +390,14 @@ func (s *handler) deleteSchedule(_ context.Context, input *struct {
 	}{Revision: revision}}, nil
 }
 
-func (s *handler) moveSchedule(_ context.Context, input *struct {
+func (s *handler) moveSchedule(ctx context.Context, input *struct {
 	ID   string `path:"id"`
 	Body struct {
 		BeforeID string `json:"beforeId,omitempty"`
 	} `json:"body"`
 }) (*modelstate.ReorderOutput, error) {
 	id, beforeID := input.ID, input.Body.BeforeID
-	_, _, _, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	_, _, _, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.Schedules = moveBeforeID(model.Schedules, id, beforeID, scheduleID)
 	}, func() (struct{}, error) {
 		return struct{}{}, s.store.MoveSchedule(id, beforeID)
@@ -433,11 +434,11 @@ type scheduleEndOutput struct {
 // endScheduleWithTransaction records the one-time transaction that actually
 // happened and removes the schedule in one transaction. The transaction is a
 // new fact; the schedule never becomes one.
-func (s *handler) endScheduleWithTransaction(_ context.Context, input *struct {
+func (s *handler) endScheduleWithTransaction(ctx context.Context, input *struct {
 	ID   string          `path:"id"`
 	Body scheduleEndBody `json:"body"`
 }) (*scheduleEndOutput, error) {
-	schedule, err := s.storedSchedule(input.ID)
+	schedule, err := s.storedSchedule(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +455,7 @@ func (s *handler) endScheduleWithTransaction(_ context.Context, input *struct {
 	if transaction.ID == "" {
 		id, idErr := uuid.NewV7()
 		if idErr != nil {
-			return nil, huma.Error500InternalServerError(idErr.Error())
+			return nil, apierror.Internal(ctx, idErr)
 		}
 		transaction.ID = id.String()
 	}
@@ -497,7 +498,7 @@ func (s *handler) endScheduleWithTransaction(_ context.Context, input *struct {
 	if input.Body.Enabled != nil {
 		transaction.Enabled = *input.Body.Enabled
 	}
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.Schedules = removeByID(model.Schedules, input.ID, scheduleID)
 		for index := range model.Transactions {
 			if model.Transactions[index].Claim != nil &&

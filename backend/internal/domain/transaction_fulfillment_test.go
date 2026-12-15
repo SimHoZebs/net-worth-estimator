@@ -109,7 +109,7 @@ func TestPublicTransactionFulfillmentDoesNotDependOnConfiguredEvaluations(t *tes
 					InstanceID: "fulfillment", Name: "Fulfillment", Enabled: mode != "disabled", Config: config,
 				}}
 			}
-			result, err := ProjectFinancialModel(model, settings, types.ModelOverrides{}, nil)
+			_, result, err := ProjectCore(model, settings, types.ModelOverrides{}, nil, nil, true)
 			if err != nil {
 				t.Fatal(err)
 			}

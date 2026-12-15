@@ -30,14 +30,14 @@ func TestIntegrationEdgeGrantRetryStorm_RealSQLite_RealHTTP(t *testing.T) {
 		shareRow := advMustTransaction(t, world.ownerSC, "Storm row", "50.00", day)
 		key := advRequestID(t)
 		grantBody := `{"transactionId":` + advQuote(shareRow) + `,"audienceType":"group","audienceId":` + advQuote(world.groupID) + `,"requestId":` + advQuote(key) + `}`
-		first := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/grants", world.ownerSubject, grantBody), http.StatusCreated)
+		first := advDecode(t, advServe(t, world.social, http.MethodPost, "/v1/shared/grants", world.ownerSubject, grantBody), http.StatusCreated)
 		firstGrant, _ := first["grant"].(map[string]any)
 		firstKey := grantTriple(firstGrant)
 		if firstKey == "//" {
 			t.Fatalf("round %d grant = %+v, want owner/transaction/audience identity", round, first)
 		}
 		results := advStorm(16, func(i int) any {
-			response := advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/grants", world.ownerSubject, grantBody)
+			response := advServe(t, world.social, http.MethodPost, "/v1/shared/grants", world.ownerSubject, grantBody)
 			if response.Code != http.StatusCreated {
 				return response
 			}
@@ -62,7 +62,7 @@ func TestIntegrationEdgeGrantRetryStorm_RealSQLite_RealHTTP(t *testing.T) {
 		}
 		// One key reused for a different transaction must fail, never grant.
 		otherRow := advMustTransaction(t, world.ownerSC, "Other row", "5.00", day)
-		reuse := advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/grants", world.ownerSubject,
+		reuse := advServe(t, world.social, http.MethodPost, "/v1/shared/grants", world.ownerSubject,
 			`{"transactionId":`+advQuote(otherRow)+`,"audienceType":"group","audienceId":`+advQuote(world.groupID)+`,"requestId":`+advQuote(key)+`}`)
 		if reuse.Code != http.StatusConflict {
 			t.Fatalf("round %d key reuse status = %d, want 409 with no grant written", round, reuse.Code)
@@ -93,7 +93,7 @@ func TestIntegrationEdgeCopyRetryStorm_RealSQLite_RealHTTP(t *testing.T) {
 		key := advRequestID(t)
 		copyBody := `{"owner":` + advQuote(advResource(world.owner)) + `,"transactionId":` + advQuote(copyRow) + `,"requestId":` + advQuote(key) + `}`
 		results := advStorm(16, func(i int) any {
-			return advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/copies", world.secondSubject, copyBody)
+			return advServe(t, world.social, http.MethodPost, "/v1/shared/copies", world.secondSubject, copyBody)
 		})
 		var copyID string
 		for _, result := range results {

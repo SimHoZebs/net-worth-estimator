@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -20,10 +21,10 @@ type classificationNoticesOutput struct {
 	} `json:"body"`
 }
 
-func (s *handler) listAccountClassificationNotices(_ context.Context, _ *struct{}) (*classificationNoticesOutput, error) {
+func (s *handler) listAccountClassificationNotices(ctx context.Context, _ *struct{}) (*classificationNoticesOutput, error) {
 	batches, err := s.store.ListAccountClassificationNotices()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if batches == nil {
 		batches = []types.AccountClassificationNoticeBatch{}
@@ -39,7 +40,7 @@ type classificationOutput struct {
 	} `json:"body"`
 }
 
-func classificationError(err error) error {
+func classificationError(ctx context.Context, err error) error {
 	switch {
 	case store.IsNotFound(err):
 		return huma.Error404NotFound("account classification not found")
@@ -48,16 +49,16 @@ func classificationError(err error) error {
 	case errors.Is(err, store.ErrAccountClassificationInvalid):
 		return huma.Error422UnprocessableEntity(err.Error())
 	default:
-		return huma.Error500InternalServerError(err.Error())
+		return apierror.Internal(ctx, err)
 	}
 }
 
-func (s *handler) dismissAccountClassification(_ context.Context, input *struct {
+func (s *handler) dismissAccountClassification(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*classificationOutput, error) {
 	c, err := s.store.DismissAccountClassification(input.ID)
 	if err != nil {
-		return nil, classificationError(err)
+		return nil, classificationError(ctx, err)
 	}
 	output := &classificationOutput{}
 	output.Body.Classification = c
@@ -71,12 +72,12 @@ type classificationBatchDismissOutput struct {
 	} `json:"body"`
 }
 
-func (s *handler) dismissAccountClassificationBatch(_ context.Context, input *struct {
+func (s *handler) dismissAccountClassificationBatch(ctx context.Context, input *struct {
 	SyncBatchID string `path:"syncBatchId"`
 }) (*classificationBatchDismissOutput, error) {
 	dismissed, err := s.store.DismissAccountClassificationBatch(input.SyncBatchID)
 	if err != nil {
-		return nil, classificationError(err)
+		return nil, classificationError(ctx, err)
 	}
 	if dismissed == nil {
 		dismissed = []types.AccountClassification{}
@@ -96,7 +97,7 @@ func (s *handler) revertAccountClassification(ctx context.Context, input *struct
 	// handler owns; the store revert below re-checks the outcome state.
 	classification, err := s.store.GetAccountClassification(input.ID)
 	if err != nil {
-		return nil, classificationError(err)
+		return nil, classificationError(ctx, err)
 	}
 	target := types.AccountKindCash
 	if classification.FromKind != nil {
@@ -105,7 +106,7 @@ func (s *handler) revertAccountClassification(ctx context.Context, input *struct
 	if target != types.AccountKindCreditCard {
 		live, err := s.cardHasLiveAllocations(classification.AccountID)
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		if live {
 			return nil, huma.Error409Conflict("This card still has confirmed statement allocations. Dismiss them before changing its account kind.")
@@ -113,7 +114,7 @@ func (s *handler) revertAccountClassification(ctx context.Context, input *struct
 	}
 	c, err := s.store.RevertAccountClassification(input.ID, s.actorFrom(ctx))
 	if err != nil {
-		return nil, classificationError(err)
+		return nil, classificationError(ctx, err)
 	}
 	output := &classificationOutput{}
 	output.Body.Classification = c

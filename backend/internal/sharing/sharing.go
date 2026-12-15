@@ -34,10 +34,10 @@
 // mutations append one identity-only audit row each; there is no read route.
 //
 // Handlers register on the plan API's Huma router through Register (the
-// composition root supplies Handler values over the application database)
-// and enforce the read-only kill switch themselves so the established
-// problem details below reach the client unchanged. Routes builds a
-// standalone Huma router for embedders and tests.
+// composition root supplies Handler values over the application database).
+// The router middleware enforces the read-only kill switch and the
+// write-permission check on every operation, rendering each write
+// operation's registered social detail (see Register).
 package sharing
 
 import (
@@ -51,11 +51,9 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
@@ -63,13 +61,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-// Config carries transport policy shared with the plan API. Sharing obeys
-// the global read-only kill switch: no exemption.
-type Config struct {
-	AllowedOrigins []string
-	ReadOnly       bool
-}
 
 type database interface {
 	EnsureGroupUser(issuer, subject string) (string, error)
@@ -95,28 +86,17 @@ type database interface {
 
 // Handler routes sharing requests. The identity middleware supplies Principal.
 type Handler struct {
-	db       database
-	issuer   string
-	readOnly bool
-	origins  []string
+	db     database
+	issuer string
 }
 
-func New(db database, issuer string, config Config) *Handler {
-	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
+func New(db database, issuer string) *Handler {
+	return &Handler{db: db, issuer: issuer}
 }
 
-// Routes builds a standalone router serving the sharing operations with
-// the shared CORS enforcement and panic recovery. Production mounts
-// Register on the plan API router instead, which owns CORS and the
-// OpenAPI spec.
-func (h *Handler) Routes() http.Handler {
-	router := chi.NewRouter()
-	router.Use(middleware.Recoverer)
-	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
-	humaAPI := humachi.New(router, config)
-	h.Register(humaAPI)
-	return api.CORSMiddleware(h.origins)(router)
-}
+// readOnlyDetail is the social problem detail the read-only middleware
+// renders for sharing write operations.
+const readOnlyDetail = "The server is read-only. Sharing cannot be changed right now."
 
 // Register adds every sharing operation to the given Huma API. Request
 // fields stay optional at the transport layer so domain validation in the
@@ -125,9 +105,13 @@ func (h *Handler) Routes() http.Handler {
 // rejoins them through resourceOwner.
 func (h *Handler) Register(humaAPI huma.API) {
 	op := func(id, method, path, summary string, status int) huma.Operation {
+		metadata := map[string]any{}
+		if method != http.MethodGet && method != http.MethodHead {
+			metadata[api.OperationReadOnlyDetailKey] = readOnlyDetail
+		}
 		return huma.Operation{
 			OperationID: id, Method: method, Path: path, Summary: summary, DefaultStatus: status,
-			Metadata: map[string]any{api.OperationReadOnlyHandlerKey: true},
+			Metadata: metadata,
 		}
 	}
 	huma.Register(humaAPI, op("list-sharing-grants", "GET", "/v1/shared/grants", "List the caller's sharing grants and exclusions", http.StatusOK), h.listGrants)
@@ -139,7 +123,13 @@ func (h *Handler) Register(humaAPI huma.API) {
 	huma.Register(humaAPI, op("get-shared-transaction", "GET", "/v1/shared/transactions/{ownerKind}/{ownerHash}/{transactionId}", "Read one authorized shared transaction", http.StatusOK), h.readShared)
 	huma.Register(humaAPI, op("get-sharing-policy", "GET", "/v1/shared/policies/{groupId}", "Read the caller's automatic-sharing preference for a group", http.StatusOK), h.getPolicy)
 	huma.Register(humaAPI, op("set-sharing-policy", "PUT", "/v1/shared/policies/{groupId}", "Set the caller's automatic-sharing preference for a group", http.StatusOK), h.setPolicy)
-	huma.Register(humaAPI, op("preview-sharing-policy", "POST", "/v1/shared/policies/{groupId}/preview", "Preview exposure under a sharing preference draft", http.StatusOK), h.previewPolicy)
+	// The preview only counts exposure and persists nothing, so it
+	// registers as compute (available in read-only mode and to
+	// project-permission users) with no read-only detail.
+	previewOp := op("preview-sharing-policy", "POST", "/v1/shared/policies/{groupId}/preview", "Preview exposure under a sharing preference draft", http.StatusOK)
+	previewOp.Metadata[authorization.OperationEffectKey] = authorization.EffectCompute
+	delete(previewOp.Metadata, api.OperationReadOnlyDetailKey)
+	huma.Register(humaAPI, previewOp, h.previewPolicy)
 	huma.Register(humaAPI, op("copy-shared-transaction", "POST", "/v1/shared/copies", "Copy an authorized shared transaction", http.StatusCreated), h.copyTransaction)
 	huma.Register(humaAPI, op("get-group-feed", "GET", "/v1/shared/groups/{groupId}/feed", "Read one group's authorized shared feed", http.StatusOK), h.groupFeed)
 	huma.Register(humaAPI, op("create-card-total-share", "POST", "/v1/groups/{groupId}/card-total-shares", "Share one credit card's total spent with a group", http.StatusCreated), h.createCardTotalShare)
@@ -185,15 +175,6 @@ func (h *Handler) caller(ctx context.Context) (string, string, bool) {
 		return "", "", false
 	}
 	return user, subject, true
-}
-
-// locked rejects state-changing requests while the server is read-only,
-// mirroring the plan API kill switch.
-func (h *Handler) locked() error {
-	if h.readOnly {
-		return api.SocialProblem(http.StatusForbidden, "The server is read-only. Sharing cannot be changed right now.")
-	}
-	return nil
 }
 
 type grantInput struct {
@@ -264,9 +245,6 @@ func (h *Handler) grantTransaction(ctx context.Context, input *grantRequestInput
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	body := trimGrantInput(input.Body)
 	grant, err := h.db.GrantSharedTransaction(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID)
 	if err != nil {
@@ -282,9 +260,6 @@ func (h *Handler) revokeTransaction(ctx context.Context, input *grantRequestInpu
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	body := trimGrantInput(input.Body)
 	if err := h.db.RevokeSharedTransaction(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID); err != nil {
 		return nil, storeError(err, "Grant not found.")
@@ -298,9 +273,6 @@ func (h *Handler) excludeTransaction(ctx context.Context, input *grantRequestInp
 	owner, _, ok := h.caller(ctx)
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
-	}
-	if err := h.locked(); err != nil {
-		return nil, err
 	}
 	body := trimGrantInput(input.Body)
 	exclusion, err := h.db.ExcludeSharedTransaction(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID)
@@ -316,9 +288,6 @@ func (h *Handler) removeExclusion(ctx context.Context, input *grantRequestInput)
 	owner, _, ok := h.caller(ctx)
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
-	}
-	if err := h.locked(); err != nil {
-		return nil, err
 	}
 	body := trimGrantInput(input.Body)
 	if err := h.db.RemoveSharedExclusion(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID); err != nil {
@@ -445,9 +414,6 @@ func (h *Handler) setPolicy(ctx context.Context, input *policyBodyInput) (*polic
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	policy, err := h.db.SetSharingPolicy(owner, input.GroupID, input.Body.storeInput())
 	if err != nil {
 		return nil, storeError(err, "Sharing preference not found.")
@@ -462,8 +428,8 @@ func (h *Handler) previewPolicy(ctx context.Context, input *policyBodyInput) (*p
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
 	}
-	// Preview persists nothing, so the read-only guard does not apply:
-	// the consent screen can count exposure while writes are locked.
+	// Preview persists nothing and registers as compute, so the
+	// consent screen can count exposure while writes are locked.
 	preview, err := h.db.PreviewSharingPolicyDraft(owner, input.GroupID, input.Body.storeInput())
 	if err != nil {
 		return nil, storeError(err, "Sharing preference not found.")
@@ -522,9 +488,6 @@ func (h *Handler) createCardTotalShare(ctx context.Context, input *cardTotalShar
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share card totals.")
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	share, err := h.db.CreateCardTotalShare(owner, input.GroupID, strings.TrimSpace(input.Body.AccountID))
 	if err != nil {
 		return nil, storeError(err, "Sharing preference not found.")
@@ -552,9 +515,6 @@ func (h *Handler) revokeCardTotalShare(ctx context.Context, input *cardTotalShar
 	owner, _, ok := h.caller(ctx)
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share card totals.")
-	}
-	if err := h.locked(); err != nil {
-		return nil, err
 	}
 	share, err := h.db.RevokeCardTotalShare(owner, input.GroupID, input.ShareID)
 	if err != nil {
@@ -694,9 +654,6 @@ func (h *Handler) copyTransaction(ctx context.Context, input *copyInput) (*copyO
 	requester, subject, ok := h.caller(ctx)
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to accept shared transactions.")
-	}
-	if err := h.locked(); err != nil {
-		return nil, err
 	}
 	owner, err := resourceOwner(strings.TrimSpace(input.Body.Owner))
 	if err != nil || strings.TrimSpace(input.Body.TransactionID) == "" {

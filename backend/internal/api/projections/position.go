@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -25,7 +25,7 @@ type positionOutput struct {
 func (s *handler) currentPosition(ctx context.Context, input *struct{ Body positionRequestBody }) (*positionOutput, error) {
 	model, err := s.resolveModel(input.Body.Model)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	asOfDate := input.Body.AsOfDate
 	if asOfDate == "" {
@@ -39,7 +39,7 @@ func (s *handler) currentPosition(ctx context.Context, input *struct{ Body posit
 			output.Body.Issues = preparationError.Issues
 			return output, nil
 		}
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	output.Body.Result = result
 	return output, nil

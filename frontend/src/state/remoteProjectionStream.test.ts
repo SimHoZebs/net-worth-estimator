@@ -74,7 +74,7 @@ const renderProjection = (
 };
 
 describe("remote projection stream", () => {
-	it("calls deterministic and POST-SSE projections and maps partial then result events", async () => {
+	it("calls deterministic and POST-SSE projections and maps progress then result events", async () => {
 		const stochastic = stochasticResultFixture();
 		const progress = {
 			completedRuns: 2,
@@ -83,7 +83,6 @@ describe("remote projection stream", () => {
 		};
 		const stream = [
 			sseEvent("progress", { progress }),
-			sseEvent("partial", { progress, partial: stochastic }),
 			sseEvent("result", { result: stochastic }),
 		].join("");
 		const { deterministicBody, stochasticBody } = stubProjectionFetch({
@@ -331,19 +330,18 @@ describe("remote projection stream", () => {
 			await consumers[0].settle();
 			expect(client.projectStochastic).toHaveBeenCalledTimes(1);
 			await act(async () => {
-				stream().send("partial", {
+				stream().send("progress", {
 					progress: {
 						completedRuns: 200,
 						totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
 						fraction: 0.5,
 					},
-					partial: stochasticResultFixture(),
 				});
 			});
 			for (const consumer of consumers)
 				expect(consumer.result().range).toBeNull();
 			const late = renderProjection();
-			// Partials never resolve the query: only the final range lands.
+			// Progress never resolves the query: only the final range lands.
 			expect(late.result().range).toBeNull();
 			consumers[leaving].unmount();
 			late.unmount();
@@ -369,13 +367,12 @@ describe("remote projection stream", () => {
 		const first = renderProjection();
 		await first.settle();
 		await act(async () => {
-			stream().send("partial", {
+			stream().send("progress", {
 				progress: {
 					completedRuns: 200,
 					totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
 					fraction: 0.5,
 				},
-				partial: stochasticResultFixture(),
 			});
 		});
 		first.unmount();
@@ -427,13 +424,12 @@ describe("remote projection stream", () => {
 		const second = renderProjection();
 		await first.settle();
 		await act(async () => {
-			stream().send("partial", {
+			stream().send("progress", {
 				progress: {
 					completedRuns: 200,
 					totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
 					fraction: 0.5,
 				},
-				partial: stochasticResultFixture(),
 			});
 			stream().send("error", { error: "range failed" });
 			stream().close();
@@ -472,13 +468,12 @@ describe("remote projection stream", () => {
 		const second = renderProjection();
 		await first.settle();
 		await act(async () => {
-			stream().send("partial", {
+			stream().send("progress", {
 				progress: {
 					completedRuns: 200,
 					totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
 					fraction: 0.5,
 				},
-				partial: stochasticResultFixture(),
 			});
 		});
 		await act(async () => {

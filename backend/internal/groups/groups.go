@@ -10,10 +10,10 @@
 // and anything else reports 503 without leaking internals.
 //
 // Handlers register on the plan API's Huma router through Register (the
-// composition root supplies Handler values over the application database)
-// and enforce the read-only kill switch themselves so the established
-// problem details below reach the client unchanged. Routes builds a
-// standalone Huma router for embedders and tests.
+// composition root supplies Handler values over the application database).
+// The router middleware enforces the read-only kill switch and the
+// write-permission check on every operation, rendering each write
+// operation's registered social detail (see Register).
 package groups
 
 import (
@@ -24,20 +24,10 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
-
-// Config carries transport policy shared with the plan API. Groups obey the
-// global read-only kill switch: no exemption.
-type Config struct {
-	AllowedOrigins []string
-	ReadOnly       bool
-}
 
 type database interface {
 	EnsureGroupUser(issuer, subject string) (string, error)
@@ -59,36 +49,30 @@ type database interface {
 
 // Handler routes group requests. The identity middleware supplies Principal.
 type Handler struct {
-	db       database
-	issuer   string
-	readOnly bool
-	origins  []string
+	db     database
+	issuer string
 }
 
-func New(db database, issuer string, config Config) *Handler {
-	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
+func New(db database, issuer string) *Handler {
+	return &Handler{db: db, issuer: issuer}
 }
 
-// Routes builds a standalone router serving the group operations with the
-// shared CORS enforcement and panic recovery. Production mounts Register
-// on the plan API router instead, which owns CORS and the OpenAPI spec.
-func (h *Handler) Routes() http.Handler {
-	router := chi.NewRouter()
-	router.Use(middleware.Recoverer)
-	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
-	humaAPI := humachi.New(router, config)
-	h.Register(humaAPI)
-	return api.CORSMiddleware(h.origins)(router)
-}
+// readOnlyDetail is the social problem detail the read-only middleware
+// renders for group write operations.
+const readOnlyDetail = "The server is read-only. Groups cannot be changed right now."
 
 // Register adds every group operation to the given Huma API. Request
 // fields stay optional at the transport layer so domain validation in the
 // store keeps its established 400 contract.
 func (h *Handler) Register(humaAPI huma.API) {
 	op := func(id, method, path, summary string, status int) huma.Operation {
+		metadata := map[string]any{}
+		if method != http.MethodGet && method != http.MethodHead {
+			metadata[api.OperationReadOnlyDetailKey] = readOnlyDetail
+		}
 		return huma.Operation{
 			OperationID: id, Method: method, Path: path, Summary: summary, DefaultStatus: status,
-			Metadata: map[string]any{api.OperationReadOnlyHandlerKey: true},
+			Metadata: metadata,
 		}
 	}
 	huma.Register(humaAPI, op("list-groups", "GET", "/v1/groups", "List the caller's groups", http.StatusOK), h.listGroups)
@@ -136,15 +120,6 @@ func storeError(err error, notFound string) error {
 
 func (h *Handler) ensureUser(subject string) (string, error) {
 	return h.db.EnsureGroupUser(h.issuer, subject)
-}
-
-// locked rejects state-changing requests while the server is read-only,
-// mirroring the plan API kill switch.
-func (h *Handler) locked() error {
-	if h.readOnly {
-		return api.SocialProblem(http.StatusForbidden, "The server is read-only. Groups cannot be changed right now.")
-	}
-	return nil
 }
 
 // groupUser resolves the caller for group-resource operations and touches
@@ -234,9 +209,6 @@ func (h *Handler) createGroup(ctx context.Context, input *nameInput) (*groupOutp
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to manage groups.")
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	user, err := h.ensureUser(subject)
 	if err != nil {
 		return nil, api.SocialProblem(http.StatusServiceUnavailable, "Group storage is temporarily unavailable.")
@@ -281,9 +253,6 @@ func (h *Handler) updateGroup(ctx context.Context, input *updateGroupInput) (*gr
 	if err != nil {
 		return nil, err
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	if err := h.db.RenameGroup(input.GroupID, user, input.Body.Name); err != nil {
 		if errors.Is(err, store.ErrGroupForbidden) {
 			return nil, api.SocialProblem(http.StatusForbidden, "Only owners and admins may rename this group.")
@@ -310,9 +279,6 @@ func (h *Handler) deleteGroup(ctx context.Context, input *groupPath) (*deletedGr
 	if err != nil {
 		return nil, err
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	if err := h.db.DeleteGroup(input.GroupID, user); err != nil {
 		if errors.Is(err, store.ErrGroupForbidden) {
 			return nil, api.SocialProblem(http.StatusForbidden, "Only owners may delete this group.")
@@ -333,9 +299,6 @@ type leftGroupOutput struct {
 func (h *Handler) leaveGroup(ctx context.Context, input *groupPath) (*leftGroupOutput, error) {
 	user, _, _, err := h.groupUser(ctx)
 	if err != nil {
-		return nil, err
-	}
-	if err := h.locked(); err != nil {
 		return nil, err
 	}
 	if err := h.db.LeaveGroup(input.GroupID, user); err != nil {
@@ -384,9 +347,6 @@ func (h *Handler) updateMemberRole(ctx context.Context, input *updateMemberRoleI
 	if err != nil {
 		return nil, err
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	// Target is a user ID like user:<hex>. Resolve is unnecessary:
 	// callers copy it from the member list.
 	if err := h.db.UpdateMemberRole(input.GroupID, user, input.AccountID, input.Body.Role); err != nil {
@@ -409,9 +369,6 @@ type removedMemberOutput struct {
 func (h *Handler) removeMember(ctx context.Context, input *memberPath) (*removedMemberOutput, error) {
 	user, _, _, err := h.groupUser(ctx)
 	if err != nil {
-		return nil, err
-	}
-	if err := h.locked(); err != nil {
 		return nil, err
 	}
 	if err := h.db.RemoveMember(input.GroupID, user, input.AccountID); err != nil {
@@ -455,9 +412,6 @@ func (h *Handler) createInvite(ctx context.Context, input *createInviteInput) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	maxUses := input.Body.MaxUses
 	if maxUses == 0 {
 		maxUses = 1
@@ -495,9 +449,6 @@ func (h *Handler) revokeInvite(ctx context.Context, input *invitePath) (*revoked
 	if err != nil {
 		return nil, err
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	if err := h.db.RevokeInvite(input.GroupID, input.InviteID, user); err != nil {
 		if errors.Is(err, store.ErrGroupForbidden) {
 			return nil, api.SocialProblem(http.StatusForbidden, "Only owners and admins may revoke invites.")
@@ -516,9 +467,6 @@ type acceptInviteInput struct {
 }
 
 func (h *Handler) acceptInvite(ctx context.Context, input *acceptInviteInput) (*groupOutput, error) {
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	subject, name, ok := subjectName(ctx)
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to join a group.")

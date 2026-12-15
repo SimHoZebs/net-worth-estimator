@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
@@ -41,7 +42,8 @@ const (
 )
 
 type qa03Social struct {
-	db       store.Database
+	db       *sqlite.Database
+	handler  http.Handler
 	groups   *groups.Handler
 	sharing  *sharing.Handler
 	owner    string
@@ -103,8 +105,8 @@ func qa03SocialSetup(t *testing.T) *qa03Social {
 	t.Cleanup(func() { _ = db.Close() })
 	social := &qa03Social{
 		db:      db,
-		groups:  groups.New(db, qa03Issuer, groups.Config{}),
-		sharing: sharing.New(db, qa03Issuer, sharing.Config{}),
+		groups:  groups.New(db, qa03Issuer),
+		sharing: sharing.New(db, qa03Issuer),
 	}
 	for _, subject := range []string{"qa03-owner", "qa03-member"} {
 		user, err := db.EnsureGroupUser(qa03Issuer, subject)
@@ -124,6 +126,7 @@ func qa03SocialSetup(t *testing.T) *qa03Social {
 			social.member, social.memberSC = user, scoped
 		}
 	}
+	social.handler = api.New(social.ownerSC, api.Config{Social: []api.SocialRegistrar{social.groups, social.sharing}})
 	return social
 }
 
@@ -143,7 +146,7 @@ func qa03MustTransaction(t *testing.T, scoped store.Store, id, name, amount stri
 
 func qa03Feed(t *testing.T, social *qa03Social, subject, target string) map[string]any {
 	t.Helper()
-	return qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodGet, target, subject, ""), http.StatusOK)
+	return qa03Decode(t, qa03Serve(t, social.handler, http.MethodGet, target, subject, ""), http.StatusOK)
 }
 
 func TestQA03GroupSharingFeedIsolationAndCopy(t *testing.T) {
@@ -157,21 +160,21 @@ func TestQA03GroupSharingFeedIsolationAndCopy(t *testing.T) {
 	qa03MustTransaction(t, social.memberSC, qa03SharedGroceries, "Member private row", "1.00", day)
 
 	// Owner creates the group and the member joins through an invite code.
-	created := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
+	created := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
 	group, _ := created["group"].(map[string]any)
 	groupID, _ := group["id"].(string)
 	if groupID == "" {
 		t.Fatalf("group = %+v, want an ID", created)
 	}
-	invite := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
+	invite := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
 	code, _ := invite["code"].(string)
 	if code == "" {
 		t.Fatalf("invite = %+v, want a code", invite)
 	}
-	qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(code)+`}`), http.StatusOK)
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(code)+`}`), http.StatusOK)
 
 	// Owner sets the sharing policy: the consent surface the UI drives.
-	policy := qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPut, "/v1/shared/policies/"+groupID, "qa03-owner",
+	policy := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPut, "/v1/shared/policies/"+groupID, "qa03-owner",
 		`{"enabled":true,"accountIds":["checking"],"startDate":"2026-01-01","endDate":"2026-12-31"}`), http.StatusOK)
 	if policy["policy"] == nil {
 		t.Fatalf("policy = %+v", policy)
@@ -197,9 +200,9 @@ func TestQA03GroupSharingFeedIsolationAndCopy(t *testing.T) {
 
 	// The owner grants the first row, then the recipient saves an
 	// independent copy into their own model.
-	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/grants", "qa03-owner",
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/shared/grants", "qa03-owner",
 		`{"transactionId":`+qa03Quote(qa03SharedGroceries)+`,"audienceType":"group","audienceId":`+qa03Quote(groupID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
-	copied := qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/copies", "qa03-member",
+	copied := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/shared/copies", "qa03-member",
 		`{"owner":`+qa03Quote(qa03Resource(social.owner))+`,"transactionId":`+qa03Quote(qa03SharedGroceries)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
 	saved, _ := copied["transaction"].(map[string]any)
 	copyID, _ := saved["id"].(string)
@@ -234,7 +237,7 @@ func TestQA03DirectShareGrantsRecordedForMember(t *testing.T) {
 
 	grant := func(transactionID string) {
 		t.Helper()
-		qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/grants", "qa03-owner",
+		qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/shared/grants", "qa03-owner",
 			`{"transactionId":`+qa03Quote(transactionID)+`,"audienceType":"user","audienceId":`+qa03Quote(social.member)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
 	}
 	grant(qa03DirectGift)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
@@ -59,13 +60,13 @@ func registerStatus(api huma.API, st statusStore, config Config) {
 		}
 		hasModel, err := st.ModelExists()
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		output.Body.HasModel = hasModel
 		output.Body.SyncConfigured = config.SyncRunner.IsConfigured()
 		lastSync, err := st.GetLastSyncTime()
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		output.Body.LastSyncAt = lastSync
 		if parsed, err := time.Parse(time.RFC3339, lastSync); err == nil {
@@ -73,7 +74,7 @@ func registerStatus(api huma.API, st statusStore, config Config) {
 		}
 		syncError, err := st.GetSyncError()
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		output.Body.SyncError = syncError
 		if config.SyncRunner != nil {

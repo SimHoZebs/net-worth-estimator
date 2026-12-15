@@ -173,7 +173,7 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 	if s.actor != nil {
 		actor = s.actor(ctx)
 	}
-	rows, issues, saved, revision, err := model.PersistPatternTransactionClaims(s.store, func(candidate *types.FinancialModel) {
+	rows, issues, saved, revision, err := model.PersistPatternTransactionClaims(ctx, s.store, func(candidate *types.FinancialModel) {
 		byIndex := make(map[string]int, len(candidate.Transactions))
 		for i := range candidate.Transactions {
 			byIndex[candidate.Transactions[i].ID] = i

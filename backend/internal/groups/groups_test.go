@@ -3,59 +3,26 @@ package groups_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/socialtest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
-	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
 const testIssuer = "https://issuer.test"
 
-func testHandler(t *testing.T, readOnly bool) (*groups.Handler, store.Database) {
+func testHandler(t *testing.T, readOnly bool) (http.Handler, *sqlite.Database) {
 	t.Helper()
-	db, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "groups-http.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return groups.New(db, testIssuer, groups.Config{ReadOnly: readOnly}), db
+	return socialtest.Setup(t, "groups-http.db", readOnly, func(db *sqlite.Database) api.SocialRegistrar {
+		return groups.New(db, testIssuer)
+	})
 }
 
-func withSubject(r *http.Request, subject, name string) *http.Request {
-	return r.WithContext(identity.PrincipalContext(r.Context(), authcontract.Principal{Subject: subject, Name: name}))
-}
-
-func do(t *testing.T, h *groups.Handler, method, target, subject, body string, headers map[string]string) *httptest.ResponseRecorder {
-	t.Helper()
-	var reader *strings.Reader
-	if body == "" {
-		reader = strings.NewReader("")
-	} else {
-		reader = strings.NewReader(body)
-	}
-	r := httptest.NewRequest(method, target, reader)
-	if body != "" {
-		r.Header.Set("Content-Type", "application/json")
-	}
-	for key, value := range headers {
-		r.Header.Set(key, value)
-	}
-	if subject != "" {
-		r = withSubject(r, subject, subject)
-	}
-	w := httptest.NewRecorder()
-	h.Routes().ServeHTTP(w, r)
-	return w
-}
-
-func mustCreateGroup(t *testing.T, db store.Database, owner, name string) string {
+func mustCreateGroup(t *testing.T, db *sqlite.Database, owner, name string) string {
 	t.Helper()
 	user, err := db.EnsureGroupUser(testIssuer, owner)
 	if err != nil {
@@ -76,7 +43,7 @@ func TestGroupsHTTPRequiresAuthentication(t *testing.T) {
 		{"GET", "/v1/groups/abc", ""},
 		{"POST", "/v1/invites/accept", `{"code":"x"}`},
 	} {
-		w := do(t, h, route.method, route.target, "", route.body, nil)
+		w := socialtest.Do(t, h, route.method, route.target, "", route.body, nil)
 		if w.Code != http.StatusUnauthorized {
 			t.Fatalf("%s %s = %d, want 401", route.method, route.target, w.Code)
 		}
@@ -88,21 +55,21 @@ func TestGroupsHTTPValidationNeverLeaksInternals(t *testing.T) {
 	if _, err := db.EnsureGroupUser(testIssuer, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	w := do(t, h, "POST", "/v1/groups", "alice", `{"name":""}`, nil)
+	w := socialtest.Do(t, h, "POST", "/v1/groups", "alice", `{"name":""}`, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("empty name = %d, want 400", w.Code)
 	}
 	if strings.Contains(w.Body.String(), "sql:") {
 		t.Fatalf("leaked internals: %q", w.Body.String())
 	}
-	w = do(t, h, "POST", "/v1/groups/does-not-exist/invites", "alice", `{}`, nil)
+	w = socialtest.Do(t, h, "POST", "/v1/groups/does-not-exist/invites", "alice", `{}`, nil)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("missing group invites = %d, want 404", w.Code)
 	}
 	if strings.Contains(w.Body.String(), "sql:") {
 		t.Fatalf("leaked internals: %q", w.Body.String())
 	}
-	w = do(t, h, "POST", "/v1/invites/accept", "alice", `{"code":"nope"}`, nil)
+	w = socialtest.Do(t, h, "POST", "/v1/invites/accept", "alice", `{"code":"nope"}`, nil)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("unknown code = %d, want 404", w.Code)
 	}
@@ -120,12 +87,12 @@ func TestGroupsHTTPReadOnlyRejectsWrites(t *testing.T) {
 		{"DELETE", "/v1/groups/" + id, ""},
 		{"POST", "/v1/invites/accept", `{"code":"x"}`},
 	} {
-		w := do(t, h, route.method, route.target, "alice", route.body, nil)
+		w := socialtest.Do(t, h, route.method, route.target, "alice", route.body, nil)
 		if w.Code != http.StatusForbidden {
 			t.Fatalf("read-only %s %s = %d, want 403", route.method, route.target, w.Code)
 		}
 	}
-	w := do(t, h, "GET", "/v1/groups", "alice", "", nil)
+	w := socialtest.Do(t, h, "GET", "/v1/groups", "alice", "", nil)
 	if w.Code != http.StatusOK {
 		t.Fatalf("read-only GET = %d, want 200", w.Code)
 	}
@@ -140,50 +107,42 @@ func TestGroupsHTTPMembershipMatrix(t *testing.T) {
 	}
 	id := mustCreateGroup(t, db, "alice", "Matrix")
 
-	if w := do(t, h, "GET", "/v1/groups/"+id, "bob", "", nil); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", "/v1/groups/"+id, "bob", "", nil); w.Code != http.StatusNotFound {
 		t.Fatalf("non-member get = %d, want 404", w.Code)
 	}
-	if w := do(t, h, "PATCH", "/v1/groups/"+id, "bob", `{"name":"x"}`, nil); w.Code != http.StatusForbidden {
+	if w := socialtest.Do(t, h, "PATCH", "/v1/groups/"+id, "bob", `{"name":"x"}`, nil); w.Code != http.StatusForbidden {
 		t.Fatalf("non-member rename = %d, want 403", w.Code)
 	}
 
 	// Alice invites Bob; Bob reads but cannot manage.
-	invite, code, err := db.CreateInvite(id, mustUser(t, db, "alice"), 5, 24*time.Hour)
+	aliceID, _ := socialtest.MustUser(t, db, "alice")
+	invite, code, err := db.CreateInvite(id, aliceID, 5, 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = invite
-	w := do(t, h, "POST", "/v1/invites/accept", "bob", `{"code":`+strconv_quote(code)+`}`, nil)
+	w := socialtest.Do(t, h, "POST", "/v1/invites/accept", "bob", `{"code":`+strconv_quote(code)+`}`, nil)
 	if w.Code != http.StatusOK {
 		t.Fatalf("accept = %d (%s), want 200", w.Code, w.Body.String())
 	}
-	if w := do(t, h, "GET", "/v1/groups/"+id+"/invites", "bob", "", nil); w.Code != http.StatusForbidden {
+	if w := socialtest.Do(t, h, "GET", "/v1/groups/"+id+"/invites", "bob", "", nil); w.Code != http.StatusForbidden {
 		t.Fatalf("member list invites = %d, want 403", w.Code)
 	}
 	// Non-members learn nothing from privileged reads either.
-	if w := do(t, h, "GET", "/v1/groups/"+id+"/invites", "carol", "", nil); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", "/v1/groups/"+id+"/invites", "carol", "", nil); w.Code != http.StatusNotFound {
 		t.Fatalf("non-member list invites = %d, want 404", w.Code)
 	}
-	if w := do(t, h, "GET", "/v1/groups/"+id, "bob", "", nil); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "GET", "/v1/groups/"+id, "bob", "", nil); w.Code != http.StatusOK {
 		t.Fatalf("member get = %d, want 200", w.Code)
 	}
-	if w := do(t, h, "DELETE", "/v1/groups/"+id+"/members/"+mustUser(t, db, "alice"), "bob", "", nil); w.Code != http.StatusForbidden {
+	if w := socialtest.Do(t, h, "DELETE", "/v1/groups/"+id+"/members/"+aliceID, "bob", "", nil); w.Code != http.StatusForbidden {
 		t.Fatalf("member kick owner = %d, want 403", w.Code)
 	}
 	// Accepting the same code twice is a 400, not a 500.
-	w = do(t, h, "POST", "/v1/invites/accept", "bob", `{"code":`+strconv_quote(code)+`}`, nil)
+	w = socialtest.Do(t, h, "POST", "/v1/invites/accept", "bob", `{"code":`+strconv_quote(code)+`}`, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("double accept = %d, want 400", w.Code)
 	}
-}
-
-func mustUser(t *testing.T, db store.Database, subject string) string {
-	t.Helper()
-	user, err := db.EnsureGroupUser(testIssuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return user
 }
 
 func strconv_quote(s string) string {
@@ -193,7 +152,7 @@ func strconv_quote(s string) string {
 
 func TestGroupsHTTPMethodAndPreflight(t *testing.T) {
 	h, _ := testHandler(t, false)
-	w := do(t, h, "PUT", "/v1/groups", "alice", "", nil)
+	w := socialtest.Do(t, h, "PUT", "/v1/groups", "alice", "", nil)
 	if w.Code != http.StatusMethodNotAllowed || w.Header().Get("Allow") == "" {
 		t.Fatalf("PUT = %d allow=%q, want 405 with Allow", w.Code, w.Header().Get("Allow"))
 	}
@@ -202,14 +161,14 @@ func TestGroupsHTTPMethodAndPreflight(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaveID := mustCreateGroup(t, db2, "alice", "Methods")
-	if w := do(t, h2, "GET", "/v1/groups/"+leaveID+"/leave", "alice", "", nil); w.Code != http.StatusMethodNotAllowed {
+	if w := socialtest.Do(t, h2, "GET", "/v1/groups/"+leaveID+"/leave", "alice", "", nil); w.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("leave GET = %d, want 405", w.Code)
 	}
-	if w := do(t, h2, "POST", "/v1/groups/"+leaveID+"/invites/nope", "alice", "", nil); w.Code != http.StatusMethodNotAllowed {
+	if w := socialtest.Do(t, h2, "POST", "/v1/groups/"+leaveID+"/invites/nope", "alice", "", nil); w.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("invite-item POST = %d, want 405", w.Code)
 	}
 	// Same-origin preflight passes without a session.
-	w = do(t, h, "OPTIONS", "/v1/groups", "", "", map[string]string{
+	w = socialtest.Do(t, h, "OPTIONS", "/v1/groups", "", "", map[string]string{
 		"Origin":                        "http://example.com",
 		"Access-Control-Request-Method": "POST",
 	})

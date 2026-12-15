@@ -19,11 +19,11 @@ func seedClosingDayEvidence(t *testing.T, s *sqliteStore, account types.Account)
 	if _, err := s.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-card", ModelAccountID: account.ID, BridgeName: "Chase Sapphire", Institution: "Chase", Origin: store.LinkOriginAuto}); err != nil {
 		t.Fatal(err)
 	}
-	keys := bankKeys(ProviderSimpleFIN, "bridge-card", "charge")
+	keys := bankKeys(store.ProviderSimpleFIN, "bridge-card", "charge")
 	facts := types.TransactionFacts{Description: "CARD PURCHASE", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800, Metadata: map[string]string{}}
-	applyDirectives(t, s, []BankDirective{
-		bankUpsertDirective(bankSeedTransaction("CARD PURCHASE", account.ID, "25", false), ProviderSimpleFIN, "bridge-card", "charge"),
-		{Observe: &BankObservation{Keys: keys, Facts: facts}},
+	applyDirectives(t, s, []store.BankDirective{
+		bankUpsertDirective(bankSeedTransaction("CARD PURCHASE", account.ID, "25", false), store.ProviderSimpleFIN, "bridge-card", "charge"),
+		{Observe: &store.BankObservation{Keys: keys, Facts: facts}},
 	})
 	rows, err := s.LoadBankTransactions()
 	if err != nil || len(rows) != 1 {
@@ -216,8 +216,8 @@ func TestClosingDaySuggestionReadsCurrentStrongFinding(t *testing.T) {
 	}
 
 	// Changed evidence makes the finding stale, so it no longer suggests.
-	keys := bankKeys(ProviderSimpleFIN, "bridge-card", "charge")
-	applyDirectives(t, s, []BankDirective{{Observe: &BankObservation{Keys: keys, Facts: types.TransactionFacts{Description: "CARD PURCHASE UPDATED", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800, Metadata: map[string]string{}}}}})
+	keys := bankKeys(store.ProviderSimpleFIN, "bridge-card", "charge")
+	applyDirectives(t, s, []store.BankDirective{{Observe: &store.BankObservation{Keys: keys, Facts: types.TransactionFacts{Description: "CARD PURCHASE UPDATED", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800, Metadata: map[string]string{}}}}})
 	if _, ok, err := s.ClosingDaySuggestion("card"); err != nil || ok {
 		t.Fatalf("stale suggestion=%v err=%v", ok, err)
 	}

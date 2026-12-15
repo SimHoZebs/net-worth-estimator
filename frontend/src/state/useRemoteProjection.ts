@@ -483,8 +483,8 @@ function stochasticProjectionOptions({
 				const parseError = await parseSSE(
 					response,
 					{
-						// Partials carry only progress the caller does not
-						// consume; the query resolves with the final range
+						// Progress events carry only the fraction the caller does
+						// not consume; the query resolves with the final range
 						// alone, so a cancelled stream leaves nothing cached.
 						onResult: (data) => {
 							finalRange = mapResult(data.result);

@@ -58,7 +58,7 @@ func (s *sqliteStore) SetPatternTransactionClaimsAndSchedule(findingID, actor st
 	for _, item := range claims {
 		transaction, ok := byID[item.TransactionID]
 		if !ok {
-			return nil, NotFound(item.TransactionID)
+			return nil, store.NotFound(item.TransactionID)
 		}
 		updated = append(updated, transaction)
 	}
@@ -199,7 +199,7 @@ func (s *sqliteStore) setTransactionClaimsMarked(claims []types.TransactionClaim
 	for _, item := range claims {
 		transaction, ok := byID[item.TransactionID]
 		if !ok {
-			return nil, NotFound(item.TransactionID)
+			return nil, store.NotFound(item.TransactionID)
 		}
 		updated = append(updated, transaction)
 	}
@@ -231,7 +231,7 @@ func upsertClaimTx(tx *userTx, transactionID string, claim types.TransactionClai
 	if err != nil {
 		return err
 	}
-	if lifecycle.source != SourceUser && lifecycle.pending {
+	if lifecycle.source != store.SourceUser && lifecycle.pending {
 		// A claimed pending hold stays pending with no fabricated posted
 		// time. Enabling alone lets it participate in projections and
 		// Safe Spending; the normal same-key settlement fills the real
@@ -259,7 +259,7 @@ func deleteClaimTx(tx *userTx, transactionID string) error {
 	if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE transaction_id = ? AND user_id = ?`, transactionID); err != nil {
 		return fmt.Errorf("release transaction claim %s: %w", transactionID, err)
 	}
-	if lifecycle.source != SourceUser && lifecycle.pending {
+	if lifecycle.source != store.SourceUser && lifecycle.pending {
 		if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 0 WHERE transaction_id = ? AND user_id = ?`, transactionID); err != nil {
 			return fmt.Errorf("disable released claim %s: %w", transactionID, err)
 		}
@@ -272,7 +272,7 @@ func deleteClaimTx(tx *userTx, transactionID string) error {
 func deleteClaimsForRuleTx(tx *userTx, ruleID string) error {
 	rows, err := tx.Query(`SELECT c.transaction_id FROM transaction_claims c
 		JOIN transactions t ON t.id = c.transaction_id AND t.user_id = c.user_id
-		WHERE c.fulfills_rule_id = ? AND t.pending = 1 AND t.source != ? AND c.user_id = ?`, ruleID, SourceUser)
+		WHERE c.fulfills_rule_id = ? AND t.pending = 1 AND t.source != ? AND c.user_id = ?`, ruleID, store.SourceUser)
 	if err != nil {
 		return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -31,12 +32,12 @@ type importModelOutput struct {
 	} `json:"body"`
 }
 
-func (s *handler) importModel(_ context.Context, input *struct {
+func (s *handler) importModel(ctx context.Context, input *struct {
 	Body importModelBody `json:"body"`
 }) (*importModelOutput, error) {
 	current, err := s.store.LoadModel()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	candidate := input.Body.Model
 	store.MergeStoredLifecycle(&candidate, current)
@@ -62,11 +63,11 @@ func (s *handler) importModel(_ context.Context, input *struct {
 		}
 	}
 	if err := s.store.ImportReviewedModel(current, &candidate); err != nil {
-		return nil, importPlanError(err)
+		return nil, importPlanError(ctx, err)
 	}
 	revision, revErr := modelstate.CurrentRevision(s.store)
 	if revErr != nil {
-		return nil, huma.Error500InternalServerError(revErr.Error())
+		return nil, apierror.Internal(ctx, revErr)
 	}
 	output := &importModelOutput{}
 	output.Body.Issues = issues
@@ -81,7 +82,7 @@ func (s *handler) importModel(_ context.Context, input *struct {
 // to 422) stay 422, while store and infrastructure failures are 500.
 // The candidate was fully validated before the transaction started, so
 // an unclassified error here is not a validation failure.
-func importPlanError(err error) error {
+func importPlanError(ctx context.Context, err error) error {
 	var rejected store.AccountDeletionRejected
 	switch {
 	case errors.As(err, &rejected):
@@ -91,7 +92,7 @@ func importPlanError(err error) error {
 	case errors.Is(err, store.ErrEvaluationConfigInvalid):
 		return huma.Error422UnprocessableEntity(err.Error())
 	default:
-		return modelstate.WriteError(err)
+		return modelstate.WriteError(ctx, err)
 	}
 }
 

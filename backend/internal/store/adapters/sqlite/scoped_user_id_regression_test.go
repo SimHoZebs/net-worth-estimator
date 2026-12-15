@@ -104,7 +104,7 @@ func TestImportModelSeedsEntityIDs(t *testing.T) {
 	model := &types.FinancialModel{
 		Accounts: []types.Account{{ID: "acct-1", Name: "Checking", Enabled: true, Kind: types.AccountKindCash}},
 		Transactions: []types.Transaction{{
-			ID: "txn-1", Name: "Coffee", Source: SourceUser, Enabled: true,
+			ID: "txn-1", Name: "Coffee", Source: store.SourceUser, Enabled: true,
 			Amount: types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "5.00"}, Inputs: map[string]types.AmountInputBinding{}},
 		}},
 		PlannedPurchases: []types.PlannedPurchase{{ID: "pp-1", Name: "Phone", Enabled: true, Cost: 100, EarliestDate: "2026-01-01", FundingAccountID: strptr("acct-1")}},

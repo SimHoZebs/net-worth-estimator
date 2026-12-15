@@ -17,14 +17,13 @@ func digestKey(preimage []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// sharedRunSubscriberBuffer bounds per-stream lag. Progress and partial events
-// are cumulative snapshots, so a slow stream can skip intermediate events.
+// sharedRunSubscriberBuffer bounds per-stream lag. Progress events are
+// cumulative snapshots, so a slow stream can skip intermediate events.
 const sharedRunSubscriberBuffer = 16
 
 // stochasticStreamEvent is one broadcast to attached SSE streams.
 type stochasticStreamEvent struct {
 	progress types.StochasticProgress
-	partial  *types.StochasticProjectionResult
 }
 
 // sharedStochasticRun owns one seeded computation and its subscribers.

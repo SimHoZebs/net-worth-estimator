@@ -98,7 +98,7 @@ func TestClaimedAverageFullProjection(t *testing.T) {
 	settings := &types.ProjectionRuntimeSettings{
 		FallbackProjectionStartDate: "2026-04-01", HorizonYears: 1,
 	}
-	result, err := ProjectFinancialModel(model, settings, types.EmptyModelOverrides(), nil)
+	_, result, err := ProjectCore(model, settings, types.EmptyModelOverrides(), nil, nil, true)
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}

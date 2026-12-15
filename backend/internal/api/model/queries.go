@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/businesslogos"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -120,7 +121,7 @@ type accountBalancesOutput struct {
 // Balance is the latest applicable checkpoint plus later recorded actuals at
 // the end of AsOf. The latest observed total and its timestamp travel
 // separately; unclaimed schedule occurrences do not change current balance.
-func (s *handler) listAccountBalances(_ context.Context, input *struct {
+func (s *handler) listAccountBalances(ctx context.Context, input *struct {
 	AsOf string `query:"asOf" doc:"Cut YYYY-MM-DD (end of day, inclusive) or RFC 3339 instant; defaults to today's UTC date"`
 }) (*accountBalancesOutput, error) {
 	// The revision and the model come from one read transaction. Account
@@ -129,7 +130,7 @@ func (s *handler) listAccountBalances(_ context.Context, input *struct {
 	// link-only update changes the logo without a model write.
 	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	rawCut := input.AsOf
 	if rawCut == "" {
@@ -150,7 +151,7 @@ func (s *handler) listAccountBalances(_ context.Context, input *struct {
 		if errors.As(err, &preparationError) {
 			return nil, huma.Error422UnprocessableEntity(preparationError.Error())
 		}
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	byAccount := make(map[string]types.PositionAccount, len(position.Accounts))
 	for _, account := range position.Accounts {
@@ -160,7 +161,7 @@ func (s *handler) listAccountBalances(_ context.Context, input *struct {
 	// One model account links to at most one bridge account.
 	links, linksErr := s.store.ListAccountLinks()
 	if linksErr != nil {
-		return nil, huma.Error500InternalServerError(linksErr.Error())
+		return nil, apierror.Internal(ctx, linksErr)
 	}
 	byModelAccount := make(map[string]store.AccountLink, len(links))
 	for _, link := range links {
@@ -318,12 +319,12 @@ type transactionListOutput struct {
 // question and travel through listSchedules. Amount display resolution
 // still comes from projection transaction events, which already travel with
 // projection results.
-func (s *handler) listTransactions(_ context.Context, input *struct {
+func (s *handler) listTransactions(ctx context.Context, input *struct {
 	AccountID string `query:"accountId" doc:"Only transactions touching this account"`
 }) (*transactionListOutput, error) {
 	all, revision, err := s.store.ListTransactions(input.AccountID)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	transactions := []transactionRow{}
 	if len(all) > 0 {
@@ -355,7 +356,7 @@ func (s *handler) listTransactions(_ context.Context, input *struct {
 		}
 		categories, err := s.store.LoadTransactionCategories(transactionIDs)
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		for index := range transactions {
 			if item, ok := categories[transactions[index].ID]; ok {
@@ -366,7 +367,7 @@ func (s *handler) listTransactions(_ context.Context, input *struct {
 		if s.receipts != nil {
 			links, err := s.receipts.ListLinks()
 			if err != nil {
-				return nil, huma.Error500InternalServerError(err.Error())
+				return nil, apierror.Internal(ctx, err)
 			}
 			for index := range transactions {
 				transactions[index].ReceiptIDs = links[transactions[index].ID]
@@ -387,7 +388,7 @@ func (s *handler) listTransactions(_ context.Context, input *struct {
 		}
 		factsByTransaction, err := s.store.LoadTransactionSourceFacts(recognitionIDs)
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		// Rows with both an account source and account destinations stay on
 		// the generic two-sided transfer arrow and are absent from this loop.
@@ -420,12 +421,12 @@ type scheduleListOutput struct {
 // (or all of them). A schedule owns repetition; it is not a transaction and never
 // appears in the transactions list. Rows keep the model's storage order, which is
 // the owner's execution priority order.
-func (s *handler) listSchedules(_ context.Context, input *struct {
+func (s *handler) listSchedules(ctx context.Context, input *struct {
 	AccountID string `query:"accountId" doc:"Only schedules touching this account"`
 }) (*scheduleListOutput, error) {
 	schedules, revision, err := s.store.ListSchedules(input.AccountID)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if schedules == nil {
 		schedules = []types.Schedule{}
@@ -450,10 +451,10 @@ type transactionCatalogOutput struct {
 // listTransactionCatalog answers "which transactions can this picker reference".
 // Amount editors, funding-source pickers, and evaluation forms need id and
 // name only; the full descriptors stay with the transactions query.
-func (s *handler) listTransactionCatalog(_ context.Context, _ *struct{}) (*transactionCatalogOutput, error) {
+func (s *handler) listTransactionCatalog(ctx context.Context, _ *struct{}) (*transactionCatalogOutput, error) {
 	catalog, revision, err := s.store.ListTransactionCatalog()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	output := &transactionCatalogOutput{}
 	output.Body.Items = []struct {
@@ -483,10 +484,10 @@ type evaluationSummaryOutput struct {
 // called". Pins, grids, and the independence configure screen read instance
 // identity and configs here. The tables hold a handful of rows, so the full
 // configs travel with the summary instead of a second fetch per row.
-func (s *handler) listEvaluationSummary(_ context.Context, _ *struct{}) (*evaluationSummaryOutput, error) {
+func (s *handler) listEvaluationSummary(ctx context.Context, _ *struct{}) (*evaluationSummaryOutput, error) {
 	evaluations, revision, err := s.store.ListEvaluations()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	output := &evaluationSummaryOutput{}
 	output.Body.Evaluations = evaluations
@@ -504,14 +505,14 @@ type checkpointListOutput struct {
 // listCheckpoints answers "what observations exist for this account and
 // window". The outlook cash-flow ledger pages through these instead of the
 // whole checkpoint table.
-func (s *handler) listCheckpoints(_ context.Context, input *struct {
+func (s *handler) listCheckpoints(ctx context.Context, input *struct {
 	AccountID string `query:"accountId" doc:"Only checkpoints for this account"`
 	Since     string `query:"since" doc:"First date YYYY-MM-DD inclusive (derived from instant)"`
 	Until     string `query:"until" doc:"Last date YYYY-MM-DD inclusive (derived from instant)"`
 }) (*checkpointListOutput, error) {
 	checkpoints, revision, err := s.store.ListCheckpoints(input.AccountID, input.Since, input.Until)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if checkpoints == nil {
 		checkpoints = []types.Checkpoint{}

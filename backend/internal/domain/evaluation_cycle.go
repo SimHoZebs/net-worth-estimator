@@ -224,7 +224,6 @@ var cycleFulfillmentDefinition = &Evaluator{
 
 	ConfigType:        reflect.TypeFor[types.CycleFulfillmentConfig](),
 	DeterministicType: reflect.TypeFor[CycleFulfillmentPathResult](),
-	ProbabilisticType: reflect.TypeFor[CycleFulfillmentProbabilisticResult](),
 
 	HasReferences:     true,
 	References:        cycleReferences,
@@ -238,34 +237,14 @@ var cycleFulfillmentDefinition = &Evaluator{
 		return diagnoseCycleConfigTimeline(ctx.GetTimeline(), config.(types.CycleFulfillmentConfig))
 	},
 
-	CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
-		return &binaryOutcomeAccumulator{amounts: []float64{}}, nil
-	},
-	Accumulate: func(accumulator Accumulator, pathResult PathResult) error {
-		acc := accumulator.(*binaryOutcomeAccumulator)
-		result := pathResult.(*CycleFulfillmentPathResult)
-		acc.add(result.WithinBudget, roundCurrency(result.Spent))
-		return nil
-	},
-	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
-		acc := accumulator.(*binaryOutcomeAccumulator)
-		return &CycleFulfillmentProbabilisticResult{
-			RunCount:                acc.runCount,
-			SpentPercentiles:        ComputePercentiles(acc.amounts),
-			WithinBudgetProbability: acc.successProbability(),
-			WithinBudgetRunCount:    acc.successCount,
-		}, nil
-	},
+	// No accumulator hooks: this kind never accumulates stochastically,
+	// so its envelope probabilistic payload stays null and its status is
+	// the deterministic verdict.
 	Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
-		return binaryOutcomeStatus(deterministic, probabilistic, func(value types.JsonValue) (float64, bool) {
-			result, ok := value.(*CycleFulfillmentProbabilisticResult)
-			if !ok {
-				return 0, false
-			}
-			return result.WithinBudgetProbability, true
-		}, func(deterministic PathResult) bool {
-			result, ok := deterministic.(*CycleFulfillmentPathResult)
-			return ok && result.WithinBudget
-		})
+		result, ok := deterministic.(*CycleFulfillmentPathResult)
+		if ok && result.WithinBudget {
+			return types.StatusSatisfied
+		}
+		return types.StatusNotSatisfied
 	},
 }

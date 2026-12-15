@@ -328,7 +328,7 @@ func TestSharingPolicyPendingAndLateImported(t *testing.T) {
 		StartDate: "2026-01-01", EndDate: "2026-12-31",
 	})
 	item := syncPendingTransaction("policy-pending", "checking", "2026-06-10")
-	if summary := applyDirectives(t, storeA, []BankDirective{syncPendingDirective(item)}); summary.PendingInserted != 1 {
+	if summary := applyDirectives(t, storeA, []store.BankDirective{syncPendingDirective(item)}); summary.PendingInserted != 1 {
 		t.Fatalf("pending seed = %+v", summary)
 	}
 	model, err := storeA.LoadModel()
@@ -337,7 +337,7 @@ func TestSharingPolicyPendingAndLateImported(t *testing.T) {
 	}
 	var pendingID string
 	for _, transaction := range model.Transactions {
-		if transaction.Pending && transaction.Source != SourceUser {
+		if transaction.Pending && transaction.Source != store.SourceUser {
 			pendingID = transaction.ID
 		}
 	}
@@ -553,7 +553,7 @@ func TestSharingPolicyAccountDeletionStrips(t *testing.T) {
 	}
 }
 
-// Group deletion purges preferences; model clear/reset drops them too.
+// store.Group deletion purges preferences; model clear/reset drops them too.
 func TestSharingPolicyGroupDeletionAndClear(t *testing.T) {
 	d := openSharingTestDB(t)
 	alice, storeA := policyMember(t, d, "alice")

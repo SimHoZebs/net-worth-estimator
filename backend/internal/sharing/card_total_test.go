@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/socialtest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -97,8 +98,8 @@ func decodeCardTotalShare(t *testing.T, body []byte) store.CardTotalShare {
 // transaction name ever reaches the body.
 func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	bob, _ := mustUser(t, db, "bob")
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	bob, _ := socialtest.MustUser(t, db, "bob")
 	cardTotalOwner(t, storeA)
 	group := mustGroup(t, db, "alice", "bob")
 
@@ -150,7 +151,7 @@ func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 
 	// Owner creates the share over HTTP; a repeat create is idempotent.
 	create := func() store.CardTotalShare {
-		w := do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "alice", `{"accountId":"visa"}`)
+		w := socialtest.Do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "alice", `{"accountId":"visa"}`)
 		if w.Code != http.StatusCreated {
 			t.Fatalf("create share = %d (%s), want 201", w.Code, w.Body.String())
 		}
@@ -161,19 +162,19 @@ func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 		t.Fatalf("repeat create = %+v, want existing %s", again, share.ID)
 	}
 	// Non-member create and a cash account are refused.
-	w := do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "carol", `{"accountId":"visa"}`)
+	w := socialtest.Do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "carol", `{"accountId":"visa"}`)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("non-member create = %d (%s), want 404", w.Code, w.Body.String())
 	}
 	if _, err := db.EnsureGroupUser(testIssuer, "carol"); err != nil {
 		t.Fatal(err)
 	}
-	w = do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "alice", `{"accountId":"checking"}`)
+	w = socialtest.Do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "alice", `{"accountId":"checking"}`)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("cash account create = %d (%s), want 400", w.Code, w.Body.String())
 	}
 	// Bob has no "visa" account of his own: alice's account id is refused.
-	w = do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "bob", `{"accountId":"visa"}`)
+	w = socialtest.Do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "bob", `{"accountId":"visa"}`)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("foreign account create = %d (%s), want 400", w.Code, w.Body.String())
 	}
@@ -194,7 +195,7 @@ func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	w = do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("recipient totals = %d (%s), want 200", w.Code, w.Body.String())
 	}
@@ -243,7 +244,7 @@ func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 		},
 		PostedTime: at(7), TransactionTime: at(7), Enabled: true,
 	}, groceries)
-	w = do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
 	totals = decodeCardTotals(t, w.Body.Bytes())
 	if len(totals) != 1 || totals[0].Total != nil || !totals[0].Unavailable {
 		t.Fatalf("unknown-amount totals = %+v, want one unavailable null total", totals)
@@ -253,7 +254,7 @@ func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 	}
 
 	// Carol is not a group member and sees nothing.
-	w = do(t, h, "GET", "/v1/shared/card-totals", "carol", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/card-totals", "carol", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("outsider totals = %d (%s), want 200", w.Code, w.Body.String())
 	}
@@ -265,7 +266,7 @@ func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 	if err := db.RemoveMember(group, alice, bob); err != nil {
 		t.Fatal(err)
 	}
-	w = do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
 	if totals := decodeCardTotals(t, w.Body.Bytes()); len(totals) != 0 {
 		t.Fatalf("totals after removal = %+v, want empty", totals)
 	}
@@ -273,8 +274,8 @@ func TestSharedCardTotalsMatchOwnerByCard(t *testing.T) {
 
 func TestCardTotalShareHTTPRevokeAndAuth(t *testing.T) {
 	h, db := testHandler(t, false)
-	_, storeA := mustUser(t, db, "alice")
-	_, _ = mustUser(t, db, "bob")
+	_, storeA := socialtest.MustUser(t, db, "alice")
+	_, _ = socialtest.MustUser(t, db, "bob")
 	cardTotalOwner(t, storeA)
 	group := mustGroup(t, db, "alice", "bob")
 
@@ -284,19 +285,19 @@ func TestCardTotalShareHTTPRevokeAndAuth(t *testing.T) {
 		{"DELETE", "/v1/groups/" + group + "/card-total-shares/some-share", ""},
 		{"GET", "/v1/shared/card-totals", ""},
 	} {
-		w := do(t, h, route.method, route.target, "", route.body)
+		w := socialtest.Do(t, h, route.method, route.target, "", route.body)
 		if w.Code != http.StatusUnauthorized {
 			t.Fatalf("%s %s = %d, want 401", route.method, route.target, w.Code)
 		}
 	}
 
-	w := do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "alice", `{"accountId":"visa"}`)
+	w := socialtest.Do(t, h, "POST", "/v1/groups/"+group+"/card-total-shares", "alice", `{"accountId":"visa"}`)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("create = %d (%s), want 201", w.Code, w.Body.String())
 	}
 	share := decodeCardTotalShare(t, w.Body.Bytes())
 
-	w = do(t, h, "GET", "/v1/groups/"+group+"/card-total-shares", "alice", "")
+	w = socialtest.Do(t, h, "GET", "/v1/groups/"+group+"/card-total-shares", "alice", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("owner list = %d (%s), want 200", w.Code, w.Body.String())
 	}
@@ -311,25 +312,25 @@ func TestCardTotalShareHTTPRevokeAndAuth(t *testing.T) {
 	}
 
 	// Bob sees the total only while the grant is active.
-	w = do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
 	if totals := decodeCardTotals(t, w.Body.Bytes()); len(totals) != 1 {
 		t.Fatalf("totals before revoke = %+v, want one", totals)
 	}
 	// A foreign revoke is refused; the owner's revoke lands and a repeat
 	// revoke returns the same recorded outcome shape.
-	w = do(t, h, "DELETE", "/v1/groups/"+group+"/card-total-shares/"+share.ID, "bob", "")
+	w = socialtest.Do(t, h, "DELETE", "/v1/groups/"+group+"/card-total-shares/"+share.ID, "bob", "")
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("foreign revoke = %d (%s), want 404", w.Code, w.Body.String())
 	}
-	w = do(t, h, "DELETE", "/v1/groups/"+group+"/card-total-shares/"+share.ID, "alice", "")
+	w = socialtest.Do(t, h, "DELETE", "/v1/groups/"+group+"/card-total-shares/"+share.ID, "alice", "")
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), share.ID) {
 		t.Fatalf("revoke = %d (%s), want 200 with the share id", w.Code, w.Body.String())
 	}
-	w = do(t, h, "DELETE", "/v1/groups/"+group+"/card-total-shares/"+share.ID, "alice", "")
+	w = socialtest.Do(t, h, "DELETE", "/v1/groups/"+group+"/card-total-shares/"+share.ID, "alice", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("repeat revoke = %d (%s), want 200", w.Code, w.Body.String())
 	}
-	w = do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/card-totals", "bob", "")
 	if totals := decodeCardTotals(t, w.Body.Bytes()); len(totals) != 0 {
 		t.Fatalf("totals after revoke = %+v, want empty", totals)
 	}

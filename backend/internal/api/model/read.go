@@ -3,7 +3,7 @@ package model
 import (
 	"context"
 
-	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -31,14 +31,14 @@ func (s *handler) loadStoredModel() (*types.FinancialModel, []types.ModelValidat
 	return model, issues, revision, nil
 }
 
-func (s *handler) getModel(_ context.Context, _ *struct{}) (*getModelOutput, error) {
+func (s *handler) getModel(ctx context.Context, _ *struct{}) (*getModelOutput, error) {
 	model, issues, revision, err := s.loadStoredModel()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	links, err := s.receipts.ListLinks()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	return &getModelOutput{Body: financialModelResponse{Model: model, Issues: issues, Revision: revision, ReceiptLinks: links}}, nil
 }

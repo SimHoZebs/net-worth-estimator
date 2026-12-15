@@ -122,7 +122,6 @@ var transactionFulfillmentDefinition = &Evaluator{
 
 	ConfigType:        reflect.TypeFor[types.TransactionFulfillmentConfig](),
 	DeterministicType: reflect.TypeFor[TransactionFulfillmentPathResult](),
-	ProbabilisticType: reflect.TypeFor[TransactionFulfillmentProbabilisticResult](),
 
 	HasReferences:     true,
 	References:        fulfillmentReferences,
@@ -138,34 +137,14 @@ var transactionFulfillmentDefinition = &Evaluator{
 		return diagnoseFulfillmentConfigTimeline(ctx.GetTimeline(), config.(types.TransactionFulfillmentConfig))
 	},
 
-	CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
-		return &binaryOutcomeAccumulator{amounts: []float64{}}, nil
-	},
-	Accumulate: func(accumulator Accumulator, pathResult PathResult) error {
-		acc := accumulator.(*binaryOutcomeAccumulator)
-		result := pathResult.(*TransactionFulfillmentPathResult)
-		acc.add(result.FirstUnderfulfilledDate == nil, result.UnfulfilledAmount)
-		return nil
-	},
-	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
-		acc := accumulator.(*binaryOutcomeAccumulator)
-		return &TransactionFulfillmentProbabilisticResult{
-			FullFulfillmentProbability:   acc.successProbability(),
-			FulfilledRunCount:            acc.successCount,
-			RunCount:                     acc.runCount,
-			UnfulfilledAmountPercentiles: ComputePercentiles(acc.amounts),
-		}, nil
-	},
+	// No accumulator hooks: this kind never accumulates stochastically,
+	// so its envelope probabilistic payload stays null and its status is
+	// the deterministic verdict.
 	Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
-		return binaryOutcomeStatus(deterministic, probabilistic, func(value types.JsonValue) (float64, bool) {
-			result, ok := value.(*TransactionFulfillmentProbabilisticResult)
-			if !ok {
-				return 0, false
-			}
-			return result.FullFulfillmentProbability, true
-		}, func(deterministic PathResult) bool {
-			result, ok := deterministic.(*TransactionFulfillmentPathResult)
-			return ok && result.FirstUnderfulfilledDate == nil
-		})
+		result, ok := deterministic.(*TransactionFulfillmentPathResult)
+		if ok && result.FirstUnderfulfilledDate == nil {
+			return types.StatusSatisfied
+		}
+		return types.StatusNotSatisfied
 	},
 }

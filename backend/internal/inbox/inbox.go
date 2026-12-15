@@ -11,10 +11,10 @@
 // anything else reports 503 without leaking internals.
 //
 // Handlers register on the plan API's Huma router through Register (the
-// composition root supplies Handler values over the application database)
-// and enforce the read-only kill switch themselves so the established
-// problem details below reach the client unchanged. Routes builds a
-// standalone Huma router for embedders and tests.
+// composition root supplies Handler values over the application database).
+// The router middleware enforces the read-only kill switch and the
+// write-permission check on every operation, rendering each write
+// operation's registered social detail (see Register).
 package inbox
 
 import (
@@ -25,20 +25,10 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
-
-// Config carries transport policy shared with the plan API. The inbox
-// obeys the global read-only kill switch: no exemption.
-type Config struct {
-	AllowedOrigins []string
-	ReadOnly       bool
-}
 
 type database interface {
 	EnsureGroupUser(issuer, subject string) (string, error)
@@ -50,37 +40,30 @@ type database interface {
 
 // Handler routes inbox requests. The identity middleware supplies Principal.
 type Handler struct {
-	db       database
-	issuer   string
-	readOnly bool
-	origins  []string
+	db     database
+	issuer string
 }
 
-func New(db database, issuer string, config Config) *Handler {
-	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
+func New(db database, issuer string) *Handler {
+	return &Handler{db: db, issuer: issuer}
 }
 
-// Routes builds a standalone router serving the inbox operations with
-// the shared CORS enforcement and panic recovery. Production mounts
-// Register on the plan API router instead, which owns CORS and the
-// OpenAPI spec.
-func (h *Handler) Routes() http.Handler {
-	router := chi.NewRouter()
-	router.Use(middleware.Recoverer)
-	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
-	humaAPI := humachi.New(router, config)
-	h.Register(humaAPI)
-	return api.CORSMiddleware(h.origins)(router)
-}
+// readOnlyDetail is the social problem detail the read-only middleware
+// renders for inbox write operations.
+const readOnlyDetail = "The server is read-only. The inbox cannot be changed right now."
 
 // Register adds every inbox operation to the given Huma API. Request
 // fields stay optional at the transport layer so the handlers keep their
 // established 400 contract for malformed share references.
 func (h *Handler) Register(humaAPI huma.API) {
 	op := func(id, method, path, summary string) huma.Operation {
+		metadata := map[string]any{}
+		if method != http.MethodGet && method != http.MethodHead {
+			metadata[api.OperationReadOnlyDetailKey] = readOnlyDetail
+		}
 		return huma.Operation{
 			OperationID: id, Method: method, Path: path, Summary: summary, DefaultStatus: http.StatusOK,
-			Metadata: map[string]any{api.OperationReadOnlyHandlerKey: true},
+			Metadata: metadata,
 		}
 	}
 	huma.Register(humaAPI, op("list-inbox", "GET", "/v1/inbox", "List received shares"), h.listInbox)
@@ -118,15 +101,6 @@ func (h *Handler) caller(ctx context.Context) (string, string, bool) {
 		return "", "", false
 	}
 	return user, subject, true
-}
-
-// locked rejects state-changing requests while the server is read-only,
-// mirroring the plan API kill switch.
-func (h *Handler) locked() error {
-	if h.readOnly {
-		return api.SocialProblem(http.StatusForbidden, "The server is read-only. The inbox cannot be changed right now.")
-	}
-	return nil
 }
 
 // resourceOwner converts the user-resource form (users/<64hex>) used by
@@ -239,9 +213,6 @@ func (h *Handler) acceptShare(ctx context.Context, input *shareBodyInput) (*inbo
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to accept shared transactions.")
 	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
 	owner, transactionID, ok := decodeShareInput(input.Body)
 	if !ok {
 		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
@@ -268,9 +239,6 @@ func (h *Handler) declineShare(ctx context.Context, input *shareBodyInput) (*inb
 	recipient, _, ok := h.caller(ctx)
 	if !ok {
 		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to decline shared transactions.")
-	}
-	if err := h.locked(); err != nil {
-		return nil, err
 	}
 	owner, transactionID, ok := decodeShareInput(input.Body)
 	if !ok {

@@ -19,7 +19,7 @@ func TestIntegrationEdgeInviteAcceptStorm_RealSQLite_RealHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		invite := advDecode(t, advServe(t, world.groups.Routes(), http.MethodPost, "/v1/groups/"+world.groupID+"/invites", world.ownerSubject, `{"maxUses":1}`), http.StatusCreated)
+		invite := advDecode(t, advServe(t, world.social, http.MethodPost, "/v1/groups/"+world.groupID+"/invites", world.ownerSubject, `{"maxUses":1}`), http.StatusCreated)
 		code, _ := invite["code"].(string)
 		if code == "" {
 			t.Fatalf("round %d invite = %+v, want a code", round, invite)
@@ -27,7 +27,7 @@ func TestIntegrationEdgeInviteAcceptStorm_RealSQLite_RealHTTP(t *testing.T) {
 		body := `{"code":` + advQuote(code) + `}`
 		results := advStorm(8, func(i int) any {
 			subject := "adv-racer-" + advRequestID(t)
-			return advServe(t, world.groups.Routes(), http.MethodPost, "/v1/invites/accept", subject, body)
+			return advServe(t, world.social, http.MethodPost, "/v1/invites/accept", subject, body)
 		})
 		wins := 0
 		for _, result := range results {
@@ -47,7 +47,7 @@ func TestIntegrationEdgeInviteAcceptStorm_RealSQLite_RealHTTP(t *testing.T) {
 		}
 		// The spent code redeemed twice more admits nobody.
 		for i := 0; i < 2; i++ {
-			retry := advServe(t, world.groups.Routes(), http.MethodPost, "/v1/invites/accept", "adv-late-"+advRequestID(t), body)
+			retry := advServe(t, world.social, http.MethodPost, "/v1/invites/accept", "adv-late-"+advRequestID(t), body)
 			if retry.Code == http.StatusOK {
 				t.Fatalf("round %d spent code redeemed again: over-admit", round)
 			}
@@ -79,7 +79,7 @@ func TestIntegrationEdgeExpiredAndRevokedInvite_RealSQLite_RealHTTP(t *testing.T
 	if _, err := world.db.SQL().Exec(`UPDATE group_invites SET expires_at = ? WHERE id = ?`, past, invite); err != nil {
 		t.Fatalf("expire invite: %v", err)
 	}
-	expired := advServe(t, world.groups.Routes(), http.MethodPost, "/v1/invites/accept", "adv-expired-"+advRequestID(t), `{"code":`+advQuote(code)+`}`)
+	expired := advServe(t, world.social, http.MethodPost, "/v1/invites/accept", "adv-expired-"+advRequestID(t), `{"code":`+advQuote(code)+`}`)
 	if expired.Code == http.StatusOK {
 		t.Fatalf("expired invite redeemed: %s", expired.Body.String())
 	}
@@ -88,7 +88,7 @@ func TestIntegrationEdgeExpiredAndRevokedInvite_RealSQLite_RealHTTP(t *testing.T
 		t.Fatal(err)
 	}
 	_ = invite2
-	revoked := advServe(t, world.groups.Routes(), http.MethodPost, "/v1/invites/accept", "adv-revoked-"+advRequestID(t), `{"code":`+advQuote(code2)+`}`)
+	revoked := advServe(t, world.social, http.MethodPost, "/v1/invites/accept", "adv-revoked-"+advRequestID(t), `{"code":`+advQuote(code2)+`}`)
 	if revoked.Code == http.StatusOK {
 		t.Fatalf("revoked invite redeemed: %s", revoked.Body.String())
 	}
@@ -103,7 +103,7 @@ func TestIntegrationEdgeExpiredAndRevokedInvite_RealSQLite_RealHTTP(t *testing.T
 
 func advCreateInvite(t *testing.T, world *advWorld) (string, string) {
 	t.Helper()
-	created := advDecode(t, advServe(t, world.groups.Routes(), http.MethodPost, "/v1/groups/"+world.groupID+"/invites", world.ownerSubject, `{"maxUses":5}`), http.StatusCreated)
+	created := advDecode(t, advServe(t, world.social, http.MethodPost, "/v1/groups/"+world.groupID+"/invites", world.ownerSubject, `{"maxUses":5}`), http.StatusCreated)
 	invite, _ := created["invite"].(map[string]any)
 	id, _ := invite["id"].(string)
 	code, _ := created["code"].(string)

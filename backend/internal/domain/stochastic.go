@@ -175,20 +175,16 @@ func consumeOrdered(
 	session.completedRuns++
 	batchComplete := session.completedRuns%stochasticProgressBatch == 0 || session.completedRuns == session.config.RunCount
 	progressSnapshot := session.progress()
-	var partialResult *types.StochasticProjectionResult
-	if batchComplete {
-		partialResult = session.flushBatch()
-	}
 
 	if batchComplete {
 		if session.onProgress != nil {
-			session.onProgress(progressSnapshot, partialResult)
+			session.onProgress(progressSnapshot)
 		}
 		return nil
 	}
 	if session.completedRuns == 1 || session.completedRuns%session.progressUpdateRuns == 0 {
 		if session.onProgress != nil {
-			session.onProgress(progressSnapshot, nil)
+			session.onProgress(progressSnapshot)
 		}
 	}
 	return nil

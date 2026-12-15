@@ -140,9 +140,9 @@ func (t *reviewedImportTarget) CreateTransaction(transaction types.Transaction) 
 	}
 	parsed, err := uuid.Parse(transaction.ID)
 	if err != nil || parsed.String() != transaction.ID {
-		return types.Transaction{}, InvalidID(transaction.ID)
+		return types.Transaction{}, store.InvalidID(transaction.ID)
 	}
-	transaction.Source, transaction.Pending, transaction.ExecutionOrder = SourceUser, false, 0
+	transaction.Source, transaction.Pending, transaction.ExecutionOrder = store.SourceUser, false, 0
 	transaction.Void = false
 	if err := createTransactionTx(t.tx, &transaction); err != nil {
 		return types.Transaction{}, err
@@ -155,7 +155,7 @@ func (t *reviewedImportTarget) DeleteSchedule(id string) error {
 }
 
 func (t *reviewedImportTarget) SaveCheckpoint(checkpoint types.Checkpoint) (types.Checkpoint, error) {
-	checkpoint.Source = SourceUser
+	checkpoint.Source = store.SourceUser
 	if err := upsertCheckpointTx(t.tx, checkpoint); err != nil {
 		return types.Checkpoint{}, err
 	}
@@ -182,7 +182,7 @@ func (t *reviewedImportTarget) CreatePlannedPurchase(purchase types.PlannedPurch
 		purchase.ID = id
 	}
 	if id, err := uuid.Parse(purchase.ID); err != nil || id.String() != purchase.ID {
-		return types.PlannedPurchase{}, InvalidID(purchase.ID)
+		return types.PlannedPurchase{}, store.InvalidID(purchase.ID)
 	}
 	if err := createPlannedPurchaseTx(t.tx, purchase); err != nil {
 		return types.PlannedPurchase{}, err

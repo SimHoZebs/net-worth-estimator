@@ -34,7 +34,7 @@ func TestFundingGapEvidenceMatchesClientDerivation(t *testing.T) {
 		Checkpoints: []types.Checkpoint{{AccountID: cash, Balance: 1000, ObservedAt: mustDayCloseUnix(t, "2026-01-31")}},
 	}
 	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-02-01", HorizonYears: 1}
-	result, err := ProjectFinancialModel(model, settings, types.ModelOverrides{}, nil)
+	_, result, err := ProjectCore(model, settings, types.ModelOverrides{}, nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestFundingGapEvidenceNamesTransferCounterparty(t *testing.T) {
 		Checkpoints: []types.Checkpoint{{AccountID: cash, Balance: 1000, ObservedAt: mustDayCloseUnix(t, "2026-01-31")}},
 	}
 	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-02-01", HorizonYears: 1}
-	result, err := ProjectFinancialModel(model, settings, types.ModelOverrides{}, nil)
+	_, result, err := ProjectCore(model, settings, types.ModelOverrides{}, nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestFundingGapEvidenceExcludesLaterDeposits(t *testing.T) {
 		Checkpoints:  []types.Checkpoint{{AccountID: cash, Balance: 1000, ObservedAt: mustDayCloseUnix(t, "2026-01-31")}},
 	}
 	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-02-01", HorizonYears: 1}
-	result, err := ProjectFinancialModel(model, settings, types.ModelOverrides{}, nil)
+	_, result, err := ProjectCore(model, settings, types.ModelOverrides{}, nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestFundingGapEvidenceUsesPostedDayForBankRows(t *testing.T) {
 		Checkpoints:  []types.Checkpoint{{AccountID: cash, Balance: 1000, ObservedAt: mustDayCloseUnix(t, "2026-02-01")}},
 	}
 	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-02-10", HorizonYears: 1}
-	result, err := ProjectFinancialModel(model, settings, types.ModelOverrides{}, nil)
+	_, result, err := ProjectCore(model, settings, types.ModelOverrides{}, nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestFundingGapEvidenceIncludesRecordedActuals(t *testing.T) {
 		Checkpoints: []types.Checkpoint{{AccountID: cash, Balance: 1000, ObservedAt: mustDayCloseUnix(t, "2026-02-01")}},
 	}
 	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-02-10", HorizonYears: 1}
-	result, err := ProjectFinancialModel(model, settings, types.ModelOverrides{}, nil)
+	_, result, err := ProjectCore(model, settings, types.ModelOverrides{}, nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}

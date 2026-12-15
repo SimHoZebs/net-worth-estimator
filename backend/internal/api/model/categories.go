@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -24,7 +25,7 @@ type transactionCategoryOutput struct {
 	} `json:"body"`
 }
 
-func (s *handler) setTransactionCategory(_ context.Context, input *struct {
+func (s *handler) setTransactionCategory(ctx context.Context, input *struct {
 	ID   string                  `path:"id"`
 	Body transactionCategoryBody `json:"body"`
 }) (*transactionCategoryOutput, error) {
@@ -43,7 +44,7 @@ func (s *handler) setTransactionCategory(_ context.Context, input *struct {
 		if errors.Is(err, store.ErrCategoryDirectionInvalid) {
 			return nil, huma.Error422UnprocessableEntity("unsupported category")
 		}
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	output := &transactionCategoryOutput{}
 	output.Body.TransactionID = result.TransactionID

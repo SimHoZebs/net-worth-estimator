@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -34,10 +35,10 @@ type supersedeOutput struct {
 // configuration move over, then the manual account and its history are
 // deleted. Validation issues return in the row-write envelope with
 // saved=false.
-func (s *handler) supersedeAccount(_ context.Context, input *supersedeInput) (*supersedeOutput, error) {
+func (s *handler) supersedeAccount(ctx context.Context, input *supersedeInput) (*supersedeOutput, error) {
 	links, err := s.store.ListAccountLinks()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	syncedID := ""
 	for _, link := range links {
@@ -58,12 +59,12 @@ func (s *handler) supersedeAccount(_ context.Context, input *supersedeInput) (*s
 			message := strings.TrimPrefix(err.Error(), store.ErrAccountSupersedeInvalid.Error()+": ")
 			return nil, huma.Error422UnprocessableEntity(message)
 		default:
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 	}
 	revision, revErr := modelstate.CurrentRevision(s.store)
 	if revErr != nil {
-		return nil, huma.Error500InternalServerError(revErr.Error())
+		return nil, apierror.Internal(ctx, revErr)
 	}
 	output := &supersedeOutput{}
 	output.Body.ManualAccountID = input.Body.ManualAccountID

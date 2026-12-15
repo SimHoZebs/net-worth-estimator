@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/spending"
@@ -30,22 +31,22 @@ type spendingReviewInput struct {
 // later today); anything else stays unknown. Receipts load only for
 // linked transactions, and the spending package decides whether a
 // confirmed receipt allocates its items.
-func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInput) (*spendingReviewOutput, error) {
+func (s *handler) getSpendingReview(ctx context.Context, input *spendingReviewInput) (*spendingReviewOutput, error) {
 	if input.Anchor != "" && !domain.IsValidIsoDate(input.Anchor) {
 		return nil, huma.Error422UnprocessableEntity("anchor must be a YYYY-MM-DD date.")
 	}
 	cut := time.Now().Unix()
 	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	settings, err := s.store.GetSafeSpendingSettings()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	profile, err := s.store.GetFinancialProfile()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	summary, recordedAmounts := safespending.BuildWithRecordedAmounts(model, settings, profile, cut)
 
@@ -61,7 +62,7 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 		}
 		categories, err := s.store.LoadTransactionCategories(ids)
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		rows = spending.RecordedRows(model, recordedAmounts, categories)
 		// Receipt item allocations read only transactions that carry a
@@ -70,13 +71,13 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 		if s.receipts != nil {
 			receiptLinks, err := s.receipts.ListLinks()
 			if err != nil {
-				return nil, huma.Error500InternalServerError(err.Error())
+				return nil, apierror.Internal(ctx, err)
 			}
 			for i := range rows {
 				if len(receiptLinks[rows[i].Transaction.ID]) > 0 {
 					receiptList, err := s.receipts.List(rows[i].Transaction.ID)
 					if err != nil {
-						return nil, huma.Error500InternalServerError(err.Error())
+						return nil, apierror.Internal(ctx, err)
 					}
 					rows[i].Receipts = receiptList
 				}
@@ -85,7 +86,7 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 	}
 	links, err := s.store.ListTransferLinks()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	review, err := spending.Build(spending.Input{
 		Rows:          rows,
@@ -96,7 +97,7 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 		Anchor:        input.Anchor,
 	})
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	review.Revision = revision
 	return &spendingReviewOutput{CacheControl: "private, no-store", Body: review}, nil

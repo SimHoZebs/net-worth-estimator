@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
@@ -37,12 +38,12 @@ type settleCandidatesOutput struct {
 // and other non-hold rows are rejected. The response carries no revision:
 // the browser fences stale pairs with the schedule-list revision it
 // already keys on, so a second revision source would only invite skew.
-func (s *handler) listSettleCandidates(_ context.Context, input *struct {
+func (s *handler) listSettleCandidates(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*settleCandidatesOutput, error) {
 	bank, err := s.store.LoadBankTransactions()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	var hold *store.BankRow
 	for index := range bank {
@@ -98,11 +99,11 @@ func claimsDiffer(left, right *types.TransactionClaim) bool {
 
 // mergePersistError maps the store's merge refusal (a race the candidate
 // gate already screens) onto the write contract.
-func mergePersistError(err error) error {
+func mergePersistError(ctx context.Context, err error) error {
 	if errors.Is(err, store.ErrHoldMergeConflict) {
 		return huma.Error422UnprocessableEntity(err.Error())
 	}
-	return modelstate.WriteError(err)
+	return modelstate.WriteError(ctx, err)
 }
 
 // mergeRejection reports why a pair cannot merge, or "" when it can. The
@@ -134,7 +135,7 @@ func mergeRejection(hold, posted *types.Transaction) string {
 // the delete (with its bank-key suppression) atomically. An ineligible
 // pair or competing claims keep both rows in the candidate and the extra
 // issues reject the save, so nothing is persisted.
-func (s *handler) mergeHold(_ context.Context, input *struct {
+func (s *handler) mergeHold(ctx context.Context, input *struct {
 	ID   string        `path:"id"`
 	Body mergeHoldBody `json:"body"`
 }) (*mergeHoldOutput, error) {
@@ -146,7 +147,7 @@ func (s *handler) mergeHold(_ context.Context, input *struct {
 	if holdID == postedID {
 		return nil, huma.Error422UnprocessableEntity("a hold cannot merge into itself")
 	}
-	row, issues, saved, revision, err := runRowWriteWithValidatorAndPersistError(s.store, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runRowWriteWithValidatorAndPersistError(ctx, s.store, func(model *types.FinancialModel) {
 		var hold, posted *types.Transaction
 		for index := range model.Transactions {
 			switch model.Transactions[index].ID {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/socialtest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 )
 
@@ -17,9 +18,9 @@ import (
 // before touching storage.
 func TestSharingHTTPRequiresRequestID(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
+	alice, storeA := socialtest.MustUser(t, db, "alice")
 	bob := mustID(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 
 	bodies := []struct{ method, target, body string }{
 		{"POST", "/v1/shared/grants", grantBodyNoKey(sharedTransactionID, "user", bob)},
@@ -37,11 +38,11 @@ func TestSharingHTTPRequiresRequestID(t *testing.T) {
 		},
 	}
 	for _, route := range bodies {
-		if w := do(t, h, route.method, route.target, "alice", route.body); w.Code != http.StatusBadRequest {
+		if w := socialtest.Do(t, h, route.method, route.target, "alice", route.body); w.Code != http.StatusBadRequest {
 			t.Fatalf("%s %s = %d (%s), want 400", route.method, route.target, w.Code, w.Body.String())
 		}
 	}
-	if w := do(t, h, "GET", "/v1/shared/grants", "alice", ""); w.Code != http.StatusOK ||
+	if w := socialtest.Do(t, h, "GET", "/v1/shared/grants", "alice", ""); w.Code != http.StatusOK ||
 		!strings.Contains(w.Body.String(), `"grants":[]`) {
 		t.Fatalf("rejected keys changed grants = %d (%s)", w.Code, w.Body.String())
 	}
@@ -60,27 +61,27 @@ func grantBodyBadKey(transactionID, audienceType, audienceID string) string {
 // Grant and accept retries return byte-identical bodies.
 func TestSharingHTTPRetryIdentical(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
+	alice, storeA := socialtest.MustUser(t, db, "alice")
 	bob := mustID(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 
 	key := testRequestKey(t)
 	body := grantBodyKey(sharedTransactionID, "user", bob, key)
-	first := do(t, h, "POST", "/v1/shared/grants", "alice", body)
+	first := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", body)
 	if first.Code != http.StatusCreated {
 		t.Fatalf("grant = %d (%s), want 201", first.Code, first.Body.String())
 	}
-	second := do(t, h, "POST", "/v1/shared/grants", "alice", body)
+	second := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", body)
 	if second.Code != http.StatusCreated || second.Body.String() != first.Body.String() {
 		t.Fatalf("grant retry = %d (%s), want byte-identical 201", second.Code, second.Body.String())
 	}
 	acceptKey := testRequestKey(t)
 	accept := copyBodyKey(resourceOf(alice), sharedTransactionID, acceptKey)
-	third := do(t, h, "POST", "/v1/shared/copies", "bob", accept)
+	third := socialtest.Do(t, h, "POST", "/v1/shared/copies", "bob", accept)
 	if third.Code != http.StatusCreated {
 		t.Fatalf("accept = %d (%s), want 201", third.Code, third.Body.String())
 	}
-	fourth := do(t, h, "POST", "/v1/shared/copies", "bob", accept)
+	fourth := socialtest.Do(t, h, "POST", "/v1/shared/copies", "bob", accept)
 	if fourth.Code != http.StatusCreated || fourth.Body.String() != third.Body.String() {
 		t.Fatalf("accept retry = %d (%s), want byte-identical 201", fourth.Code, fourth.Body.String())
 	}
@@ -100,15 +101,15 @@ func copyBodyKey(owner, transactionID, key string) string {
 // discovery code.
 func TestSharingHTTPKeyReuseConflicts(t *testing.T) {
 	h, db := testHandler(t, false)
-	_, storeA := mustUser(t, db, "alice")
+	_, storeA := socialtest.MustUser(t, db, "alice")
 	bob := mustID(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 
 	key := testRequestKey(t)
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grantBodyKey(sharedTransactionID, "user", bob, key)); w.Code != http.StatusCreated {
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grantBodyKey(sharedTransactionID, "user", bob, key)); w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d, want 201", w.Code)
 	}
-	w := do(t, h, "POST", "/v1/shared/exclusions", "alice", grantBodyKey(sharedTransactionID, "user", bob, key))
+	w := socialtest.Do(t, h, "POST", "/v1/shared/exclusions", "alice", grantBodyKey(sharedTransactionID, "user", bob, key))
 	if w.Code != http.StatusConflict {
 		t.Fatalf("exclusion with grant key = %d (%s), want 409", w.Code, w.Body.String())
 	}
@@ -121,16 +122,16 @@ func TestSharingHTTPKeyReuseConflicts(t *testing.T) {
 // even a retry of a committed key reports 403.
 func TestSharingHTTPReadOnlyRejectsRetry(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
+	alice, storeA := socialtest.MustUser(t, db, "alice")
 	bob := mustID(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 
 	key := testRequestKey(t)
 	body := grantBodyKey(sharedTransactionID, "user", bob, key)
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", body); w.Code != http.StatusCreated {
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", body); w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d, want 201", w.Code)
 	}
-	ro := sharing.New(db, testIssuer, sharing.Config{ReadOnly: true})
+	ro := socialtest.Mount(t, db, true, sharing.New(db, testIssuer))
 	for _, route := range []struct{ method, target, body string }{
 		{"POST", "/v1/shared/grants", body},
 		{"DELETE", "/v1/shared/grants", body},
@@ -138,7 +139,7 @@ func TestSharingHTTPReadOnlyRejectsRetry(t *testing.T) {
 		{"DELETE", "/v1/shared/exclusions", body},
 		{"POST", "/v1/shared/copies", copyBodyKey(resourceOf(alice), sharedTransactionID, testRequestKey(t))},
 	} {
-		if w := do(t, ro, route.method, route.target, "alice", route.body); w.Code != http.StatusForbidden {
+		if w := socialtest.Do(t, ro, route.method, route.target, "alice", route.body); w.Code != http.StatusForbidden {
 			t.Fatalf("read-only retry %s %s = %d, want 403", route.method, route.target, w.Code)
 		}
 	}

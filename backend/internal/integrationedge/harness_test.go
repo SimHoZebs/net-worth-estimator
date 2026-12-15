@@ -29,6 +29,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
@@ -86,6 +87,9 @@ type advWorld struct {
 	groups  *groups.Handler
 	sharing *sharing.Handler
 	inbox   *inbox.Handler
+	// social mounts all three handlers through the production API
+	// registrar, exactly like the server composition root.
+	social http.Handler
 
 	ownerSubject   string
 	secondSubject  string
@@ -193,9 +197,9 @@ func advSetup(t *testing.T) *advWorld {
 	t.Cleanup(func() { _ = db.Close() })
 	world := &advWorld{
 		db:      db,
-		groups:  groups.New(db, advIssuer, groups.Config{}),
-		sharing: sharing.New(db, advIssuer, sharing.Config{}),
-		inbox:   inbox.New(db, advIssuer, inbox.Config{}),
+		groups:  groups.New(db, advIssuer),
+		sharing: sharing.New(db, advIssuer),
+		inbox:   inbox.New(db, advIssuer),
 	}
 	tag, err := uuid.NewV7()
 	if err != nil {
@@ -232,6 +236,7 @@ func advSetup(t *testing.T) *advWorld {
 		scoped[subject] = unit
 	}
 	world.owner, world.ownerSC = ids[world.ownerSubject], scoped[world.ownerSubject]
+	world.social = api.New(world.ownerSC, api.Config{Social: []api.SocialRegistrar{world.groups, world.sharing, world.inbox}})
 	world.second, world.secondSC = ids[world.secondSubject], scoped[world.secondSubject]
 	world.guest, world.guestSC = ids[world.guestSubject], scoped[world.guestSubject]
 	world.removed = ids[world.removedSubject]
@@ -269,19 +274,19 @@ func advSetup(t *testing.T) *advWorld {
 	if advIdentitySet() == advSetSolo {
 		return world
 	}
-	created := advDecode(t, advServe(t, world.groups.Routes(), http.MethodPost, "/v1/groups", world.ownerSubject, `{"name":"Household"}`), http.StatusCreated)
+	created := advDecode(t, advServe(t, world.social, http.MethodPost, "/v1/groups", world.ownerSubject, `{"name":"Household"}`), http.StatusCreated)
 	group, _ := created["group"].(map[string]any)
 	world.groupID, _ = group["id"].(string)
 	if world.groupID == "" {
 		t.Fatalf("group = %+v, want an ID", created)
 	}
 	join := func(subject string) {
-		invite := advDecode(t, advServe(t, world.groups.Routes(), http.MethodPost, "/v1/groups/"+world.groupID+"/invites", world.ownerSubject, `{"maxUses":5}`), http.StatusCreated)
+		invite := advDecode(t, advServe(t, world.social, http.MethodPost, "/v1/groups/"+world.groupID+"/invites", world.ownerSubject, `{"maxUses":5}`), http.StatusCreated)
 		code, _ := invite["code"].(string)
 		if code == "" {
 			t.Fatalf("invite = %+v, want a code", invite)
 		}
-		advDecode(t, advServe(t, world.groups.Routes(), http.MethodPost, "/v1/invites/accept", subject, `{"code":`+advQuote(code)+`}`), http.StatusOK)
+		advDecode(t, advServe(t, world.social, http.MethodPost, "/v1/invites/accept", subject, `{"code":`+advQuote(code)+`}`), http.StatusOK)
 	}
 	join(world.secondSubject)
 	if advIdentitySet() == advSetFull {
@@ -297,7 +302,7 @@ func advSetup(t *testing.T) *advWorld {
 // advFeedList returns the full decoded group feed for one subject.
 func advFeedList(t *testing.T, world *advWorld, subject string) map[string]any {
 	t.Helper()
-	return advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", subject, ""), http.StatusOK)
+	return advDecode(t, advServe(t, world.social, http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", subject, ""), http.StatusOK)
 }
 
 // advFeedIDs returns the transaction IDs in the full feed.

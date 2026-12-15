@@ -27,7 +27,7 @@ func TestIntegrationEdgeRevocationMidPagination_RealSQLite_RealHTTP(t *testing.T
 		}
 	}
 	feedTarget := "/v1/shared/groups/" + world.groupID + "/feed?limit=2"
-	first := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, feedTarget, world.secondSubject, ""), http.StatusOK)
+	first := advDecode(t, advServe(t, world.social, http.MethodGet, feedTarget, world.secondSubject, ""), http.StatusOK)
 	items, _ := first["items"].([]any)
 	if len(items) != 2 {
 		t.Fatalf("first page items = %d, want 2", len(items))
@@ -43,7 +43,7 @@ func TestIntegrationEdgeRevocationMidPagination_RealSQLite_RealHTTP(t *testing.T
 	if err := world.db.RevokeSharedTransaction(world.owner, pageRows["c"], "group", world.groupID, advRequestID(t)); err != nil {
 		t.Fatal(err)
 	}
-	second := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, feedTarget+"&cursor="+cursor, world.secondSubject, ""), http.StatusOK)
+	second := advDecode(t, advServe(t, world.social, http.MethodGet, feedTarget+"&cursor="+cursor, world.secondSubject, ""), http.StatusOK)
 	for _, raw := range second["items"].([]any) {
 		item, _ := raw.(map[string]any)
 		transaction, _ := item["transaction"].(map[string]any)
@@ -77,7 +77,7 @@ func TestIntegrationEdgeRevocationMidCopySave_RealSQLite_RealHTTP(t *testing.T) 
 	if err := world.db.RevokeSharedTransaction(world.owner, revokeCopyRow, "group", world.groupID, advRequestID(t)); err != nil {
 		t.Fatal(err)
 	}
-	response := advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/copies", world.secondSubject,
+	response := advServe(t, world.social, http.MethodPost, "/v1/shared/copies", world.secondSubject,
 		`{"owner":`+advQuote(advResource(world.owner))+`,"transactionId":`+advQuote(revokeCopyRow)+`,"requestId":`+advQuote(advRequestID(t))+`}`)
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("copy-after-revoke status = %d, want 404 with nothing saved: %s", response.Code, response.Body.String())
@@ -104,14 +104,14 @@ func TestIntegrationEdgeRevocationMidInboxDecide_RealSQLite_RealHTTP(t *testing.
 	if _, err := world.db.GrantSharedTransaction(world.owner, revokeInboxRow, "user", world.second, advRequestID(t)); err != nil {
 		t.Fatal(err)
 	}
-	listed := advDecode(t, advServe(t, world.inbox.Routes(), http.MethodGet, "/v1/inbox", world.secondSubject, ""), http.StatusOK)
+	listed := advDecode(t, advServe(t, world.social, http.MethodGet, "/v1/inbox", world.secondSubject, ""), http.StatusOK)
 	if listed["items"] == nil {
 		t.Fatalf("inbox = %+v, want the direct share listed", listed)
 	}
 	if err := world.db.RevokeSharedTransaction(world.owner, revokeInboxRow, "user", world.second, advRequestID(t)); err != nil {
 		t.Fatal(err)
 	}
-	response := advServe(t, world.inbox.Routes(), http.MethodPost, "/v1/inbox/shares/accept", world.secondSubject,
+	response := advServe(t, world.social, http.MethodPost, "/v1/inbox/shares/accept", world.secondSubject,
 		`{"owner":`+advQuote(advResource(world.owner))+`,"transactionId":`+advQuote(revokeInboxRow)+`}`)
 	if response.Code != http.StatusNotFound && response.Code != http.StatusConflict {
 		t.Fatalf("accept-after-revoke status = %d, want 404 or 409 with no copy: %s", response.Code, response.Body.String())
@@ -140,7 +140,7 @@ func TestIntegrationEdgeVoidMidShare_RealSQLite_RealHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	advVoid(t, world.ownerSC, rowID)
-	feed := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", world.secondSubject, ""), http.StatusOK)
+	feed := advDecode(t, advServe(t, world.social, http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", world.secondSubject, ""), http.StatusOK)
 	for _, raw := range feed["items"].([]any) {
 		item, _ := raw.(map[string]any)
 		transaction, _ := item["transaction"].(map[string]any)
@@ -148,7 +148,7 @@ func TestIntegrationEdgeVoidMidShare_RealSQLite_RealHTTP(t *testing.T) {
 			t.Fatal("voided row still feeds after void-marking: leak")
 		}
 	}
-	copy := advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/copies", world.secondSubject,
+	copy := advServe(t, world.social, http.MethodPost, "/v1/shared/copies", world.secondSubject,
 		`{"owner":`+advQuote(advResource(world.owner))+`,"transactionId":`+advQuote(rowID)+`,"requestId":`+advQuote(advRequestID(t))+`}`)
 	if copy.Code != http.StatusNotFound {
 		t.Fatalf("copy-of-void status = %d, want 404: %s", copy.Code, copy.Body.String())

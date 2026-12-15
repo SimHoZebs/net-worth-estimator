@@ -20,7 +20,7 @@ import (
 
 // sharingPolicySchemaStatements creates the per-member preference table.
 // Account IDs are a JSON list validated against the owner's accounts at
-// write time; dangling IDs after account deletion match nothing. Group
+// write time; dangling IDs after account deletion match nothing. store.Group
 // deletion cascades (backstopped by explicit cleanup in
 // deleteGroupSharingRows); user deletion cascades with the user.
 func sharingPolicySchemaStatements() []string {
@@ -170,8 +170,8 @@ func (d *Database) SetSharingPolicy(ownerID, groupID string, input store.Sharing
 }
 
 // GetSharingPolicy returns one member's stored preference. Absence
-// reports ErrNotFound and means automatic sharing is off. Callers who are
-// no longer members also report ErrNotFound: the row survives leaving so a
+// reports store.ErrNotFound and means automatic sharing is off. Callers who are
+// no longer members also report store.ErrNotFound: the row survives leaving so a
 // rejoin resumes it, but it is not readable from outside the group.
 func (d *Database) GetSharingPolicy(ownerID, groupID string) (store.SharingPolicy, error) {
 	if !validSharingUserID(ownerID) || !validSharingGroupID(groupID) {
@@ -312,7 +312,7 @@ func (d *Database) PreviewSharingPolicy(ownerID, groupID string) (store.SharingP
 // PreviewSharingPolicyDraft counts the currently eligible transactions for
 // unsaved preference values plus the current audience size, without
 // persisting anything. The caller must currently belong to the group;
-// anything else reports ErrNotFound so group membership is not enumerable.
+// anything else reports store.ErrNotFound so group membership is not enumerable.
 // Counts are computed as if the draft were enabled even when the submitted
 // flag is off, so the consent screen shows the exposure enabling would
 // create. Counts only: no amounts, payees, or row IDs leave this call.
@@ -543,7 +543,7 @@ func (d *Database) automaticPolicyAccess(ownerID, transactionID, requesterID str
 // deleteGroupSharingPolicies drops preference rows naming a deleted group
 // audience in the same transaction as the group delete. Reads already deny
 // through missing membership; this keeps policy lists from surfacing dead
-// audiences. Group deletion also cascades to this table as a backstop.
+// audiences. store.Group deletion also cascades to this table as a backstop.
 func deleteGroupSharingPolicies(tx *sql.Tx, groupID string) error {
 	if _, err := tx.Exec(`DELETE FROM sharing_policies WHERE group_id = ?`, groupID); err != nil {
 		return fmt.Errorf("clear group sharing policies: %w", err)

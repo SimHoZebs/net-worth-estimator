@@ -6,8 +6,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/danielgtaylor/huma/v2"
-
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -53,7 +52,7 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 	}
 	model, err := s.resolveModel(input.Body.Model)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 
 	// Unified read path: canonical requests assemble from stored slices.
@@ -63,10 +62,10 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 	// build nets them.
 	if !s.readOnly && savedProjectionEligible(input.Body.Model, input.Body.Overrides) {
 		if _, canonical, err := s.ensureCanonicalState(&input.Body.Settings); err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		} else if canonical {
 			if result, served, err := s.readDeterministic(model, &input.Body.Settings); err != nil {
-				return nil, huma.Error500InternalServerError(err.Error())
+				return nil, apierror.Internal(ctx, err)
 			} else if served {
 				output := &deterministicOutput{Status: http.StatusOK}
 				output.Body.Result = clipProjectionRange(result, input.Body.Range)
@@ -107,7 +106,7 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 	if savedProjectionEligible(input.Body.Model, input.Body.Overrides) {
 		storedLinks, linkErr := s.store.ListTransferLinks()
 		if linkErr != nil {
-			return nil, huma.Error500InternalServerError(linkErr.Error())
+			return nil, apierror.Internal(ctx, linkErr)
 		}
 		links = domain.TransferLinkPairs(storedLinks)
 	}

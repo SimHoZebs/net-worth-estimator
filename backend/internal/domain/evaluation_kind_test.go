@@ -123,7 +123,7 @@ func kindTestModel(t *testing.T) (*types.FinancialModel, *types.ProjectionRuntim
 
 func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 	model, settings := kindTestModel(t)
-	first, err := ProjectFinancialModel(model, settings, types.EmptyModelOverrides(), nil)
+	_, first, err := ProjectCore(model, settings, types.EmptyModelOverrides(), nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 	withEvalModel.Evaluations.SetTable(types.EvaluationTypeNetWorthThreshold, []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "t", Name: "T", Enabled: true, Config: map[string]any{"target": 50.0}},
 	})
-	second, err := ProjectFinancialModel(withEvalModel, settings, types.EmptyModelOverrides(), nil)
+	_, second, err := ProjectCore(withEvalModel, settings, types.EmptyModelOverrides(), nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 	}
 	// Each call computes independently, so no result leaks evaluations
 	// into the next caller.
-	third, err := ProjectFinancialModel(model, settings, types.EmptyModelOverrides(), nil)
+	_, third, err := ProjectCore(model, settings, types.EmptyModelOverrides(), nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,8 +208,6 @@ func TestReaderDefinitionsNeverSimulate(t *testing.T) {
 		"simulateScheduled(",
 		"CreateTransitionRuntime(",
 		"ProjectCore(",
-		"ProjectFinancialModel(",
-		"ProjectWithPath(",
 		"ProjectRawFinancialModel",
 	}
 	for _, file := range readerFiles {

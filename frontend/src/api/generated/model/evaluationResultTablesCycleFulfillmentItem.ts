@@ -5,7 +5,6 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { CycleFulfillmentPathResult } from './cycleFulfillmentPathResult.ts';
-import type { CycleFulfillmentProbabilisticResult } from './cycleFulfillmentProbabilisticResult.ts';
 import type { EvaluationDiagnostic } from './evaluationDiagnostic.ts';
 import type { EvaluationResultTablesCycleFulfillmentItemStatus } from './evaluationResultTablesCycleFulfillmentItemStatus.ts';
 
@@ -14,6 +13,7 @@ export type EvaluationResultTablesCycleFulfillmentItem = {
   /** @nullable */
   diagnostics: EvaluationDiagnostic[] | null;
   instanceId: string;
-  probabilistic: CycleFulfillmentProbabilisticResult | null;
+  /** @nullable */
+  probabilistic: null;
   status: EvaluationResultTablesCycleFulfillmentItemStatus;
 };

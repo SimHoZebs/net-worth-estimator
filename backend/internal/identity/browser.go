@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/origin"
 	"golang.org/x/oauth2"
 )
 
@@ -70,12 +70,12 @@ func browserEndpoints(c Config) (map[string]browserEndpoint, error) {
 }
 
 // canonicalBrowserOriginAllowingPrivateHTTP canonicalizes through the shared
-// api.CanonicalOrigin checker, then applies the private-LAN HTTP carve-out:
+// origin.CanonicalOrigin checker, then applies the private-LAN HTTP carve-out:
 // plain HTTP is restricted to loopback unless AllowPrivateHTTP opts into
 // trusted-LAN use. The longer name keeps the carve-out visible at call sites
 // so it is never mistaken for the plain shared checker.
 func canonicalBrowserOriginAllowingPrivateHTTP(raw string, allowPrivateHTTP bool) (string, error) {
-	canonical, err := api.CanonicalOrigin(raw)
+	canonical, err := origin.CanonicalOrigin(raw)
 	if err != nil {
 		return "", err
 	}
@@ -94,24 +94,24 @@ func (s *Service) browserEndpoint(r *http.Request) (browserEndpoint, bool) {
 
 // originMatchesEndpoint reports whether an Origin header value addresses the
 // given endpoint origin. Both sides pass through the shared
-// api.CanonicalOrigin checker so case, trailing-slash, and default-port
+// origin.CanonicalOrigin checker so case, trailing-slash, and default-port
 // variants match identically. The direct compare stays as a fast path; the
 // canonical compare is the authority. This per-host check stays alongside
 // Go's CrossOriginProtection: that guard trusts the public origin globally,
 // so without this check a sibling app origin could submit this origin's
 // cookies.
-func originMatchesEndpoint(origin, endpointApp string) bool {
-	if origin == endpointApp {
+func originMatchesEndpoint(rawOrigin, endpointApp string) bool {
+	if rawOrigin == endpointApp {
 		return true
 	}
-	canonicalOrigin, err := api.CanonicalOrigin(origin)
+	canonicalOrigin, err := origin.CanonicalOrigin(rawOrigin)
 	if err != nil {
 		return false
 	}
 	if canonicalOrigin == endpointApp {
 		return true
 	}
-	canonicalEndpoint, err := api.CanonicalOrigin(endpointApp)
+	canonicalEndpoint, err := origin.CanonicalOrigin(endpointApp)
 	if err != nil {
 		return false
 	}

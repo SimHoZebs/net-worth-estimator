@@ -3,15 +3,14 @@ package sharing_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/socialtest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
-	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
@@ -21,62 +20,11 @@ import (
 const testIssuer = "https://issuer.test"
 const sharedTransactionID = "01900000-0000-7000-8000-0000000000b1"
 
-func testHandler(t *testing.T, readOnly bool) (*sharing.Handler, *sqlite.Database) {
+func testHandler(t *testing.T, readOnly bool) (http.Handler, *sqlite.Database) {
 	t.Helper()
-	db, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "sharing-http.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return sharing.New(db, testIssuer, sharing.Config{ReadOnly: readOnly}), db
-}
-
-func withSubject(r *http.Request, subject string) *http.Request {
-	return r.WithContext(identity.PrincipalContext(r.Context(), authcontract.Principal{Subject: subject, Name: subject}))
-}
-
-func do(t *testing.T, h *sharing.Handler, method, target, subject, body string) *httptest.ResponseRecorder {
-	t.Helper()
-	r := httptest.NewRequest(method, target, strings.NewReader(body))
-	if body != "" {
-		r.Header.Set("Content-Type", "application/json")
-	}
-	if subject != "" {
-		r = withSubject(r, subject)
-	}
-	w := httptest.NewRecorder()
-	h.Routes().ServeHTTP(w, r)
-	return w
-}
-
-func mustUser(t *testing.T, db *sqlite.Database, subject string) (string, store.Store) {
-	t.Helper()
-	user, err := db.EnsureGroupUser(testIssuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	scoped, err := db.EnsureUser(user, testIssuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
-	return user, scoped
-}
-
-func mustTransaction(t *testing.T, scoped store.Store, id string) {
-	t.Helper()
-	source := "checking"
-	if _, err := scoped.CreateTransaction(types.Transaction{
-		ID: id, Name: "Transaction " + id, SourceAccountID: &source,
-		Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{}},
-		PostedTime:      1782950400,
-		TransactionTime: 1782950400,
-		Enabled:         true,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	return socialtest.Setup(t, "sharing-http.db", readOnly, func(db *sqlite.Database) api.SocialRegistrar {
+		return sharing.New(db, testIssuer)
+	})
 }
 
 func mustGroup(t *testing.T, db *sqlite.Database, owner string, members ...string) string {
@@ -177,7 +125,7 @@ func TestSharingHTTPRequiresAuthentication(t *testing.T) {
 		{"PUT", "/v1/shared/policies/01900000-0000-7000-8000-0000000000c1", `{"enabled":false}`},
 		{"POST", "/v1/shared/policies/01900000-0000-7000-8000-0000000000c1/preview", `{"accountIds":[]}`},
 	} {
-		w := do(t, h, route.method, route.target, "", route.body)
+		w := socialtest.Do(t, h, route.method, route.target, "", route.body)
 		if w.Code != http.StatusUnauthorized {
 			t.Fatalf("%s %s = %d, want 401", route.method, route.target, w.Code)
 		}
@@ -189,16 +137,16 @@ func TestSharingHTTPRequiresAuthentication(t *testing.T) {
 // and revocation denies subsequent reads.
 func TestSharingHTTPGrantReadRevoke(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	bob, _ := mustUser(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	bob, _ := socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 
-	w := do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", bob))
+	w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", bob))
 	if w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d (%s), want 201", w.Code, w.Body.String())
 	}
 	readTarget := "/v1/shared/transactions/" + resourceOf(alice) + "/" + sharedTransactionID
-	w = do(t, h, "GET", readTarget, "bob", "")
+	w = socialtest.Do(t, h, "GET", readTarget, "bob", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("shared read = %d (%s), want 200", w.Code, w.Body.String())
 	}
@@ -212,18 +160,18 @@ func TestSharingHTTPGrantReadRevoke(t *testing.T) {
 	if read.OwnerUserID != alice || read.Transaction.ID != sharedTransactionID || read.Transaction.Name != "Transaction "+sharedTransactionID {
 		t.Fatalf("shared read = %+v, want owner's existing transaction shape", read)
 	}
-	w = do(t, h, "GET", "/v1/shared/transactions", "bob", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/transactions", "bob", "")
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), sharedTransactionID) {
 		t.Fatalf("shared list = %d (%s), want entry", w.Code, w.Body.String())
 	}
-	w = do(t, h, "DELETE", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", bob))
+	w = socialtest.Do(t, h, "DELETE", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", bob))
 	if w.Code != http.StatusOK {
 		t.Fatalf("revoke = %d (%s), want 200", w.Code, w.Body.String())
 	}
-	if w := do(t, h, "GET", readTarget, "bob", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", readTarget, "bob", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("revoked read = %d, want 404", w.Code)
 	}
-	w = do(t, h, "GET", "/v1/shared/transactions", "bob", "")
+	w = socialtest.Do(t, h, "GET", "/v1/shared/transactions", "bob", "")
 	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), sharedTransactionID) {
 		t.Fatalf("revoked list = %d (%s), want empty", w.Code, w.Body.String())
 	}
@@ -234,26 +182,26 @@ func TestSharingHTTPGrantReadRevoke(t *testing.T) {
 // victim's transaction stays unreadable to fellow members.
 func TestSharingHTTPOnlySourceOwnerGrants(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	_, storeB := mustUser(t, db, "bob")
-	mustUser(t, db, "carol")
-	mustTransaction(t, storeA, sharedTransactionID)
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	_, storeB := socialtest.MustUser(t, db, "bob")
+	socialtest.MustUser(t, db, "carol")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 	mustGroup(t, db, "alice", "bob", "carol")
 
 	// Bob is a group member but owns no such transaction: the grant fails
 	// closed and shares nothing of Alice's.
-	w := do(t, h, "POST", "/v1/shared/grants", "bob", grantBody(t, sharedTransactionID, "group", mustGroupID(t, db, "alice")))
+	w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "bob", grantBody(t, sharedTransactionID, "group", mustGroupID(t, db, "alice")))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("admin grant for another member = %d (%s), want 404", w.Code, w.Body.String())
 	}
 	readTarget := "/v1/shared/transactions/" + resourceOf(alice) + "/" + sharedTransactionID
-	if w := do(t, h, "GET", readTarget, "carol", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", readTarget, "carol", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("carol read after admin grant = %d, want 404", w.Code)
 	}
 	// Bob sharing his own transaction with the identical ID authorizes nothing
 	// of Alice's: the owner direction does not leak.
-	mustTransaction(t, storeB, sharedTransactionID)
-	if w := do(t, h, "GET", readTarget, "carol", ""); w.Code != http.StatusNotFound {
+	socialtest.MustTransaction(t, storeB, sharedTransactionID)
+	if w := socialtest.Do(t, h, "GET", readTarget, "carol", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("owner direction leaked = %d, want 404", w.Code)
 	}
 }
@@ -304,19 +252,19 @@ func decodePreviewResponse(t *testing.T, body []byte) store.SharingPolicyPreview
 // authenticated caller.
 func TestSharingHTTPPolicyConsentFlow(t *testing.T) {
 	h, db := testHandler(t, false)
-	_, storeA := mustUser(t, db, "alice")
-	mustUser(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	_, storeA := socialtest.MustUser(t, db, "alice")
+	socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 	groupID := mustGroup(t, db, "alice", "bob")
 	target := policyTarget(groupID)
 
-	if w := do(t, h, "GET", target, "alice", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", target, "alice", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("absent policy = %d, want 404 (off by default)", w.Code)
 	}
 	// Draft preview counts the one in-range transaction for the two members
 	// without persisting: a follow-up read still reports absent.
 	previewBody := `{"accountIds":["checking"],"startDate":"2026-01-01"}`
-	w := do(t, h, "POST", target+"/preview", "alice", previewBody)
+	w := socialtest.Do(t, h, "POST", target+"/preview", "alice", previewBody)
 	if w.Code != http.StatusOK {
 		t.Fatalf("preview = %d (%s), want 200", w.Code, w.Body.String())
 	}
@@ -327,38 +275,38 @@ func TestSharingHTTPPolicyConsentFlow(t *testing.T) {
 	if previewBody := w.Body.String(); strings.Contains(previewBody, "Checking") || strings.Contains(previewBody, sharedTransactionID) {
 		t.Fatalf("preview leaks row detail: %s", previewBody)
 	}
-	if w := do(t, h, "GET", target, "alice", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", target, "alice", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("preview persisted policy = %d, want 404", w.Code)
 	}
 	// Enabling with zero accounts is rejected; a disabled draft persists.
-	if w := do(t, h, "PUT", target, "alice", `{"enabled":true}`); w.Code != http.StatusBadRequest {
+	if w := socialtest.Do(t, h, "PUT", target, "alice", `{"enabled":true}`); w.Code != http.StatusBadRequest {
 		t.Fatalf("enable without accounts = %d (%s), want 400", w.Code, w.Body.String())
 	}
-	if w := do(t, h, "PUT", target, "alice", `{"enabled":false,"accountIds":["checking"]}`); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "PUT", target, "alice", `{"enabled":false,"accountIds":["checking"]}`); w.Code != http.StatusOK {
 		t.Fatalf("disabled save = %d (%s), want 200", w.Code, w.Body.String())
 	}
-	if policy := decodePolicyResponse(t, do(t, h, "GET", target, "alice", "").Body.Bytes()); policy.Enabled {
+	if policy := decodePolicyResponse(t, socialtest.Do(t, h, "GET", target, "alice", "").Body.Bytes()); policy.Enabled {
 		t.Fatalf("saved draft enabled itself: %+v", policy)
 	}
 	// Enabling opts in with a fixed setup-day-resolved start and an open
 	// end; disabling again revokes on commit with a version bump.
 	enable := `{"enabled":true,"accountIds":["checking"],"startDate":"2026-01-01"}`
-	policy := decodePolicyResponse(t, do(t, h, "PUT", target, "alice", enable).Body.Bytes())
+	policy := decodePolicyResponse(t, socialtest.Do(t, h, "PUT", target, "alice", enable).Body.Bytes())
 	if !policy.Enabled || policy.StartDate != "2026-01-01" || policy.EndDate != "" || policy.Version != 2 {
 		t.Fatalf("enabled policy = %+v, want enabled from 2026-01-01 open-ended at version 2", policy)
 	}
-	if w := do(t, h, "PUT", target, "alice", `{"enabled":false,"accountIds":["checking"],"startDate":"2026-01-01"}`); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "PUT", target, "alice", `{"enabled":false,"accountIds":["checking"],"startDate":"2026-01-01"}`); w.Code != http.StatusOK {
 		t.Fatalf("disable = %d (%s), want 200", w.Code, w.Body.String())
 	}
-	if policy := decodePolicyResponse(t, do(t, h, "GET", target, "alice", "").Body.Bytes()); policy.Enabled || policy.Version != 3 {
+	if policy := decodePolicyResponse(t, socialtest.Do(t, h, "GET", target, "alice", "").Body.Bytes()); policy.Enabled || policy.Version != 3 {
 		t.Fatalf("disabled policy = %+v, want disabled at version 3", policy)
 	}
 	// Bob's opt-in is independent: Alice stays off.
 	bobTarget := target
-	if w := do(t, h, "PUT", bobTarget, "bob", `{"enabled":true,"accountIds":["checking"]}`); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "PUT", bobTarget, "bob", `{"enabled":true,"accountIds":["checking"]}`); w.Code != http.StatusOK {
 		t.Fatalf("bob enable = %d (%s), want 200", w.Code, w.Body.String())
 	}
-	if policy := decodePolicyResponse(t, do(t, h, "GET", target, "alice", "").Body.Bytes()); policy.Enabled {
+	if policy := decodePolicyResponse(t, socialtest.Do(t, h, "GET", target, "alice", "").Body.Bytes()); policy.Enabled {
 		t.Fatalf("bob opt-in leaked into alice: %+v", policy)
 	}
 	// Leaving hides the surviving row without deleting it: reads fail
@@ -374,10 +322,10 @@ func TestSharingHTTPPolicyConsentFlow(t *testing.T) {
 	if err := db.RemoveMember(groupID, aliceID, bobID); err != nil {
 		t.Fatal(err)
 	}
-	if w := do(t, h, "GET", target, "bob", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", target, "bob", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("ex-member policy read = %d, want 404", w.Code)
 	}
-	if w := do(t, h, "POST", target+"/preview", "bob", previewBody); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "POST", target+"/preview", "bob", previewBody); w.Code != http.StatusNotFound {
 		t.Fatalf("ex-member preview = %d, want 404", w.Code)
 	}
 	_, code, err := db.CreateInvite(groupID, aliceID, 5, 24*time.Hour)
@@ -387,15 +335,15 @@ func TestSharingHTTPPolicyConsentFlow(t *testing.T) {
 	if _, err := db.AcceptInvite(code, bobID, "bob"); err != nil {
 		t.Fatal(err)
 	}
-	if policy := decodePolicyResponse(t, do(t, h, "GET", target, "bob", "").Body.Bytes()); !policy.Enabled {
+	if policy := decodePolicyResponse(t, socialtest.Do(t, h, "GET", target, "bob", "").Body.Bytes()); !policy.Enabled {
 		t.Fatalf("rejoin did not resume bob's preference: %+v", policy)
 	}
 	// Outsiders and invalid input fail closed without enumeration.
-	if w := do(t, h, "GET", target, "carol", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", target, "carol", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("outsider policy read = %d, want 404", w.Code)
 	}
-	mustUser(t, db, "carol")
-	if w := do(t, h, "POST", target+"/preview", "carol", previewBody); w.Code != http.StatusNotFound {
+	socialtest.MustUser(t, db, "carol")
+	if w := socialtest.Do(t, h, "POST", target+"/preview", "carol", previewBody); w.Code != http.StatusNotFound {
 		t.Fatalf("outsider preview = %d, want 404", w.Code)
 	}
 	for _, bad := range []struct{ method, body string }{
@@ -403,11 +351,11 @@ func TestSharingHTTPPolicyConsentFlow(t *testing.T) {
 		{"PUT", `{"enabled":true,"accountIds":["checking"],"startDate":"not-a-day"}`},
 		{"PUT", `{"enabled":true,"accountIds":["checking"],"startDate":"2026-02-01","endDate":"2026-01-01"}`},
 	} {
-		if w := do(t, h, bad.method, target, "alice", bad.body); w.Code != http.StatusBadRequest {
+		if w := socialtest.Do(t, h, bad.method, target, "alice", bad.body); w.Code != http.StatusBadRequest {
 			t.Fatalf("%s %s = %d, want 400", bad.method, bad.body, w.Code)
 		}
 	}
-	if w := do(t, h, "POST", target+"/preview", "alice", `{"accountIds":["checking"],"endDate":"2026-01-01"}`); w.Code != http.StatusBadRequest {
+	if w := socialtest.Do(t, h, "POST", target+"/preview", "alice", `{"accountIds":["checking"],"endDate":"2026-01-01"}`); w.Code != http.StatusBadRequest {
 		t.Fatalf("preview with end before resolved start = %d, want 400", w.Code)
 	}
 }
@@ -416,17 +364,17 @@ func TestSharingHTTPPolicyConsentFlow(t *testing.T) {
 // 404 without distinguishing denial from absence.
 func TestSharingHTTPForgedAndStaleDeny(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	mustUser(t, db, "bob")
-	mustUser(t, db, "carol")
-	mustTransaction(t, storeA, sharedTransactionID)
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	socialtest.MustUser(t, db, "bob")
+	socialtest.MustUser(t, db, "carol")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 	group := mustGroup(t, db, "alice", "bob")
 
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "group", group)); w.Code != http.StatusCreated {
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "group", group)); w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d, want 201", w.Code)
 	}
 	valid := "/v1/shared/transactions/" + resourceOf(alice) + "/" + sharedTransactionID
-	if w := do(t, h, "GET", valid, "bob", ""); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "GET", valid, "bob", ""); w.Code != http.StatusOK {
 		t.Fatalf("member read = %d, want 200", w.Code)
 	}
 	for _, target := range []string{
@@ -436,12 +384,12 @@ func TestSharingHTTPForgedAndStaleDeny(t *testing.T) {
 		"/v1/shared/transactions/" + resourceOf(alice) + "/01900000-0000-7000-8000-0000000000ff",
 		"/v1/shared/transactions/" + resourceOf(alice),
 	} {
-		if w := do(t, h, "GET", target, "bob", ""); w.Code != http.StatusNotFound {
+		if w := socialtest.Do(t, h, "GET", target, "bob", ""); w.Code != http.StatusNotFound {
 			t.Fatalf("GET %s = %d, want 404", target, w.Code)
 		}
 	}
 	// Outsider carol learns nothing.
-	if w := do(t, h, "GET", valid, "carol", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", valid, "carol", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("outsider read = %d, want 404", w.Code)
 	}
 	// Stale membership: after removal the same read denies.
@@ -452,7 +400,7 @@ func TestSharingHTTPForgedAndStaleDeny(t *testing.T) {
 	if err := db.RemoveMember(group, alice, bobID); err != nil {
 		t.Fatal(err)
 	}
-	if w := do(t, h, "GET", valid, "bob", ""); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, "GET", valid, "bob", ""); w.Code != http.StatusNotFound {
 		t.Fatalf("stale member read = %d, want 404", w.Code)
 	}
 }
@@ -461,9 +409,9 @@ func TestSharingHTTPForgedAndStaleDeny(t *testing.T) {
 // model, secret, and receipt paths do not exist here.
 func TestSharingHTTPUnrelatedKindsDeny(t *testing.T) {
 	h, db := testHandler(t, false)
-	_, storeA := mustUser(t, db, "alice")
-	mustUser(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	_, storeA := socialtest.MustUser(t, db, "alice")
+	socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 
 	for _, target := range []struct{ method, path string }{
 		{"GET", "/v1/shared/accounts"},
@@ -474,7 +422,7 @@ func TestSharingHTTPUnrelatedKindsDeny(t *testing.T) {
 		{"POST", "/v1/shared/transactions"},
 		{"GET", "/v1/shared"},
 	} {
-		w := do(t, h, target.method, target.path, "bob", "")
+		w := socialtest.Do(t, h, target.method, target.path, "bob", "")
 		if w.Code == http.StatusOK {
 			t.Fatalf("%s %s = 200, want non-200", target.method, target.path)
 		}
@@ -485,15 +433,15 @@ func TestSharingHTTPUnrelatedKindsDeny(t *testing.T) {
 // non-GET method on the read path is rejected.
 func TestSharingHTTPDeferredSourceWrites(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	mustUser(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusCreated {
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d, want 201", w.Code)
 	}
 	target := "/v1/shared/transactions/" + resourceOf(alice) + "/" + sharedTransactionID
 	for _, method := range []string{http.MethodPatch, http.MethodPut, http.MethodDelete, http.MethodPost} {
-		w := do(t, h, method, target, "bob", `{"name":"hijack"}`)
+		w := socialtest.Do(t, h, method, target, "bob", `{"name":"hijack"}`)
 		if w.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("%s shared original = %d, want 405", method, w.Code)
 		}
@@ -520,15 +468,15 @@ func mustID(t *testing.T, db *sqlite.Database, subject string) string {
 // authorized reads.
 func TestSharingHTTPReadOnlyRejectsWrites(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	mustUser(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusCreated {
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d, want 201", w.Code)
 	}
-	ro := sharing.New(db, testIssuer, sharing.Config{ReadOnly: true})
+	ro := socialtest.Mount(t, db, true, sharing.New(db, testIssuer))
 	target := "/v1/shared/transactions/" + resourceOf(alice) + "/" + sharedTransactionID
-	if w := do(t, ro, "GET", target, "bob", ""); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, ro, "GET", target, "bob", ""); w.Code != http.StatusOK {
 		t.Fatalf("read-only read = %d, want 200", w.Code)
 	}
 	for _, route := range []struct{ method, target, body string }{
@@ -537,7 +485,7 @@ func TestSharingHTTPReadOnlyRejectsWrites(t *testing.T) {
 		{"POST", "/v1/shared/exclusions", grantBody(t, sharedTransactionID, "all", "")},
 		{"POST", "/v1/shared/copies", `{"owner":"` + resourceOf(alice) + `","transactionId":"` + sharedTransactionID + `"}`},
 	} {
-		if w := do(t, ro, route.method, route.target, "bob", route.body); w.Code != http.StatusForbidden {
+		if w := socialtest.Do(t, ro, route.method, route.target, "bob", route.body); w.Code != http.StatusForbidden {
 			t.Fatalf("read-only %s %s = %d, want 403", route.method, route.target, w.Code)
 		}
 	}
@@ -547,14 +495,14 @@ func TestSharingHTTPReadOnlyRejectsWrites(t *testing.T) {
 // recipient edits it in their own scope.
 func TestSharingHTTPCopyIndependent(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	_, storeB := mustUser(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusCreated {
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	_, storeB := socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d, want 201", w.Code)
 	}
 	acceptBody := copyBody(t, resourceOf(alice), sharedTransactionID)
-	w := do(t, h, "POST", "/v1/shared/copies", "bob", acceptBody)
+	w := socialtest.Do(t, h, "POST", "/v1/shared/copies", "bob", acceptBody)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("copy = %d (%s), want 201", w.Code, w.Body.String())
 	}
@@ -567,7 +515,7 @@ func TestSharingHTTPCopyIndependent(t *testing.T) {
 	if copied.Transaction.ID == "" || copied.Transaction.ID == sharedTransactionID {
 		t.Fatalf("copy kept source identity %q", copied.Transaction.ID)
 	}
-	if w := do(t, h, "DELETE", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "DELETE", "/v1/shared/grants", "alice", grantBody(t, sharedTransactionID, "user", mustID(t, db, "bob"))); w.Code != http.StatusOK {
 		t.Fatalf("revoke = %d, want 200", w.Code)
 	}
 	model, err := storeB.LoadModel()
@@ -590,17 +538,17 @@ func TestSharingHTTPCopyIndependent(t *testing.T) {
 // copy: accepting seeds their private model first.
 func TestSharingHTTPCopySeedsRecipientModel(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
+	alice, storeA := socialtest.MustUser(t, db, "alice")
 	bob, err := db.EnsureGroupUser(testIssuer, "bob")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustTransaction(t, storeA, sharedTransactionID)
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 	if _, err := db.GrantSharedTransaction(alice, sharedTransactionID, store.SharingAudienceUser, bob, testRequestKey(t)); err != nil {
 		t.Fatal(err)
 	}
 	acceptBody := copyBody(t, resourceOf(alice), sharedTransactionID)
-	w := do(t, h, "POST", "/v1/shared/copies", "bob", acceptBody)
+	w := socialtest.Do(t, h, "POST", "/v1/shared/copies", "bob", acceptBody)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("copy = %d (%s), want 201", w.Code, w.Body.String())
 	}
@@ -621,34 +569,34 @@ func TestSharingHTTPCopySeedsRecipientModel(t *testing.T) {
 // bodies never leak storage internals.
 func TestSharingHTTPGrantExclusionConflicts(t *testing.T) {
 	h, db := testHandler(t, false)
-	_, storeA := mustUser(t, db, "alice")
+	_, storeA := socialtest.MustUser(t, db, "alice")
 	bob := mustID(t, db, "bob")
-	mustTransaction(t, storeA, sharedTransactionID)
+	socialtest.MustTransaction(t, storeA, sharedTransactionID)
 
 	grant := func() string { return grantBody(t, sharedTransactionID, "user", bob) }
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusCreated {
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusCreated {
 		t.Fatalf("grant = %d, want 201", w.Code)
 	}
-	w := do(t, h, "POST", "/v1/shared/exclusions", "alice", grant())
+	w := socialtest.Do(t, h, "POST", "/v1/shared/exclusions", "alice", grant())
 	if w.Code != http.StatusBadRequest || strings.Contains(w.Body.String(), "sql:") {
 		t.Fatalf("exclusion over grant = %d (%s), want safe 400", w.Code, w.Body.String())
 	}
-	if w := do(t, h, "DELETE", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "DELETE", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusOK {
 		t.Fatalf("revoke = %d, want 200", w.Code)
 	}
-	if w := do(t, h, "POST", "/v1/shared/exclusions", "alice", grant()); w.Code != http.StatusCreated {
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/exclusions", "alice", grant()); w.Code != http.StatusCreated {
 		t.Fatalf("exclusion = %d (%s), want 201", w.Code, w.Body.String())
 	}
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusBadRequest {
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusBadRequest {
 		t.Fatalf("grant over exclusion = %d, want 400", w.Code)
 	}
-	if w := do(t, h, "DELETE", "/v1/shared/exclusions", "alice", grant()); w.Code != http.StatusOK {
+	if w := socialtest.Do(t, h, "DELETE", "/v1/shared/exclusions", "alice", grant()); w.Code != http.StatusOK {
 		t.Fatalf("remove exclusion = %d, want 200", w.Code)
 	}
-	if w := do(t, h, "POST", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusCreated {
+	if w := socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", grant()); w.Code != http.StatusCreated {
 		t.Fatalf("re-grant = %d, want 201", w.Code)
 	}
-	w = do(t, h, "POST", "/v1/shared/grants", "alice", `{"transactionId":`)
+	w = socialtest.Do(t, h, "POST", "/v1/shared/grants", "alice", `{"transactionId":`)
 	if w.Code != http.StatusBadRequest || strings.Contains(w.Body.String(), "sql:") {
 		t.Fatalf("malformed body = %d (%s), want safe 400", w.Code, w.Body.String())
 	}

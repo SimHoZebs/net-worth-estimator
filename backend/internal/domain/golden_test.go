@@ -229,7 +229,7 @@ func TestGoldenDeterministic(t *testing.T) {
 	overrides := decodeOverrides(t, payload["overrides"])
 	expectedResult := payload["result"].(map[string]any)
 
-	result, err := ProjectFinancialModel(model, settings, overrides, nil)
+	_, result, err := ProjectCore(model, settings, overrides, nil, nil, true)
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}

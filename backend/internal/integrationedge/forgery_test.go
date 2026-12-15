@@ -31,18 +31,18 @@ func TestIntegrationEdgeForgedIDs_RealSQLite_RealHTTP(t *testing.T) {
 	// forged-group feed, a stranger feed, a forged inbox accept, and a
 	// grant for another owner's row: every attempt runs against the
 	// recipient, and none may write.
-	advServe(t, world.sharing.Routes(), http.MethodGet,
+	advServe(t, world.social, http.MethodGet,
 		"/v1/shared/transactions/"+advResource(forgedOwner)+"/"+forgedTransaction, world.secondSubject, "")
-	advServe(t, world.sharing.Routes(), http.MethodGet,
+	advServe(t, world.social, http.MethodGet,
 		"/v1/shared/transactions/"+advResource(world.owner)+"/"+forgedTransaction, world.secondSubject, "")
-	advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/copies", world.secondSubject,
+	advServe(t, world.social, http.MethodPost, "/v1/shared/copies", world.secondSubject,
 		`{"owner":`+advQuote(advResource(forgedOwner))+`,"transactionId":`+advQuote(forgeRow)+`,"requestId":`+advQuote(advRequestID(t))+`}`)
-	advServe(t, world.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+forgedGroup+"/feed", world.secondSubject, "")
+	advServe(t, world.social, http.MethodGet, "/v1/shared/groups/"+forgedGroup+"/feed", world.secondSubject, "")
 	stranger := "adv-stranger-" + advRequestID(t)
-	advServe(t, world.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", stranger, "")
-	advServe(t, world.inbox.Routes(), http.MethodPost, "/v1/inbox/shares/accept", world.secondSubject,
+	advServe(t, world.social, http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", stranger, "")
+	advServe(t, world.social, http.MethodPost, "/v1/inbox/shares/accept", world.secondSubject,
 		`{"owner":`+advQuote(advResource(forgedOwner))+`,"transactionId":`+advQuote(forgedTransaction)+`}`)
-	advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/grants", world.secondSubject,
+	advServe(t, world.social, http.MethodPost, "/v1/shared/grants", world.secondSubject,
 		`{"transactionId":`+advQuote(forgeRow)+`,"audienceType":"group","audienceId":`+advQuote(world.groupID)+`,"requestId":`+advQuote(advRequestID(t))+`}`)
 
 	// No forged attempt wrote anything: the recipient model stays empty.

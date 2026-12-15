@@ -53,12 +53,7 @@ function reachedEnvelope(
 		instanceId: "t",
 		status: "satisfied",
 		deterministic: { reached: true, firstReachedDate: "2027-06-01" },
-		probabilistic: {
-			probability: 0.8,
-			p10ReachedDate: "2027-01-01",
-			medianReachedDate: "2027-06-01",
-			p90ReachedDate: "2028-01-01",
-		},
+		probabilistic: null,
 		diagnostics: [],
 		...overrides,
 	};

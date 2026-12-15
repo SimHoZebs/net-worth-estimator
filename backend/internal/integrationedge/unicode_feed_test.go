@@ -30,7 +30,7 @@ func TestIntegrationEdgeUnicodeNames_RealSQLite_RealHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	feed := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", world.secondSubject, ""), http.StatusOK)
+	feed := advDecode(t, advServe(t, world.social, http.MethodGet, "/v1/shared/groups/"+world.groupID+"/feed", world.secondSubject, ""), http.StatusOK)
 	items, _ := feed["items"].([]any)
 	if len(items) < len(packModel.Transactions) {
 		t.Fatalf("feed items = %d, want at least the %d unicode rows", len(items), len(packModel.Transactions))
@@ -55,7 +55,7 @@ func TestIntegrationEdgeUnicodeNames_RealSQLite_RealHTTP(t *testing.T) {
 	}
 
 	// A saved copy keeps the exact name.
-	copied := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/copies", world.secondSubject,
+	copied := advDecode(t, advServe(t, world.social, http.MethodPost, "/v1/shared/copies", world.secondSubject,
 		`{"owner":`+advQuote(advResource(world.owner))+`,"transactionId":"`+packModel.Transactions[0].ID+`","requestId":`+advQuote(advRequestID(t))+`}`), http.StatusCreated)
 	saved, _ := copied["transaction"].(map[string]any)
 	if saved["name"] != packModel.Transactions[0].Name {

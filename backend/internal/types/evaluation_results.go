@@ -16,15 +16,6 @@ type ReachedDatePathResult struct {
 	Reached          bool    `json:"reached"`
 }
 
-// ReachedDateProbabilisticResult aggregates first-reached dates over
-// Monte Carlo runs.
-type ReachedDateProbabilisticResult struct {
-	MedianReachedDate *string `json:"medianReachedDate"`
-	P10ReachedDate    *string `json:"p10ReachedDate"`
-	P90ReachedDate    *string `json:"p90ReachedDate"`
-	Probability       float64 `json:"probability"`
-}
-
 // CycleFulfillmentPathResult is the deterministic cycle fulfillment result.
 type CycleFulfillmentPathResult struct {
 	AccountIDs     []string `json:"accountIds"`
@@ -43,14 +34,6 @@ type CycleFulfillmentPathResult struct {
 	WithinBudget   bool     `json:"withinBudget"`
 }
 
-// CycleFulfillmentProbabilisticResult aggregates cycle spend over runs.
-type CycleFulfillmentProbabilisticResult struct {
-	RunCount                int             `json:"runCount"`
-	SpentPercentiles        PercentileBands `json:"spentPercentiles"`
-	WithinBudgetProbability float64         `json:"withinBudgetProbability"`
-	WithinBudgetRunCount    int             `json:"withinBudgetRunCount"`
-}
-
 // TransactionFulfillmentPathResult is the deterministic transaction
 // fulfillment result.
 type TransactionFulfillmentPathResult struct {
@@ -60,15 +43,6 @@ type TransactionFulfillmentPathResult struct {
 	RealizedAmount           float64  `json:"realizedAmount"`
 	RequestedAmount          float64  `json:"requestedAmount"`
 	UnfulfilledAmount        float64  `json:"unfulfilledAmount"`
-}
-
-// TransactionFulfillmentProbabilisticResult aggregates fulfillment
-// shortfall over runs.
-type TransactionFulfillmentProbabilisticResult struct {
-	FulfilledRunCount            int             `json:"fulfilledRunCount"`
-	FullFulfillmentProbability   float64         `json:"fullFulfillmentProbability"`
-	RunCount                     int             `json:"runCount"`
-	UnfulfilledAmountPercentiles PercentileBands `json:"unfulfilledAmountPercentiles"`
 }
 
 // FIFirstShortfall is the first withdrawal shortfall evidence.

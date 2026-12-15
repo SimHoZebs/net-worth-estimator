@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -224,7 +225,7 @@ func accountObservation(body accountBody) (*float64, int64, error) {
 	return body.Balance, *body.ObservedAt, nil
 }
 
-func (s *handler) createAccount(_ context.Context, input *accountInput) (*accountOutput, error) {
+func (s *handler) createAccount(ctx context.Context, input *accountInput) (*accountOutput, error) {
 	if input.Body.Kind == types.AccountKindDebt {
 		return nil, huma.Error422UnprocessableEntity("Create debt through the debt form backed by POST /v1/loans so principal, interest, and rules stay consistent.")
 	}
@@ -232,7 +233,7 @@ func (s *handler) createAccount(_ context.Context, input *accountInput) (*accoun
 	if account.ID == "" {
 		id, err := uuid.NewV7()
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		account.ID = id.String()
 	}
@@ -248,14 +249,14 @@ func (s *handler) createAccount(_ context.Context, input *accountInput) (*accoun
 	ownerKind := types.KindSourceOwner
 	account.KindSource = &ownerKind
 	if err := maybeFillClosingDay(s.store, &account, input.Body.StatementClosingDay); err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	balance, observedAt, err := accountObservation(input.Body)
 	if err != nil {
 		return nil, err
 	}
 	account.Display = types.PassthroughDisplay(account.ID, account.Name)
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.Accounts = replaceByID(model.Accounts, account.ID, accountID, account)
 		if balance != nil {
 			pending := types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: store.SourceUser, ObservedAt: observedAt}
@@ -270,7 +271,7 @@ func (s *handler) createAccount(_ context.Context, input *accountInput) (*accoun
 	return &accountOutput{Body: writeResult[types.Account]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) updateAccount(_ context.Context, input *struct {
+func (s *handler) updateAccount(ctx context.Context, input *struct {
 	ID   string      `path:"id"`
 	Body accountBody `json:"body"`
 }) (*accountOutput, error) {
@@ -284,7 +285,7 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 			existing.Kind == types.AccountKindCreditCard && account.Kind != types.AccountKindCreditCard {
 			live, err := s.cardHasLiveAllocations(input.ID)
 			if err != nil {
-				return huma.Error500InternalServerError(err.Error())
+				return apierror.Internal(ctx, err)
 			}
 			if live {
 				return huma.Error409Conflict("This card still has confirmed statement allocations. Dismiss them before changing its account kind.")
@@ -327,7 +328,7 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 		return nil
 	}
 	var fillErr error
-	row, issues, saved, revision, err := runFinanceRowWriteGuarded(s, guard, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWriteGuarded(ctx, s, guard, func(model *types.FinancialModel) {
 		if existing := findModelAccount(model, input.ID); existing != nil && existing.Display != nil && !types.IsPassthroughDisplay(existing.Display, existing.ID) {
 			// Basis-only: persist stored scalars and the grouped display
 			// verbatim so the loan linkage survives. The persist closure
@@ -361,7 +362,7 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 		return s.store.UpdateAccountWithBalance(account, balance, observedAt)
 	})
 	if fillErr != nil {
-		return nil, huma.Error500InternalServerError(fillErr.Error())
+		return nil, apierror.Internal(ctx, fillErr)
 	}
 	if err != nil {
 		return nil, err
@@ -383,7 +384,7 @@ type accountDeleteOutput struct {
 // deleteAccount delegates the complete cascade to the store. Validation
 // rejections use the ordinary 200 save envelope; synced refusal and missing
 // accounts map to 409 and 404.
-func (s *handler) deleteAccount(_ context.Context, input *struct {
+func (s *handler) deleteAccount(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*accountDeleteOutput, error) {
 	err := s.store.DeleteAccount(input.ID)
@@ -392,7 +393,7 @@ func (s *handler) deleteAccount(_ context.Context, input *struct {
 		if errors.As(err, &rejected) {
 			revision, revisionErr := modelstate.CurrentRevision(s.store)
 			if revisionErr != nil {
-				return nil, huma.Error500InternalServerError(revisionErr.Error())
+				return nil, apierror.Internal(ctx, revisionErr)
 			}
 			issues := rejected.Issues
 			if issues == nil {
@@ -406,12 +407,12 @@ func (s *handler) deleteAccount(_ context.Context, input *struct {
 		case store.IsNotFound(err):
 			return nil, huma.Error404NotFound("account not found")
 		default:
-			return nil, modelstate.WriteError(err)
+			return nil, modelstate.WriteError(ctx, err)
 		}
 	}
 	revision, err := modelstate.CurrentRevision(s.store)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	return &accountDeleteOutput{Body: accountDeleteBody{DeletedID: input.ID, Issues: []types.ModelValidationIssue{}, Saved: true, Revision: revision}}, nil
 }

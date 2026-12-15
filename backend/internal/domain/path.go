@@ -272,12 +272,7 @@ func netLinkedAttempts(result *classifiedAttempts, attempts []*types.Transaction
 	}
 }
 
-// BuildProjectionPath adapts a run into the evaluator-facing path.
-func BuildProjectionPath(prepared *types.PreparedProjection, run *types.SimulationRun) *types.ProjectionPath {
-	return buildProjectionPath(prepared, run, true, nil)
-}
-
-// BuildProjectionPathWithLinks adapts a run like BuildProjectionPath and
+// BuildProjectionPathWithLinks adapts a run and
 // additionally nets confirmed transfer pairs into transfer row totals, so
 // the timeline classifies linked actuals the same way flows renders them.
 func BuildProjectionPathWithLinks(prepared *types.PreparedProjection, run *types.SimulationRun, links []TransferLinkPair) *types.ProjectionPath {
@@ -289,7 +284,7 @@ func BuildProjectionPathWithLinks(prepared *types.PreparedProjection, run *types
 // accumulators) read row dates, net worth, per-account balances, transaction
 // events, and transaction state — never per-account impacts or classified
 // cashflow totals — so impact classification is skipped. Every retained
-// field is bit-identical to BuildProjectionPath.
+// field is bit-identical to the detailed path builder.
 func BuildStochasticSamplePath(prepared *types.PreparedProjection, run *types.SimulationRun) *types.ProjectionPath {
 	return buildProjectionPath(prepared, run, false, nil)
 }
@@ -365,13 +360,6 @@ func AdaptSimulationRunWithLinks(prepared *types.PreparedProjection, run *types.
 // ProjectRawFinancialModel prepares and simulates without evaluations.
 func ProjectRawFinancialModel(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, monteCarloSample *types.MonteCarloSample) (*types.ProjectionPath, *types.ProjectionResult, error) {
 	return ProjectCore(model, settings, overrides, monteCarloSample, nil, false)
-}
-
-// ProjectRawFinancialModelWithLinks prepares and simulates like
-// ProjectRawFinancialModel and nets confirmed transfer pairs into
-// transfer row totals.
-func ProjectRawFinancialModelWithLinks(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, monteCarloSample *types.MonteCarloSample, links []TransferLinkPair) (*types.ProjectionPath, *types.ProjectionResult, error) {
-	return ProjectCore(model, settings, overrides, monteCarloSample, links, false)
 }
 
 // HistoricalProjectionRows applies recorded history through the as-of cut and returns

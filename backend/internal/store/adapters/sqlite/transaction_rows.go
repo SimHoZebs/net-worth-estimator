@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -25,12 +26,12 @@ func transactionLifecycleOf(tx *userTx, id string) (transactionLifecycle, error)
 	var pending, voided int64
 	if err := tx.QueryRow(`SELECT source, pending, void FROM transactions WHERE id = ? AND user_id = ?`, id).Scan(&source, &pending, &voided); err != nil {
 		if err == sql.ErrNoRows {
-			return out, NotFound(id)
+			return out, store.NotFound(id)
 		}
 		return out, fmt.Errorf("read transaction %s: %w", id, err)
 	}
 	if !source.Valid {
-		return transactionLifecycle{source: SourceUser}, nil
+		return transactionLifecycle{source: store.SourceUser}, nil
 	}
 	out.source, out.pending, out.void = source.String, pending != 0, voided != 0
 	return out, nil
@@ -47,9 +48,9 @@ func (s *sqliteStore) CreateTransaction(transaction types.Transaction) (types.Tr
 	}
 	parsed, err := uuid.Parse(transaction.ID)
 	if err != nil || parsed.String() != transaction.ID {
-		return types.Transaction{}, InvalidID(transaction.ID)
+		return types.Transaction{}, store.InvalidID(transaction.ID)
 	}
-	transaction.Source, transaction.Pending, transaction.ExecutionOrder = SourceUser, false, 0
+	transaction.Source, transaction.Pending, transaction.ExecutionOrder = store.SourceUser, false, 0
 	transaction.Void = false
 	err = withRowTx(s.db, func(tx *userTx) error {
 		if err := createTransactionTx(tx, &transaction); err != nil {
@@ -73,7 +74,7 @@ func createTransactionTx(tx *userTx, transaction *types.Transaction) error {
 	if err != nil {
 		return err
 	}
-	return insertTransaction(tx, position, transaction, SourceUser)
+	return insertTransaction(tx, position, transaction, store.SourceUser)
 }
 
 // UpdateTransaction preserves the parent row, its order, and dependent evidence.
@@ -102,7 +103,7 @@ func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
 	}
 	// A pending bank row with a claim stays pending; claiming only enables
 	// it so it participates while the bank still reports the hold.
-	claiming := lifecycle.source != SourceUser && lifecycle.pending && transaction.Claim != nil
+	claiming := lifecycle.source != store.SourceUser && lifecycle.pending && transaction.Claim != nil
 	// Owner writes change values only. Source is preserved as stored so
 	// bank rows keep their provenance. Pending and void are owner-clearable
 	// lifecycle flags: the sync sets them on arrival and the owner may
@@ -112,7 +113,7 @@ func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
 	// pending key; the next sync refresh restores bank truth unless the
 	// row is claimed as an occurrence.
 	transaction.Source = lifecycle.source
-	if lifecycle.source == SourceUser {
+	if lifecycle.source == store.SourceUser {
 		transaction.Pending = false
 		transaction.Void = false
 	} else {

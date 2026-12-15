@@ -53,7 +53,7 @@ func transferNetFixture(payRealized, receiveRealized float64) (*types.FinancialM
 // class totals move with it so reconciliation still agrees.
 func TestFlowGraphConfirmedPairNetsCountOnce(t *testing.T) {
 	model, events := transferNetFixture(500, 500)
-	plain, err := BuildFlowGraph(model, events, nil, "2026-03-01", "2026-03-31")
+	plain, err := BuildFlowGraphWithLinks(model, events, nil, "2026-03-01", "2026-03-31", nil)
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestFlowGraphConfirmedPairNetsCountOnce(t *testing.T) {
 // Unlinking restores the two single-sided edges with their own totals.
 func TestFlowGraphUnlinkRestoresTwoEdges(t *testing.T) {
 	model, events := transferNetFixture(500, 500)
-	plain, err := BuildFlowGraph(model, events, nil, "2026-03-01", "2026-03-31")
+	plain, err := BuildFlowGraphWithLinks(model, events, nil, "2026-03-01", "2026-03-31", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

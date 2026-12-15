@@ -119,7 +119,7 @@ func TestNormalEvaluationEnvelopeUsesDefinitionStatus(t *testing.T) {
 
 func TestDataChangeMovesThresholdResult(t *testing.T) {
 	model, settings := kindTestModel(t)
-	path, _, err := ProjectWithPath(model, settings, types.EmptyModelOverrides(), nil)
+	path, _, err := ProjectCore(model, settings, types.EmptyModelOverrides(), nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestDataChangeMovesThresholdResult(t *testing.T) {
 	}
 	settings2 := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-02-01", HorizonYears: 1}
 	before := EvaluateNetWorthThresholdTimeline(types.TimelineFromPath(path), 150)
-	path2, _, err := ProjectWithPath(mutated, settings2, types.EmptyModelOverrides(), nil)
+	path2, _, err := ProjectCore(mutated, settings2, types.EmptyModelOverrides(), nil, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}

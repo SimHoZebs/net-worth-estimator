@@ -3,13 +3,19 @@
 package modelstate
 
 import (
+	"context"
 	"errors"
+
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
 // WriteError maps storage failures to the existing model-write HTTP errors.
-func WriteError(err error) error {
+// Unexpected failures go through apierror.Internal: logged in full with
+// the request id, answered with the generic message.
+func WriteError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, store.ErrAnalysisFeedbackConflict):
 		return huma.Error409Conflict("The saved data changed. Review the pattern again.")
@@ -28,7 +34,7 @@ func WriteError(err error) error {
 	case store.IsAccountMissing(err):
 		return huma.Error422UnprocessableEntity("referenced account does not exist")
 	default:
-		return huma.Error500InternalServerError(err.Error())
+		return apierror.Internal(ctx, err)
 	}
 }
 

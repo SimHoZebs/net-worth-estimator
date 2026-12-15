@@ -12,37 +12,37 @@ import (
 )
 
 func TestRowWritesMarkModelPresent(t *testing.T) {
-	store := openTestStore(t)
-	exists, err := store.ModelExists()
+	st := openTestStore(t)
+	exists, err := st.ModelExists()
 	if err != nil || exists {
 		t.Fatalf("fresh presence = %v, err %v", exists, err)
 	}
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
+	if _, err := st.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	exists, err = store.ModelExists()
+	exists, err = st.ModelExists()
 	if err != nil || !exists {
 		t.Fatalf("presence after write = %v, err %v", exists, err)
 	}
-	if err := store.Clear(); err != nil {
+	if err := st.Clear(); err != nil {
 		t.Fatalf("clear: %v", err)
 	}
-	exists, err = store.ModelExists()
+	exists, err = st.ModelExists()
 	if err != nil || exists {
 		t.Fatalf("presence after clear = %v, err %v", exists, err)
 	}
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
+	if _, err := st.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
 		t.Fatalf("recreate after clear: %v", err)
 	}
 }
 
 func TestStoreRoundTripsPaymentTerms(t *testing.T) {
-	store := openTestStore(t)
+	st := openTestStore(t)
 	percent := 0.02
-	if _, err := store.CreateAccount(types.Account{ID: "prime_card", Name: "Prime Card", Enabled: true}); err != nil {
+	if _, err := st.CreateAccount(types.Account{ID: "prime_card", Name: "Prime Card", Enabled: true}); err != nil {
 		t.Fatalf("create prime: %v", err)
 	}
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
+	if _, err := st.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
 		t.Fatalf("create checking: %v", err)
 	}
 	want := []types.PaymentTerms{
@@ -50,11 +50,11 @@ func TestStoreRoundTripsPaymentTerms(t *testing.T) {
 		{AccountID: "checking", MinimumFixed: 0, DueDay: 1},
 	}
 	for _, terms := range want {
-		if _, err := store.SavePaymentTerms(terms); err != nil {
+		if _, err := st.SavePaymentTerms(terms); err != nil {
 			t.Fatalf("save terms: %v", err)
 		}
 	}
-	loaded, err := store.LoadModel()
+	loaded, err := st.LoadModel()
 	if err != nil {
 		t.Fatalf("load model: %v", err)
 	}
@@ -68,9 +68,9 @@ func openTestStore(t *testing.T) store.FixtureStore {
 	return openSQLiteStore(t)
 }
 
-func seedAccount(t *testing.T, store store.Store, id string) {
+func seedAccount(t *testing.T, st store.Store, id string) {
 	t.Helper()
-	if _, err := store.CreateAccount(types.Account{ID: id, Name: id, Enabled: true}); err != nil {
+	if _, err := st.CreateAccount(types.Account{ID: id, Name: id, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -80,20 +80,20 @@ func seedAccount(t *testing.T, store store.Store, id string) {
 // behavioral tests go through storetest.Run with the interface instead.
 func openSQLiteStore(t *testing.T) *sqliteStore {
 	t.Helper()
-	return openSQLiteStoreAt(t, filepath.Join(t.TempDir(), "store.db"))
+	return openSQLiteStoreAt(t, filepath.Join(t.TempDir(), "st.db"))
 }
 
 func openSQLiteStoreAt(t *testing.T, path string) *sqliteStore {
 	t.Helper()
-	store, err := Open(path)
+	st, err := Open(path)
 	if err != nil {
-		t.Fatalf("open test store: %v", err)
+		t.Fatalf("open test st: %v", err)
 	}
-	implementation, ok := store.(*sqliteStore)
+	implementation, ok := st.(*sqliteStore)
 	if !ok {
-		t.Fatalf("Open returned %T, want *sqliteStore", store)
+		t.Fatalf("Open returned %T, want *sqliteStore", st)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	return implementation
 }
 

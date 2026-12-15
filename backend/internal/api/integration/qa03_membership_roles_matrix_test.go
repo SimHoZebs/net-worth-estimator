@@ -16,7 +16,7 @@ import (
 
 func qa03MemberIDs(t *testing.T, social *qa03Social, groupID, subject string, want int) []map[string]any {
 	t.Helper()
-	decoded := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodGet, "/v1/groups/"+groupID+"/members", subject, ""), want)
+	decoded := qa03Decode(t, qa03Serve(t, social.handler, http.MethodGet, "/v1/groups/"+groupID+"/members", subject, ""), want)
 	var members []map[string]any
 	if want == http.StatusOK {
 		raw, _ := decoded["members"].([]any)
@@ -41,13 +41,13 @@ func qa03MemberRole(members []map[string]any, accountID string) string {
 // is setup-only: the accept itself runs the production path.
 func TestQA03MembershipLifecycleDeniesImmediately(t *testing.T) {
 	social := qa03SocialSetup(t)
-	created := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
+	created := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
 	groupID := created["group"].(map[string]any)["id"].(string)
 
-	invite := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
+	invite := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
 	code := invite["code"].(string)
 	expireInviteForMatrix(t, social, invite)
-	if got := qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(code)+`}`); got.Code != http.StatusBadRequest && got.Code != http.StatusNotFound {
+	if got := qa03Serve(t, social.handler, http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(code)+`}`); got.Code != http.StatusBadRequest && got.Code != http.StatusNotFound {
 		t.Fatalf("expired-invite accept = %d, want a rejection", got.Code)
 	}
 }
@@ -57,10 +57,10 @@ func TestQA03MembershipLifecycleDeniesImmediately(t *testing.T) {
 // then demotes them back (invite management closes again).
 func TestQA03RoleGatesMoveManagementExactly(t *testing.T) {
 	social := qa03SocialSetup(t)
-	created := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
+	created := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
 	groupID := created["group"].(map[string]any)["id"].(string)
-	invite := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
-	qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(invite["code"].(string))+`}`), http.StatusOK)
+	invite := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(invite["code"].(string))+`}`), http.StatusOK)
 	memberUserID := qa03ResourceMemberID(t, social)
 
 	roleOf := func(subject string) string {
@@ -69,21 +69,21 @@ func TestQA03RoleGatesMoveManagementExactly(t *testing.T) {
 	}
 
 	// The owner promotes to admin: invites open, role changes stay shut.
-	qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPatch, "/v1/groups/"+groupID+"/members/"+memberUserID, "qa03-owner", `{"role":"admin"}`), http.StatusOK)
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPatch, "/v1/groups/"+groupID+"/members/"+memberUserID, "qa03-owner", `{"role":"admin"}`), http.StatusOK)
 	if roleOf("qa03-owner") != "admin" {
 		t.Fatalf("member role = %q, want admin", roleOf("qa03-owner"))
 	}
-	qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-member", `{"maxUses":1}`), http.StatusCreated)
-	if got := qa03Serve(t, social.groups.Routes(), http.MethodPatch, "/v1/groups/"+groupID+"/members/"+memberUserID, "qa03-member", `{"role":"member"}`); got.Code != http.StatusForbidden {
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-member", `{"maxUses":1}`), http.StatusCreated)
+	if got := qa03Serve(t, social.handler, http.MethodPatch, "/v1/groups/"+groupID+"/members/"+memberUserID, "qa03-member", `{"role":"member"}`); got.Code != http.StatusForbidden {
 		t.Fatalf("admin self-demote = %d, want 403 (owners only)", got.Code)
 	}
 
 	// Demoted back to member: invite management closes again.
-	qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPatch, "/v1/groups/"+groupID+"/members/"+memberUserID, "qa03-owner", `{"role":"member"}`), http.StatusOK)
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPatch, "/v1/groups/"+groupID+"/members/"+memberUserID, "qa03-owner", `{"role":"member"}`), http.StatusOK)
 	if roleOf("qa03-owner") != "member" {
 		t.Fatalf("member role = %q, want member after demotion", roleOf("qa03-owner"))
 	}
-	if got := qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-member", `{"maxUses":1}`); got.Code != http.StatusForbidden {
+	if got := qa03Serve(t, social.handler, http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-member", `{"maxUses":1}`); got.Code != http.StatusForbidden {
 		t.Fatalf("demoted invite = %d, want 403", got.Code)
 	}
 }
@@ -95,9 +95,9 @@ func TestQA03UnknownGroupMatchesOutsiderFeed(t *testing.T) {
 	groupID := qa03MatrixGroup(t, social)
 	unknownGroup := "00000000-0000-4000-8000-000000000000"
 
-	unknownFeed := qa03Serve(t, social.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+unknownGroup+"/feed", "qa03-owner", "")
+	unknownFeed := qa03Serve(t, social.handler, http.MethodGet, "/v1/shared/groups/"+unknownGroup+"/feed", "qa03-owner", "")
 	qa03Stranger(t, social)
-	outsiderFeed := qa03Serve(t, social.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+groupID+"/feed", "qa03-stranger", "")
+	outsiderFeed := qa03Serve(t, social.handler, http.MethodGet, "/v1/shared/groups/"+groupID+"/feed", "qa03-stranger", "")
 	if unknownFeed.Code != http.StatusNotFound || outsiderFeed.Code != http.StatusNotFound {
 		t.Fatalf("feeds = %d/%d, want 404/404", unknownFeed.Code, outsiderFeed.Code)
 	}
@@ -120,7 +120,7 @@ func TestQA03ConcurrentReadsStayFailClosed(t *testing.T) {
 
 	feedTarget := "/v1/shared/groups/" + groupID + "/feed"
 	readFeed := func() (int, map[string]any) {
-		response := qa03Serve(t, social.sharing.Routes(), http.MethodGet, feedTarget, "qa03-member", "")
+		response := qa03Serve(t, social.handler, http.MethodGet, feedTarget, "qa03-member", "")
 		if response.Code != http.StatusOK {
 			return response.Code, nil
 		}
@@ -157,7 +157,7 @@ func TestQA03ConcurrentReadsStayFailClosed(t *testing.T) {
 		if i%2 == 0 {
 			end = "2026-01-31"
 		}
-		qa03Serve(t, social.sharing.Routes(), http.MethodPut, "/v1/shared/policies/"+groupID, "qa03-owner",
+		qa03Serve(t, social.handler, http.MethodPut, "/v1/shared/policies/"+groupID, "qa03-owner",
 			qa03PolicyBody(true, `["checking"]`, "2026-01-01", end))
 	}
 	wg.Wait()
@@ -167,13 +167,13 @@ func TestQA03ConcurrentReadsStayFailClosed(t *testing.T) {
 	}
 
 	// Member removed mid-feed-page: the next page fails closed.
-	first := qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodGet, feedTarget+"?limit=1", "qa03-member", ""), http.StatusOK)
+	first := qa03Decode(t, qa03Serve(t, social.handler, http.MethodGet, feedTarget+"?limit=1", "qa03-member", ""), http.StatusOK)
 	cursor, _ := first["page"].(map[string]any)["nextCursor"].(string)
 	if cursor == "" {
 		t.Fatalf("first page = %+v, want a cursor", first["page"])
 	}
-	qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodDelete, "/v1/groups/"+groupID+"/members/"+qa03ResourceMemberID(t, social), "qa03-owner", ""), http.StatusOK)
-	if got := qa03Serve(t, social.sharing.Routes(), http.MethodGet, feedTarget+"?limit=1&cursor="+cursor, "qa03-member", ""); got.Code != http.StatusNotFound {
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodDelete, "/v1/groups/"+groupID+"/members/"+qa03ResourceMemberID(t, social), "qa03-owner", ""), http.StatusOK)
+	if got := qa03Serve(t, social.handler, http.MethodGet, feedTarget+"?limit=1&cursor="+cursor, "qa03-member", ""); got.Code != http.StatusNotFound {
 		t.Fatalf("post-removal page = %d, want 404", got.Code)
 	}
 
@@ -190,7 +190,7 @@ func TestQA03ConcurrentReadsStayFailClosed(t *testing.T) {
 		go func(r int) {
 			defer wg.Done()
 			for i := 0; i < 10; i++ {
-				response := qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/copies", "qa03-member",
+				response := qa03Serve(t, social.handler, http.MethodPost, "/v1/shared/copies", "qa03-member",
 					`{"owner":`+qa03Quote(qa03Resource(social.owner))+`,"transactionId":`+qa03Quote(qa03SharedFuel)+`,"requestId":`+qa03Quote(keys[r*10+i])+`}`)
 				if response.Code != http.StatusCreated && response.Code != http.StatusNotFound {
 					t.Errorf("copy race = %d", response.Code)
@@ -199,7 +199,7 @@ func TestQA03ConcurrentReadsStayFailClosed(t *testing.T) {
 			}
 		}(r)
 	}
-	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodDelete, "/v1/shared/grants", "qa03-owner",
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodDelete, "/v1/shared/grants", "qa03-owner",
 		`{"transactionId":`+qa03Quote(qa03SharedFuel)+`,"audienceType":"group","audienceId":`+qa03Quote(groupID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusOK)
 	wg.Wait()
 	model, err := social.memberSC.LoadModel()

@@ -1,12 +1,16 @@
 package integration
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -413,8 +417,15 @@ func (failingImportStore) ImportReviewedModel(current, next *types.FinancialMode
 
 // TestImportModelStoreErrorIs500Not422 pins the 065 error mapping: a
 // store failure during the import transaction is a 500, never the
-// validation 422 reserved for invalid documents.
+// validation 422 reserved for invalid documents. The body carries only
+// the generic internal-error message (finding 039); the full store
+// error goes to the log.
 func TestImportModelStoreErrorIs500Not422(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
 	database := openAPIStore(t)
 	seed := importTestModel()
 	if _, err := database.ImportModel(&seed); err != nil {
@@ -428,5 +439,21 @@ func TestImportModelStoreErrorIs500Not422(t *testing.T) {
 	response := doRowRequest(t, handler, http.MethodPost, "/v1/model/import", string(payload))
 	if response.Code != http.StatusInternalServerError {
 		t.Fatalf("store failure status = %d, want 500, body %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	if strings.Contains(body, "injected store failure") {
+		t.Fatalf("500 body leaked the raw store error: %s", body)
+	}
+	var problem struct {
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("decode 500 problem: %v, body %s", err, body)
+	}
+	if problem.Detail != apierror.GenericMessage {
+		t.Fatalf("500 detail = %q, want generic %q", problem.Detail, apierror.GenericMessage)
+	}
+	if !strings.Contains(logs.String(), "injected store failure") {
+		t.Fatalf("full store error missing from log: %s", logs.String())
 	}
 }

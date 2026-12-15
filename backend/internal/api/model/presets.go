@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -63,10 +64,10 @@ func rejectedPreset(issues []types.ModelValidationIssue) *presetOutput {
 	return &presetOutput{Body: presetWriteResult{Result: types.AmountPreset{}, Issues: issues, Saved: false}}
 }
 
-func (s *handler) listPresets(_ context.Context, _ *struct{}) (*presetListOutput, error) {
+func (s *handler) listPresets(ctx context.Context, _ *struct{}) (*presetListOutput, error) {
 	presets, err := s.store.ListAmountPresets()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if presets == nil {
 		presets = []types.AmountPreset{}
@@ -76,7 +77,7 @@ func (s *handler) listPresets(_ context.Context, _ *struct{}) (*presetListOutput
 	return output, nil
 }
 
-func (s *handler) createPreset(_ context.Context, input *struct {
+func (s *handler) createPreset(ctx context.Context, input *struct {
 	Body types.AmountPreset `json:"body"`
 }) (*presetOutput, error) {
 	preset := input.Body
@@ -86,18 +87,18 @@ func (s *handler) createPreset(_ context.Context, input *struct {
 	}
 	row, err := s.store.CreateAmountPreset(preset)
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	return &presetOutput{Body: presetWriteResult{Result: row, Issues: issues, Saved: true}}, nil
 }
 
-func (s *handler) updatePreset(_ context.Context, input *struct {
+func (s *handler) updatePreset(ctx context.Context, input *struct {
 	ID   string             `path:"id"`
 	Body types.AmountPreset `json:"body"`
 }) (*presetOutput, error) {
 	preset := input.Body
 	preset.ID = input.ID
-	stored, err := findPreset(s, input.ID)
+	stored, err := findPreset(ctx, s, input.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -110,15 +111,15 @@ func (s *handler) updatePreset(_ context.Context, input *struct {
 	}
 	row, err := s.store.UpdateAmountPreset(preset)
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	return &presetOutput{Body: presetWriteResult{Result: row, Issues: issues, Saved: true}}, nil
 }
 
-func findPreset(s *handler, id string) (types.AmountPreset, error) {
+func findPreset(ctx context.Context, s *handler, id string) (types.AmountPreset, error) {
 	presets, err := s.store.ListAmountPresets()
 	if err != nil {
-		return types.AmountPreset{}, huma.Error500InternalServerError(err.Error())
+		return types.AmountPreset{}, apierror.Internal(ctx, err)
 	}
 	for _, preset := range presets {
 		if preset.ID == id {
@@ -128,7 +129,7 @@ func findPreset(s *handler, id string) (types.AmountPreset, error) {
 	return types.AmountPreset{}, huma.Error404NotFound("preset not found")
 }
 
-func (s *handler) deletePreset(_ context.Context, input *struct {
+func (s *handler) deletePreset(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*struct {
 	Body struct {
@@ -136,7 +137,7 @@ func (s *handler) deletePreset(_ context.Context, input *struct {
 	} `json:"body"`
 }, error) {
 	if err := s.store.DeleteAmountPreset(input.ID); err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	output := &struct {
 		Body struct {
@@ -147,7 +148,7 @@ func (s *handler) deletePreset(_ context.Context, input *struct {
 	return output, nil
 }
 
-func (s *handler) movePreset(_ context.Context, input *struct {
+func (s *handler) movePreset(ctx context.Context, input *struct {
 	Body struct {
 		ID       string `json:"id"`
 		BeforeID string `json:"beforeId,omitempty"`
@@ -158,7 +159,7 @@ func (s *handler) movePreset(_ context.Context, input *struct {
 	} `json:"body"`
 }, error) {
 	if err := s.store.MoveAmountPreset(input.Body.ID, input.Body.BeforeID); err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	output := &struct {
 		Body struct {

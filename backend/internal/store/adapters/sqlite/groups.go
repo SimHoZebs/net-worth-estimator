@@ -15,10 +15,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
 func validGroupRole(role string) bool {
-	return role == GroupRoleOwner || role == GroupRoleAdmin || role == GroupRoleMember
+	return role == store.GroupRoleOwner || role == store.GroupRoleAdmin || role == store.GroupRoleMember
 }
 
 func newGroupID() (string, error) {
@@ -67,7 +68,7 @@ func hashInviteCode(code string) string {
 // identity never splits into a plan identity and a group identity.
 func (d *Database) EnsureGroupUser(issuer, subject string) (string, error) {
 	if issuer == "" || subject == "" {
-		return "", fmt.Errorf("%w: group user requires issuer and subject", ErrGroupInvalid)
+		return "", fmt.Errorf("%w: group user requires issuer and subject", store.ErrGroupInvalid)
 	}
 	userID := authorization.ActorKey(issuer, subject)
 	tx, err := d.db.Begin()
@@ -113,45 +114,45 @@ func groupExistsTx(tx *sql.Tx, groupID string) (bool, error) {
 }
 
 // CreateGroup creates a group and assigns the caller as owner.
-func (d *Database) CreateGroup(userID, name, displayName string) (Group, error) {
+func (d *Database) CreateGroup(userID, name, displayName string) (store.Group, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 100 {
-		return Group{}, fmt.Errorf("%w: group name must be 1-100 characters", ErrGroupInvalid)
+		return store.Group{}, fmt.Errorf("%w: group name must be 1-100 characters", store.ErrGroupInvalid)
 	}
 	if userID == "" {
-		return Group{}, fmt.Errorf("%w: group creator is required", ErrGroupInvalid)
+		return store.Group{}, fmt.Errorf("%w: group creator is required", store.ErrGroupInvalid)
 	}
 	id, err := newGroupID()
 	if err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	now := time.Now().Unix()
 	tx, err := d.db.Begin()
 	if err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	defer tx.Rollback()
 	var exists int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM users WHERE id = ?`, userID).Scan(&exists); err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	if exists == 0 {
-		return Group{}, fmt.Errorf("%w: unknown user", ErrGroupInvalid)
+		return store.Group{}, fmt.Errorf("%w: unknown user", store.ErrGroupInvalid)
 	}
 	if _, err := tx.Exec(`INSERT INTO user_groups(id, name, created_by_user_id, created_at) VALUES (?, ?, ?, ?)`, id, name, userID, now); err != nil {
-		return Group{}, fmt.Errorf("create group: %w", err)
+		return store.Group{}, fmt.Errorf("create group: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO group_members(group_id, user_id, role, joined_at, display_name) VALUES (?, ?, 'owner', ?, ?)`, id, userID, now, strings.TrimSpace(displayName)); err != nil {
-		return Group{}, fmt.Errorf("assign group owner: %w", err)
+		return store.Group{}, fmt.Errorf("assign group owner: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
-	return Group{ID: id, Name: name, Role: GroupRoleOwner, MemberCount: 1, CreatedAt: now}, nil
+	return store.Group{ID: id, Name: name, Role: store.GroupRoleOwner, MemberCount: 1, CreatedAt: now}, nil
 }
 
 // ListGroupsForUser returns every group the user belongs to.
-func (d *Database) ListGroupsForUser(userID string) ([]Group, error) {
+func (d *Database) ListGroupsForUser(userID string) ([]store.Group, error) {
 	rows, err := d.db.Query(`
 		SELECT g.id, g.name, g.created_at, m.role,
 			(SELECT COUNT(*) FROM group_members WHERE group_id = g.id)
@@ -162,9 +163,9 @@ func (d *Database) ListGroupsForUser(userID string) ([]Group, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	groups := []Group{}
+	groups := []store.Group{}
 	for rows.Next() {
-		var g Group
+		var g store.Group
 		if err := rows.Scan(&g.ID, &g.Name, &g.CreatedAt, &g.Role, &g.MemberCount); err != nil {
 			return nil, err
 		}
@@ -183,8 +184,8 @@ func (d *Database) groupRole(groupID, userID string) (string, error) {
 }
 
 // GetGroup returns group details when the caller is a member.
-func (d *Database) GetGroup(groupID, userID string) (Group, error) {
-	var g Group
+func (d *Database) GetGroup(groupID, userID string) (store.Group, error) {
+	var g store.Group
 	var role string
 	err := d.db.QueryRow(`
 		SELECT g.id, g.name, g.created_at, m.role,
@@ -193,10 +194,10 @@ func (d *Database) GetGroup(groupID, userID string) (Group, error) {
 		JOIN group_members m ON m.group_id = g.id AND m.user_id = ?
 		WHERE g.id = ?`, userID, groupID).Scan(&g.ID, &g.Name, &g.CreatedAt, &role, &g.MemberCount)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Group{}, ErrNotFound
+		return store.Group{}, store.ErrNotFound
 	}
 	if err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	g.Role = role
 	return g, nil
@@ -206,7 +207,7 @@ func (d *Database) GetGroup(groupID, userID string) (Group, error) {
 func (d *Database) RenameGroup(groupID, userID, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 100 {
-		return fmt.Errorf("%w: group name must be 1-100 characters", ErrGroupInvalid)
+		return fmt.Errorf("%w: group name must be 1-100 characters", store.ErrGroupInvalid)
 	}
 	tx, err := d.db.Begin()
 	if err != nil {
@@ -218,14 +219,14 @@ func (d *Database) RenameGroup(groupID, userID, name string) error {
 		return err
 	}
 	if !exists {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	role, err := roleInTx(tx, groupID, userID)
 	if err != nil {
 		return err
 	}
-	if role != GroupRoleOwner && role != GroupRoleAdmin {
-		return ErrGroupForbidden
+	if role != store.GroupRoleOwner && role != store.GroupRoleAdmin {
+		return store.ErrGroupForbidden
 	}
 	result, err := tx.Exec(`UPDATE user_groups SET name = ? WHERE id = ?`, name, groupID)
 	if err != nil {
@@ -233,7 +234,7 @@ func (d *Database) RenameGroup(groupID, userID, name string) error {
 	}
 	n, _ := result.RowsAffected()
 	if n == 0 {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	return tx.Commit()
 }
@@ -250,14 +251,14 @@ func (d *Database) DeleteGroup(groupID, userID string) error {
 		return err
 	}
 	if !exists {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	role, err := roleInTx(tx, groupID, userID)
 	if err != nil {
 		return err
 	}
-	if role != GroupRoleOwner {
-		return ErrGroupForbidden
+	if role != store.GroupRoleOwner {
+		return store.ErrGroupForbidden
 	}
 	result, err := tx.Exec(`DELETE FROM user_groups WHERE id = ?`, groupID)
 	if err != nil {
@@ -265,7 +266,7 @@ func (d *Database) DeleteGroup(groupID, userID string) error {
 	}
 	n, _ := result.RowsAffected()
 	if n == 0 {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	// A deleted group is a dead audience: drop its explicit consent rows in
 	// the same transaction so owner grant lists stop surfacing it. Reads
@@ -277,22 +278,22 @@ func (d *Database) DeleteGroup(groupID, userID string) error {
 }
 
 // ListGroupMembers lists members when the caller belongs to the group.
-func (d *Database) ListGroupMembers(groupID, userID string) ([]GroupMember, error) {
+func (d *Database) ListGroupMembers(groupID, userID string) ([]store.GroupMember, error) {
 	caller, err := d.groupRole(groupID, userID)
 	if err != nil {
 		return nil, err
 	}
 	if caller == "" {
-		return nil, ErrNotFound
+		return nil, store.ErrNotFound
 	}
 	rows, err := d.db.Query(`SELECT user_id, role, display_name, joined_at FROM group_members WHERE group_id = ? ORDER BY joined_at ASC, user_id ASC`, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	members := []GroupMember{}
+	members := []store.GroupMember{}
 	for rows.Next() {
-		var m GroupMember
+		var m store.GroupMember
 		if err := rows.Scan(&m.AccountID, &m.Role, &m.DisplayName, &m.JoinedAt); err != nil {
 			return nil, err
 		}
@@ -306,7 +307,7 @@ func (d *Database) ListGroupMembers(groupID, userID string) ([]GroupMember, erro
 // leave the group ownerless.
 func (d *Database) UpdateMemberRole(groupID, callerID, targetID, role string) error {
 	if !validGroupRole(role) {
-		return fmt.Errorf("%w: unknown role", ErrGroupInvalid)
+		return fmt.Errorf("%w: unknown role", store.ErrGroupInvalid)
 	}
 	tx, err := d.db.Begin()
 	if err != nil {
@@ -318,29 +319,29 @@ func (d *Database) UpdateMemberRole(groupID, callerID, targetID, role string) er
 		return err
 	}
 	if !exists {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	caller, err := roleInTx(tx, groupID, callerID)
 	if err != nil {
 		return err
 	}
-	if caller != GroupRoleOwner {
-		return ErrGroupForbidden
+	if caller != store.GroupRoleOwner {
+		return store.ErrGroupForbidden
 	}
 	target, err := roleInTx(tx, groupID, targetID)
 	if err != nil {
 		return err
 	}
 	if target == "" {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
-	if target == GroupRoleOwner && role != GroupRoleOwner {
+	if target == store.GroupRoleOwner && role != store.GroupRoleOwner {
 		var owners int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM group_members WHERE group_id = ? AND role = 'owner'`, groupID).Scan(&owners); err != nil {
 			return err
 		}
 		if owners <= 1 {
-			return fmt.Errorf("%w: the last owner cannot change role", ErrGroupInvalid)
+			return fmt.Errorf("%w: the last owner cannot change role", store.ErrGroupInvalid)
 		}
 	}
 	if _, err := tx.Exec(`UPDATE group_members SET role = ? WHERE group_id = ? AND user_id = ?`, role, groupID, targetID); err != nil {
@@ -362,7 +363,7 @@ func (d *Database) RemoveMember(groupID, callerID, targetID string) error {
 		return err
 	}
 	if !exists {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	caller, err := roleInTx(tx, groupID, callerID)
 	if err != nil {
@@ -373,25 +374,25 @@ func (d *Database) RemoveMember(groupID, callerID, targetID string) error {
 		return err
 	}
 	if target == "" {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	switch caller {
-	case GroupRoleOwner:
-		if target == GroupRoleOwner {
+	case store.GroupRoleOwner:
+		if target == store.GroupRoleOwner {
 			var owners int
 			if err := tx.QueryRow(`SELECT COUNT(*) FROM group_members WHERE group_id = ? AND role = 'owner'`, groupID).Scan(&owners); err != nil {
 				return err
 			}
 			if owners <= 1 {
-				return fmt.Errorf("%w: the last owner cannot be removed", ErrGroupInvalid)
+				return fmt.Errorf("%w: the last owner cannot be removed", store.ErrGroupInvalid)
 			}
 		}
-	case GroupRoleAdmin:
-		if target != GroupRoleMember {
-			return ErrGroupForbidden
+	case store.GroupRoleAdmin:
+		if target != store.GroupRoleMember {
+			return store.ErrGroupForbidden
 		}
 	default:
-		return ErrGroupForbidden
+		return store.ErrGroupForbidden
 	}
 	if _, err := tx.Exec(`DELETE FROM group_members WHERE group_id = ? AND user_id = ?`, groupID, targetID); err != nil {
 		return err
@@ -418,9 +419,9 @@ func (d *Database) LeaveGroup(groupID, userID string) error {
 		return err
 	}
 	if role == "" {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
-	if role == GroupRoleOwner {
+	if role == store.GroupRoleOwner {
 		var owners int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM group_members WHERE group_id = ? AND role = 'owner'`, groupID).Scan(&owners); err != nil {
 			return err
@@ -431,7 +432,7 @@ func (d *Database) LeaveGroup(groupID, userID string) error {
 				return err
 			}
 			if total > 1 {
-				return fmt.Errorf("%w: transfer ownership before leaving", ErrGroupInvalid)
+				return fmt.Errorf("%w: transfer ownership before leaving", store.ErrGroupInvalid)
 			}
 			// Sole owner leaving deletes the group.
 			if _, err := tx.Exec(`DELETE FROM user_groups WHERE id = ?`, groupID); err != nil {
@@ -455,54 +456,54 @@ func (d *Database) LeaveGroup(groupID, userID string) error {
 // CreateInvite creates a redeemable invite. Owner and admin may invite.
 // Returns the invite plus the one-time code. The role check and insert run
 // in one transaction.
-func (d *Database) CreateInvite(groupID, userID string, maxUses int, ttl time.Duration) (GroupInvite, string, error) {
+func (d *Database) CreateInvite(groupID, userID string, maxUses int, ttl time.Duration) (store.GroupInvite, string, error) {
 	if maxUses < 1 || maxUses > 100 {
-		return GroupInvite{}, "", fmt.Errorf("%w: max uses must be 1-100", ErrGroupInvalid)
+		return store.GroupInvite{}, "", fmt.Errorf("%w: max uses must be 1-100", store.ErrGroupInvalid)
 	}
 	if ttl < time.Minute || ttl > 30*24*time.Hour {
-		return GroupInvite{}, "", fmt.Errorf("%w: expiry must be between 1 minute and 30 days", ErrGroupInvalid)
+		return store.GroupInvite{}, "", fmt.Errorf("%w: expiry must be between 1 minute and 30 days", store.ErrGroupInvalid)
 	}
 	id, err := newGroupID()
 	if err != nil {
-		return GroupInvite{}, "", err
+		return store.GroupInvite{}, "", err
 	}
 	code, codeHash, err := newInviteCode()
 	if err != nil {
-		return GroupInvite{}, "", err
+		return store.GroupInvite{}, "", err
 	}
 	now := time.Now().Unix()
-	invite := GroupInvite{ID: id, GroupID: groupID, ExpiresAt: now + int64(ttl.Seconds()), MaxUses: maxUses, CreatedAt: now}
+	invite := store.GroupInvite{ID: id, GroupID: groupID, ExpiresAt: now + int64(ttl.Seconds()), MaxUses: maxUses, CreatedAt: now}
 	tx, err := d.db.Begin()
 	if err != nil {
-		return GroupInvite{}, "", err
+		return store.GroupInvite{}, "", err
 	}
 	defer tx.Rollback()
 	exists, err := groupExistsTx(tx, groupID)
 	if err != nil {
-		return GroupInvite{}, "", err
+		return store.GroupInvite{}, "", err
 	}
 	if !exists {
-		return GroupInvite{}, "", ErrNotFound
+		return store.GroupInvite{}, "", store.ErrNotFound
 	}
 	role, err := roleInTx(tx, groupID, userID)
 	if err != nil {
-		return GroupInvite{}, "", err
+		return store.GroupInvite{}, "", err
 	}
-	if role != GroupRoleOwner && role != GroupRoleAdmin {
-		return GroupInvite{}, "", ErrGroupForbidden
+	if role != store.GroupRoleOwner && role != store.GroupRoleAdmin {
+		return store.GroupInvite{}, "", store.ErrGroupForbidden
 	}
 	if _, err := tx.Exec(`INSERT INTO group_invites(id, group_id, code_hash, created_by_user_id, expires_at, max_uses, used_count, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
 		id, groupID, codeHash, userID, invite.ExpiresAt, maxUses, now); err != nil {
-		return GroupInvite{}, "", fmt.Errorf("create invite: %w", err)
+		return store.GroupInvite{}, "", fmt.Errorf("create invite: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return GroupInvite{}, "", err
+		return store.GroupInvite{}, "", err
 	}
 	return invite, code, nil
 }
 
 // ListInvites lists active and history invites for owners and admins.
-func (d *Database) ListInvites(groupID, userID string) ([]GroupInvite, error) {
+func (d *Database) ListInvites(groupID, userID string) ([]store.GroupInvite, error) {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return nil, err
@@ -513,7 +514,7 @@ func (d *Database) ListInvites(groupID, userID string) ([]GroupInvite, error) {
 		return nil, err
 	}
 	if !exists {
-		return nil, ErrNotFound
+		return nil, store.ErrNotFound
 	}
 	role, err := roleInTx(tx, groupID, userID)
 	if err != nil {
@@ -522,19 +523,19 @@ func (d *Database) ListInvites(groupID, userID string) ([]GroupInvite, error) {
 	// Non-members learn nothing: missing and foreign groups both read 404.
 	// Members without the owner/admin privilege are denied with 403.
 	if role == "" {
-		return nil, ErrNotFound
+		return nil, store.ErrNotFound
 	}
-	if role != GroupRoleOwner && role != GroupRoleAdmin {
-		return nil, ErrGroupForbidden
+	if role != store.GroupRoleOwner && role != store.GroupRoleAdmin {
+		return nil, store.ErrGroupForbidden
 	}
 	rows, err := tx.Query(`SELECT id, group_id, expires_at, max_uses, used_count, revoked_at, created_at FROM group_invites WHERE group_id = ? ORDER BY created_at DESC, id DESC`, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	invites := []GroupInvite{}
+	invites := []store.GroupInvite{}
 	for rows.Next() {
-		var in GroupInvite
+		var in store.GroupInvite
 		var revoked sql.NullInt64
 		if err := rows.Scan(&in.ID, &in.GroupID, &in.ExpiresAt, &in.MaxUses, &in.UsedCount, &revoked, &in.CreatedAt); err != nil {
 			return nil, err
@@ -561,14 +562,14 @@ func (d *Database) RevokeInvite(groupID, inviteID, userID string) error {
 		return err
 	}
 	if !exists {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	role, err := roleInTx(tx, groupID, userID)
 	if err != nil {
 		return err
 	}
-	if role != GroupRoleOwner && role != GroupRoleAdmin {
-		return ErrGroupForbidden
+	if role != store.GroupRoleOwner && role != store.GroupRoleAdmin {
+		return store.ErrGroupForbidden
 	}
 	result, err := tx.Exec(`UPDATE group_invites SET revoked_at = ? WHERE id = ? AND group_id = ? AND revoked_at IS NULL`, time.Now().Unix(), inviteID, groupID)
 	if err != nil {
@@ -576,67 +577,67 @@ func (d *Database) RevokeInvite(groupID, inviteID, userID string) error {
 	}
 	n, _ := result.RowsAffected()
 	if n == 0 {
-		return ErrNotFound
+		return store.ErrNotFound
 	}
 	return tx.Commit()
 }
 
 // AcceptInvite redeems a code. Any authenticated user may accept.
-func (d *Database) AcceptInvite(code, userID, displayName string) (Group, error) {
+func (d *Database) AcceptInvite(code, userID, displayName string) (store.Group, error) {
 	code = strings.TrimSpace(code)
 	if code == "" || userID == "" {
-		return Group{}, fmt.Errorf("%w: invite code and user are required", ErrGroupInvalid)
+		return store.Group{}, fmt.Errorf("%w: invite code and user are required", store.ErrGroupInvalid)
 	}
 	codeHash := hashInviteCode(code)
 	now := time.Now().Unix()
 	tx, err := d.db.Begin()
 	if err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	defer tx.Rollback()
-	var invite GroupInvite
+	var invite store.GroupInvite
 	var revoked sql.NullInt64
 	err = tx.QueryRow(`SELECT id, group_id, expires_at, max_uses, used_count, revoked_at FROM group_invites WHERE code_hash = ?`, codeHash).
 		Scan(&invite.ID, &invite.GroupID, &invite.ExpiresAt, &invite.MaxUses, &invite.UsedCount, &revoked)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Group{}, ErrNotFound
+		return store.Group{}, store.ErrNotFound
 	}
 	if err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	if revoked.Valid || invite.ExpiresAt <= now || invite.UsedCount >= invite.MaxUses {
-		return Group{}, fmt.Errorf("%w: invite is no longer valid", ErrGroupInvalid)
+		return store.Group{}, fmt.Errorf("%w: invite is no longer valid", store.ErrGroupInvalid)
 	}
 	var existing string
 	err = tx.QueryRow(`SELECT role FROM group_members WHERE group_id = ? AND user_id = ?`, invite.GroupID, userID).Scan(&existing)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	if existing != "" {
-		return Group{}, fmt.Errorf("%w: already a member", ErrGroupInvalid)
+		return store.Group{}, fmt.Errorf("%w: already a member", store.ErrGroupInvalid)
 	}
 	if _, err := tx.Exec(`INSERT INTO group_members(group_id, user_id, role, joined_at, display_name) VALUES (?, ?, 'member', ?, ?)`, invite.GroupID, userID, now, strings.TrimSpace(displayName)); err != nil {
-		return Group{}, fmt.Errorf("join group: %w", err)
+		return store.Group{}, fmt.Errorf("join group: %w", err)
 	}
 	// Joining restores list discovery for the joiner's still-enabled
 	// policy in the same transaction, matching the live rule that already
 	// authorizes current members: without this the list would under-share
 	// while detail reads allow.
 	if err := rebuildVisibilityForOwnerGroupRaw(tx, userID, invite.GroupID); err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	if _, err := tx.Exec(`UPDATE group_invites SET used_count = used_count + 1 WHERE id = ?`, invite.ID); err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
-	var g Group
+	var g store.Group
 	err = tx.QueryRow(`SELECT id, name, created_at, (SELECT COUNT(*) FROM group_members WHERE group_id = ?) FROM user_groups WHERE id = ?`, invite.GroupID, invite.GroupID).
 		Scan(&g.ID, &g.Name, &g.CreatedAt, &g.MemberCount)
 	if err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
-	g.Role = GroupRoleMember
+	g.Role = store.GroupRoleMember
 	if err := tx.Commit(); err != nil {
-		return Group{}, err
+		return store.Group{}, err
 	}
 	return g, nil
 }
@@ -659,7 +660,7 @@ func (d *Database) TouchMemberDisplay(userID, displayName string) {
 // plans.
 func (d *Database) RemoveGroupMembershipsForUser(userID string) error {
 	if userID == "" {
-		return fmt.Errorf("%w: user is required", ErrGroupInvalid)
+		return fmt.Errorf("%w: user is required", store.ErrGroupInvalid)
 	}
 	return DeleteGroupMemberships(d.db, userID)
 }
@@ -668,7 +669,7 @@ func (d *Database) RemoveGroupMembershipsForUser(userID string) error {
 // the identity revocation path, which holds only a *sql.DB handle.
 func DeleteGroupMemberships(db *sql.DB, userID string) error {
 	if userID == "" {
-		return fmt.Errorf("%w: user is required", ErrGroupInvalid)
+		return fmt.Errorf("%w: user is required", store.ErrGroupInvalid)
 	}
 	tx, err := db.Begin()
 	if err != nil {

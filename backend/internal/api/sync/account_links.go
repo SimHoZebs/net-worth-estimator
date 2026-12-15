@@ -3,7 +3,7 @@ package sync
 import (
 	"context"
 
-	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
@@ -13,10 +13,10 @@ type linkListOutput struct {
 	} `json:"body"`
 }
 
-func (s *handler) listAccountLinks(_ context.Context, _ *struct{}) (*linkListOutput, error) {
+func (s *handler) listAccountLinks(ctx context.Context, _ *struct{}) (*linkListOutput, error) {
 	links, err := s.store.ListAccountLinks()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if links == nil {
 		links = []store.AccountLink{}

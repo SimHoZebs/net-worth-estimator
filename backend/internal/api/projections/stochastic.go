@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -107,24 +108,12 @@ func stochasticStream(heartbeat bool, serve func(context.Context, sseEventWriter
 	}}
 }
 
-// stochasticProgressPayload builds the cumulative progress/partial payload:
-// every partial is a cumulative snapshot, so it supersedes the previous one.
-func stochasticProgressPayload(progress types.StochasticProgress, partial *types.StochasticProjectionResult) (string, map[string]any) {
-	payload := map[string]any{"progress": progress}
-	eventName := "progress"
-	if partial != nil {
-		eventName = "partial"
-		payload["partial"] = partial
-	}
-	return eventName, payload
-}
-
-// writeStochasticProgress streams one progress/partial event. A broken stream
+// writeStochasticProgress streams one progress event. A broken stream
 // only detaches that stream; the shared run continues for the rest.
-func writeStochasticProgress(writeEvent sseEventWriter, progress types.StochasticProgress, partial *types.StochasticProjectionResult) {
-	eventName, payload := stochasticProgressPayload(progress, partial)
-	if err := writeEvent(strconv.Itoa(progress.CompletedRuns), eventName, payload); err != nil {
-		log.Printf("stochastic sse: %s write failed: %v", eventName, err)
+func writeStochasticProgress(writeEvent sseEventWriter, progress types.StochasticProgress) {
+	payload := map[string]any{"progress": progress}
+	if err := writeEvent(strconv.Itoa(progress.CompletedRuns), "progress", payload); err != nil {
+		log.Printf("stochastic sse: progress write failed: %v", err)
 	}
 }
 
@@ -167,12 +156,12 @@ func (s *handler) stochasticSharedRunKey(model *types.FinancialModel, settings t
 	}), nil
 }
 
-func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasticRequest }) (*huma.StreamResponse, error) {
+func (s *handler) stochasticSSE(ctx context.Context, input *struct{ Body stochasticRequest }) (*huma.StreamResponse, error) {
 	body := input.Body
 	body.Config = domain.NormalizeStochasticConfig(body.Config)
 	model, err := s.resolveModel(body.Model)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	// Read-only mode skips the saved range entirely and computes inline
 	// inside the shared run below.
@@ -185,7 +174,7 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 	}
 	if useSavedRange {
 		if result, served, err := s.readStochastic(model, &body.Settings, body.Config); err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		} else if served {
 			return stochasticStream(false, func(_ context.Context, writeEvent sseEventWriter) {
 				if err := writeEvent("done", "result", map[string]any{"result": result}); err != nil {
@@ -196,7 +185,7 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 	}
 	resultKey, err := s.stochasticSharedRunKey(model, body.Settings, body.Overrides, body.Config)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	return stochasticStream(true, func(ctx context.Context, writeEvent sseEventWriter) {
 		run, owner := getOrStartSharedRun(resultKey)
@@ -217,8 +206,8 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 					// Canonical build refused (for example, stale state or a
 					// non-canonical config): compute the supplied inputs inline
 					// inside the shared run so attachers still converge.
-					progressCallback := func(progress types.StochasticProgress, partial *types.StochasticProjectionResult) {
-						run.publish(stochasticStreamEvent{progress: progress, partial: partial})
+					progressCallback := func(progress types.StochasticProgress) {
+						run.publish(stochasticStreamEvent{progress: progress})
 					}
 					result, runErr = domain.StochasticProjection(computeCtx, model, &body.Settings, body.Overrides, body.Config, progressCallback)
 				}
@@ -242,7 +231,7 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 		if hasSnapshot {
 			completedRuns = snapshot.progress.CompletedRuns
 			log.Printf("stochastic attach outcome=resume completedRuns=%d", completedRuns)
-			writeStochasticProgress(writeEvent, snapshot.progress, snapshot.partial)
+			writeStochasticProgress(writeEvent, snapshot.progress)
 		} else {
 			log.Printf("stochastic attach outcome=resume completedRuns=0")
 		}
@@ -250,7 +239,7 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 			select {
 			case event := <-ch:
 				completedRuns = event.progress.CompletedRuns
-				writeStochasticProgress(writeEvent, event.progress, event.partial)
+				writeStochasticProgress(writeEvent, event.progress)
 			case <-run.done:
 				s.writeSharedRunOutcome(writeEvent, run)
 				return

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 )
 
@@ -74,7 +75,7 @@ func (s *handler) triggerSync(ctx context.Context, _ *struct{}) (*syncOutput, er
 		if errors.As(err, &protocol) {
 			return nil, huma.Error502BadGateway(protocol.Error())
 		}
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	return &syncOutput{}, nil
 }
@@ -101,10 +102,10 @@ type syncCredentialInput struct {
 	}
 }
 
-func (s *handler) getSyncCredential(_ context.Context, _ *struct{}) (*syncCredentialOutput, error) {
+func (s *handler) getSyncCredential(ctx context.Context, _ *struct{}) (*syncCredentialOutput, error) {
 	credential, err := s.store.GetSyncCredential()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	body := syncCredentialBody{Configured: credential.AccessURL != ""}
 	if body.Configured {
@@ -149,7 +150,7 @@ func (s *handler) connectSyncCredential(ctx context.Context, input *syncCredenti
 	}
 	stored, err := s.store.SetSyncCredential(accessURL, simplefin.BridgeHost(accessURL))
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	// One forced sync on initial connection so balances appear without
 	// waiting for the 6-hour scheduler. Sync (not Trigger) bypasses only
@@ -167,9 +168,9 @@ func (s *handler) connectSyncCredential(ctx context.Context, input *syncCredenti
 	return &syncCredentialOutput{Body: syncCredentialBody{Configured: true, BridgeHost: stored.BridgeHost, UpdatedAt: stored.UpdatedAt}}, nil
 }
 
-func (s *handler) disconnectSyncCredential(_ context.Context, _ *struct{}) (*syncCredentialOutput, error) {
+func (s *handler) disconnectSyncCredential(ctx context.Context, _ *struct{}) (*syncCredentialOutput, error) {
 	if err := s.store.ClearSyncCredential(); err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	return &syncCredentialOutput{Body: syncCredentialBody{Configured: false}}, nil
 }

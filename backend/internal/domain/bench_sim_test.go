@@ -56,7 +56,7 @@ func BenchmarkSim(b *testing.B) {
 	model, settings, overrides := loadBenchFixture(b)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := ProjectFinancialModel(model, settings, overrides, nil); err != nil {
+		if _, _, err := ProjectCore(model, settings, overrides, nil, nil, true); err != nil {
 			b.Fatal(err)
 		}
 	}

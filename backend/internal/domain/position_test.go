@@ -2,6 +2,7 @@ package domain
 
 import (
 	"testing"
+	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -62,5 +63,32 @@ func TestHistoricalPositionIgnoresLaterObservationsWithoutMutatingModel(t *testi
 	}
 	if len(model.Checkpoints) != 3 || model.Checkpoints[1].Balance != 900 {
 		t.Fatal("read mutated model")
+	}
+}
+
+// TestCurrentPositionAtExactCutReadsRecordedHistory replaces the deleted
+// recorded-history read view test: current position is the production
+// entry point for the same canonical recorded-history application.
+func TestCurrentPositionAtExactCutReadsRecordedHistory(t *testing.T) {
+	model := recordedHistoryModel()
+	cut := time.Date(2026, time.February, 21, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	position, err := ResolveCurrentPosition(model, cut, types.EmptyModelOverrides())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checking *types.PositionAccount
+	for i := range position.Accounts {
+		if position.Accounts[i].AccountID == "checking" {
+			checking = &position.Accounts[i]
+		}
+	}
+	if checking == nil {
+		t.Fatalf("position has no checking account: %+v", position.Accounts)
+	}
+	if checking.Balance != 9300 {
+		t.Fatalf("checking balance = %v, want 9300", checking.Balance)
+	}
+	if checking.ObservedAt == nil || *checking.ObservedAt != recordedHistoryInstant(time.February, 20, 9) {
+		t.Fatalf("latest observation = %v, want Feb 20 09:00 instant", checking.ObservedAt)
 	}
 }

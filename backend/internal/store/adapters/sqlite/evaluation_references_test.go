@@ -173,16 +173,16 @@ func TestDeleteAccountKeepsMalformedThresholdNamingDeletedAccount(t *testing.T) 
 // Unknown kinds are rejected at create and at update (type-changing),
 // identically to import and model validation.
 func TestUnknownEvaluationKindRejectedAtStoreWrites(t *testing.T) {
-	store := openTestStore(t)
-	if _, err := store.CreateEvaluation(EvaluationUpdate{Type: "bogus", Name: "Bogus", Config: map[string]any{}}); err == nil {
+	st := openTestStore(t)
+	if _, err := st.CreateEvaluation(store.EvaluationUpdate{Type: "bogus", Name: "Bogus", Config: map[string]any{}}); err == nil {
 		t.Fatal("create with unknown kind must fail")
 	}
-	created, err := store.CreateEvaluation(EvaluationUpdate{Type: types.EvaluationTypeNetWorthThreshold, Name: "Goal", Config: map[string]any{"target": 1.0}})
+	created, err := st.CreateEvaluation(store.EvaluationUpdate{Type: types.EvaluationTypeNetWorthThreshold, Name: "Goal", Config: map[string]any{"target": 1.0}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	created.Type = "bogus"
-	if _, err := store.UpdateEvaluation(created); err == nil {
+	if _, err := st.UpdateEvaluation(created); err == nil {
 		t.Fatal("update to unknown kind must fail")
 	}
 }

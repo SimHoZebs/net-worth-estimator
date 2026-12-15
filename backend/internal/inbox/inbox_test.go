@@ -3,18 +3,16 @@ package inbox_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/socialtest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
-	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 const testIssuer = "https://issuer.test"
@@ -30,62 +28,11 @@ func testRequestKey(t *testing.T) string {
 	return id.String()
 }
 
-func testHandler(t *testing.T, readOnly bool) (*inbox.Handler, store.Database) {
+func testHandler(t *testing.T, readOnly bool) (http.Handler, *sqlite.Database) {
 	t.Helper()
-	db, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "inbox-http.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return inbox.New(db, testIssuer, inbox.Config{ReadOnly: readOnly}), db
-}
-
-func withSubject(r *http.Request, subject string) *http.Request {
-	return r.WithContext(identity.PrincipalContext(r.Context(), authcontract.Principal{Subject: subject, Name: subject}))
-}
-
-func do(t *testing.T, h *inbox.Handler, method, target, subject, body string) *httptest.ResponseRecorder {
-	t.Helper()
-	r := httptest.NewRequest(method, target, strings.NewReader(body))
-	if body != "" {
-		r.Header.Set("Content-Type", "application/json")
-	}
-	if subject != "" {
-		r = withSubject(r, subject)
-	}
-	w := httptest.NewRecorder()
-	h.Routes().ServeHTTP(w, r)
-	return w
-}
-
-func mustUser(t *testing.T, db store.Database, subject string) (string, store.Store) {
-	t.Helper()
-	user, err := db.EnsureGroupUser(testIssuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	scoped, err := db.EnsureUser(user, testIssuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
-	return user, scoped
-}
-
-func mustTransaction(t *testing.T, scoped store.Store, id string) {
-	t.Helper()
-	source := "checking"
-	if _, err := scoped.CreateTransaction(types.Transaction{
-		ID: id, Name: "Transaction " + id, SourceAccountID: &source,
-		Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{}},
-		PostedTime:      1782950400,
-		TransactionTime: 1782950400,
-		Enabled:         true,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	return socialtest.Setup(t, "inbox-http.db", readOnly, func(db *sqlite.Database) api.SocialRegistrar {
+		return inbox.New(db, testIssuer)
+	})
 }
 
 func resourceOf(user string) string {
@@ -97,7 +44,7 @@ func shareBody(owner, transactionID string) string {
 	return string(out)
 }
 
-func grant(t *testing.T, db store.Database, owner, transaction, audienceType, audienceID string) {
+func grant(t *testing.T, db *sqlite.Database, owner, transaction, audienceType, audienceID string) {
 	t.Helper()
 	if _, err := db.GrantSharedTransaction(owner, transaction, audienceType, audienceID, testRequestKey(t)); err != nil {
 		t.Fatal(err)
@@ -109,9 +56,9 @@ type inboxList struct {
 	PendingCount int                    `json:"pendingCount"`
 }
 
-func getList(t *testing.T, h *inbox.Handler, target, subject string) (int, inboxList) {
+func getList(t *testing.T, h http.Handler, target, subject string) (int, inboxList) {
 	t.Helper()
-	w := do(t, h, http.MethodGet, target, subject, "")
+	w := socialtest.Do(t, h, http.MethodGet, target, subject, "")
 	var list inboxList
 	if w.Code == http.StatusOK {
 		if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
@@ -121,9 +68,9 @@ func getList(t *testing.T, h *inbox.Handler, target, subject string) (int, inbox
 	return w.Code, list
 }
 
-func postItem(t *testing.T, h *inbox.Handler, target, subject, body string) (int, store.InboxShareItem) {
+func postItem(t *testing.T, h http.Handler, target, subject, body string) (int, store.InboxShareItem) {
 	t.Helper()
-	w := do(t, h, http.MethodPost, target, subject, body)
+	w := socialtest.Do(t, h, http.MethodPost, target, subject, body)
 	var out struct {
 		Item store.InboxShareItem `json:"item"`
 	}
@@ -169,7 +116,7 @@ func TestInboxHTTPRequiresAuthentication(t *testing.T) {
 		if target != "/v1/inbox" {
 			method = http.MethodPost
 		}
-		if w := do(t, h, method, target, "", `{"owner":"users/0","transactionId":"x"}`); w.Code != http.StatusUnauthorized {
+		if w := socialtest.Do(t, h, method, target, "", `{"owner":"users/0","transactionId":"x"}`); w.Code != http.StatusUnauthorized {
 			t.Fatalf("%s %s = %d, want 401", method, target, w.Code)
 		}
 	}
@@ -177,10 +124,10 @@ func TestInboxHTTPRequiresAuthentication(t *testing.T) {
 
 func TestInboxHTTPListFilters(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	bob, _ := mustUser(t, db, "bob")
-	mustTransaction(t, storeA, inboxTransactionID)
-	mustTransaction(t, storeA, inboxTransactionID2)
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	bob, _ := socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, inboxTransactionID)
+	socialtest.MustTransaction(t, storeA, inboxTransactionID2)
 	grant(t, db, alice, inboxTransactionID, store.SharingAudienceUser, bob)
 	grant(t, db, alice, inboxTransactionID2, store.SharingAudienceUser, bob)
 
@@ -215,10 +162,10 @@ func TestInboxHTTPListFilters(t *testing.T) {
 // without content; forged shares fail closed.
 func TestInboxHTTPAcceptDeclineCancel(t *testing.T) {
 	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	bob, _ := mustUser(t, db, "bob")
-	mustTransaction(t, storeA, inboxTransactionID)
-	mustTransaction(t, storeA, inboxTransactionID2)
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	bob, _ := socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, inboxTransactionID)
+	socialtest.MustTransaction(t, storeA, inboxTransactionID2)
 	grant(t, db, alice, inboxTransactionID, store.SharingAudienceUser, bob)
 	grant(t, db, alice, inboxTransactionID2, store.SharingAudienceUser, bob)
 
@@ -242,7 +189,7 @@ func TestInboxHTTPAcceptDeclineCancel(t *testing.T) {
 	if code, list := getList(t, h, "/v1/inbox?status=canceled", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].TransactionID != inboxTransactionID2 || list.Items[0].Transaction != nil || list.PendingCount != 0 {
 		t.Fatalf("canceled list = %+v pending %d, want one canceled item without preview and pending 0 (accepted and canceled excluded)", list.Items, list.PendingCount)
 	}
-	if w := do(t, h, http.MethodPost, "/v1/inbox/shares/accept", "bob", shareBody(alice, inboxTransactionID2)); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, http.MethodPost, "/v1/inbox/shares/accept", "bob", shareBody(alice, inboxTransactionID2)); w.Code != http.StatusNotFound {
 		t.Fatalf("accept-after-revoke = %d, want 404", w.Code)
 	}
 	// Resharing returns the item to pending; declining then removes the
@@ -266,29 +213,29 @@ func TestInboxHTTPAcceptDeclineCancel(t *testing.T) {
 		t.Fatalf("sender grants = %+v, want declined share gone", grants)
 	}
 	unknownOwner := "user:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	if w := do(t, h, http.MethodPost, "/v1/inbox/shares/accept", "bob", shareBody(unknownOwner, inboxTransactionID)); w.Code != http.StatusNotFound {
+	if w := socialtest.Do(t, h, http.MethodPost, "/v1/inbox/shares/accept", "bob", shareBody(unknownOwner, inboxTransactionID)); w.Code != http.StatusNotFound {
 		t.Fatalf("forged-owner accept = %d, want 404", w.Code)
 	}
-	if w := do(t, h, http.MethodPost, "/v1/inbox/shares/accept", "bob", `{"owner":"nope","transactionId":"`+inboxTransactionID+`"}`); w.Code != http.StatusBadRequest {
+	if w := socialtest.Do(t, h, http.MethodPost, "/v1/inbox/shares/accept", "bob", `{"owner":"nope","transactionId":"`+inboxTransactionID+`"}`); w.Code != http.StatusBadRequest {
 		t.Fatalf("malformed-owner accept = %d, want 400", w.Code)
 	}
-	if w := do(t, h, http.MethodDelete, "/v1/inbox", "bob", ""); w.Code != http.StatusMethodNotAllowed {
+	if w := socialtest.Do(t, h, http.MethodDelete, "/v1/inbox", "bob", ""); w.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("DELETE inbox = %d, want 405", w.Code)
 	}
 }
 
 func TestInboxHTTPReadOnlyRejectsWrites(t *testing.T) {
 	h, db := testHandler(t, true)
-	alice, storeA := mustUser(t, db, "alice")
-	bob, _ := mustUser(t, db, "bob")
-	mustTransaction(t, storeA, inboxTransactionID)
+	alice, storeA := socialtest.MustUser(t, db, "alice")
+	bob, _ := socialtest.MustUser(t, db, "bob")
+	socialtest.MustTransaction(t, storeA, inboxTransactionID)
 	grant(t, db, alice, inboxTransactionID, store.SharingAudienceUser, bob)
 
 	if code, _ := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK {
 		t.Fatalf("read-only list = %d, want 200", code)
 	}
 	for _, target := range []string{"/v1/inbox/shares/accept", "/v1/inbox/shares/decline"} {
-		if w := do(t, h, http.MethodPost, target, "bob", shareBody(alice, inboxTransactionID)); w.Code != http.StatusForbidden {
+		if w := socialtest.Do(t, h, http.MethodPost, target, "bob", shareBody(alice, inboxTransactionID)); w.Code != http.StatusForbidden {
 			t.Fatalf("read-only %s = %d, want 403", target, w.Code)
 		}
 	}

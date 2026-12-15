@@ -56,18 +56,18 @@ func (s *handler) deriveStatementsFrom(model *types.FinancialModel, accountID st
 // statementContext resolves a derived statement ID into the model and the
 // statement it names. A missing or stale ID is a 404: there is no longer a
 // stored row to resurrect, the statement must exist in the current history.
-func (s *handler) statementContext(id string) (*types.FinancialModel, types.DerivedStatement, error) {
+func (s *handler) statementContext(ctx context.Context, id string) (*types.FinancialModel, types.DerivedStatement, error) {
 	accountID, closingDate, ok := types.ParseDerivedStatementID(id)
 	if !ok {
 		return nil, types.DerivedStatement{}, huma.Error404NotFound("statement not found")
 	}
 	model, err := s.store.LoadModel()
 	if err != nil {
-		return nil, types.DerivedStatement{}, modelstate.WriteError(err)
+		return nil, types.DerivedStatement{}, modelstate.WriteError(ctx, err)
 	}
 	derived, err := s.deriveStatementsFrom(model, "")
 	if err != nil {
-		return nil, types.DerivedStatement{}, modelstate.WriteError(err)
+		return nil, types.DerivedStatement{}, modelstate.WriteError(ctx, err)
 	}
 	for _, statement := range derived {
 		if statement.AccountID == accountID && statement.ClosingDate == closingDate {
@@ -180,12 +180,12 @@ func (s *handler) statementReadsFrom(model *types.FinancialModel, accountID stri
 	return reads, taken, nil
 }
 
-func (s *handler) listCardStatements(_ context.Context, input *struct {
+func (s *handler) listCardStatements(ctx context.Context, input *struct {
 	AccountID string `query:"accountId"`
 }) (*cardStatementsOutput, error) {
 	reads, _, revision, err := s.statementReads(input.AccountID)
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	output := &cardStatementsOutput{CacheControl: "private, no-store"}
 	output.Body.Statements, output.Body.Revision = reads, revision
@@ -206,26 +206,26 @@ type statementPaymentSuggestionsOutput struct {
 // one call. The input transaction may be the manual transfer into the card or
 // one leg of a confirmed transfer link; the server resolves the card identity
 // and ranks every derived statement against its remaining balance.
-func (s *handler) listTransactionStatementPaymentSuggestions(_ context.Context, input *struct {
+func (s *handler) listTransactionStatementPaymentSuggestions(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*statementPaymentSuggestionsOutput, error) {
 	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	reads, taken, err := s.statementReadsFrom(model, "")
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	links, err := s.store.ListTransferLinks()
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	matches, canonicalID := domain.StatementPaymentSuggestions(model, links, input.ID, reads, taken)
 	var current *types.StatementAllocation
 	all, err := s.store.ListStatementAllocations("")
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	for i := range all {
 		if all[i].TransactionID == canonicalID {
@@ -257,21 +257,21 @@ type statementAllocationOutput struct {
 }
 
 func (s *handler) saveStatementAllocation(ctx context.Context, input *statementAllocationInput) (*statementAllocationOutput, error) {
-	model, statement, err := s.statementContext(input.ID)
+	model, statement, err := s.statementContext(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
 	all, err := s.store.ListStatementAllocations("")
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	derived, _, err := s.derivedStatements("")
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	links, err := s.store.ListTransferLinks()
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	statementAccounts := make(map[string]bool, len(derived))
 	for _, item := range derived {
@@ -338,11 +338,11 @@ func (s *handler) saveStatementAllocation(ctx context.Context, input *statementA
 		})
 	}
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	revision, err := modelstate.CurrentRevision(s.store)
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	output := &statementAllocationOutput{}
 	output.Body.Allocation, output.Body.Revision = allocation, revision
@@ -361,11 +361,11 @@ func (s *handler) setStatementAllocationState(ctx context.Context, input *struct
 	}
 	allocation, err := s.store.SetStatementAllocationState(input.ID, state, s.actorFrom(ctx))
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	revision, err := modelstate.CurrentRevision(s.store)
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	output := &statementAllocationOutput{}
 	output.Body.Allocation, output.Body.Revision = allocation, revision

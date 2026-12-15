@@ -798,6 +798,17 @@ func validateSchemaObjects(db queryer) error {
 	if marked != 1 {
 		return fmt.Errorf("%w: missing account-classification-v1 marker", ErrSetupRequired)
 	}
+	// The pending conversion rebuilds sharing_audit with the widened
+	// card-total kind CHECK and writes this marker in the same
+	// transaction. The marker is the only runtime-visible proof of the
+	// CHECK: table/column/index validation cannot see CHECK drift, and
+	// CREATE TABLE IF NOT EXISTS never rewrites an existing audit table.
+	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1'`).Scan(&marked); err != nil {
+		return err
+	}
+	if marked != 1 {
+		return fmt.Errorf("%w: missing card-total-shares-v1 marker", ErrSetupRequired)
+	}
 	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = 'sync-dead-columns-v1'`).Scan(&marked); err != nil {
 		return err
 	}

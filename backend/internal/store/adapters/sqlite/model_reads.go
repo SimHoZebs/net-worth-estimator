@@ -102,7 +102,7 @@ func (s *sqliteStore) GetSchedule(id string) (types.Schedule, string, error) {
 		}
 		rows.Close()
 	}
-	return types.Schedule{}, "", NotFound(id)
+	return types.Schedule{}, "", store.NotFound(id)
 }
 
 func (s *sqliteStore) ListCheckpoints(accountID, since, until string) ([]types.Checkpoint, string, error) {

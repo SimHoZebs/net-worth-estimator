@@ -1,4 +1,8 @@
-package api
+// Package origin is the single origin checker and CORS enforcement
+// shared by the API router, browser endpoints, the CSRF guard, and proxy
+// ingress. It imports nothing from the application, so identity and
+// ingress can canonicalize origins without pulling in the API tree.
+package origin
 
 import (
 	"errors"
@@ -32,7 +36,7 @@ var allowedCORSMethods = map[string]struct{}{
 // the rejection. Preflight answers 204 with a 600s cache. Single-value
 // X-Forwarded-Host/Proto only; multiples or comma lists are rejected to
 // block host poisoning behind the TLS proxy. Requests without Origin pass.
-func corsMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
+func Middleware(allowedOrigins []string) func(http.Handler) http.Handler {
 	origins := make(map[string]struct{}, len(allowedOrigins))
 	for _, origin := range allowedOrigins {
 		origins[origin] = struct{}{}
@@ -296,13 +300,6 @@ func corsHeadersAllowed(value string) bool {
 		return false
 	}
 	return true
-}
-
-// CORSMiddleware exposes the shared CORS enforcement for routers outside
-// the financial model API (for example social groups) so direct cross-origin callers
-// see identical origin, preflight, and header behavior.
-func CORSMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
-	return corsMiddleware(allowedOrigins)
 }
 
 // CanonicalOrigin validates a single origin and returns its canonical

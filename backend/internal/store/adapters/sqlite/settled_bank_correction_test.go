@@ -16,8 +16,8 @@ func seedSettledBank(t *testing.T, s *sqliteStore, account string) string {
 	seedAccount(t, s, account)
 	seed := bankSeedTransaction("Grocer", account, "100.00", false)
 	seedFacts := settledCorrectionFacts("GROCER", "-100.00", seed.PostedTime)
-	applyDirectives(t, s, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: seed, Keys: bankKeys(ProviderSimpleFIN, "bridge-"+account, "txn1"), Facts: &seedFacts},
+	applyDirectives(t, s, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: seed, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-"+account, "txn1"), Facts: &seedFacts},
 	}})
 	rows, err := s.LoadBankTransactions()
 	if err != nil || len(rows) != 1 {
@@ -26,11 +26,11 @@ func seedSettledBank(t *testing.T, s *sqliteStore, account string) string {
 	return rows[0].Transaction.ID
 }
 
-func correctionUpsert(account, amount string, posted int64, facts types.TransactionFacts, keys []BankKey) BankDirective {
-	return BankDirective{Upsert: &BankUpsert{
+func correctionUpsert(account, amount string, posted int64, facts types.TransactionFacts, keys []store.BankKey) store.BankDirective {
+	return store.BankDirective{Upsert: &store.BankUpsert{
 		Transaction: types.Transaction{
 			Name:            "Grocer",
-			Source:          SourceBankSync,
+			Source:          store.SourceBankSync,
 			SourceAccountID: &account,
 			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": amount}, Inputs: map[string]types.AmountInputBinding{}},
 			PostedTime:      posted,
@@ -64,7 +64,7 @@ func TestSettledCorrectionPreservesOwnerCategoryAndEnabled(t *testing.T) {
 	s := openSQLiteStore(t)
 	account := "checking"
 	id := seedSettledBank(t, s, account)
-	keys := bankKeys(ProviderSimpleFIN, "bridge-"+account, "txn1")
+	keys := bankKeys(store.ProviderSimpleFIN, "bridge-"+account, "txn1")
 
 	userCategory := types.CategoryMedicalCare
 	if _, err := s.SetUserTransactionCategory(id, &userCategory); err != nil {
@@ -74,7 +74,7 @@ func TestSettledCorrectionPreservesOwnerCategoryAndEnabled(t *testing.T) {
 	if _, err := s.UpdateTransaction(types.Transaction{
 		ID: id, Name: "Grocer", SourceAccountID: &account,
 		Amount:     types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "100.00"}, Inputs: map[string]types.AmountInputBinding{}},
-		PostedTime: 1785628800, TransactionTime: 1785628800, Enabled: false, Source: SourceBankSync,
+		PostedTime: 1785628800, TransactionTime: 1785628800, Enabled: false, Source: store.SourceBankSync,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestSettledCorrectionPreservesOwnerCategoryAndEnabled(t *testing.T) {
 	id = mustBankTransactionID(t, s)
 
 	facts := settledCorrectionFacts("GROCER", "-125.00", 1785628800)
-	summary, err := s.ApplySync(nil, []BankDirective{correctionUpsert(account, "125.00", 1785628800, facts, keys)})
+	summary, err := s.ApplySync(nil, []store.BankDirective{correctionUpsert(account, "125.00", 1785628800, facts, keys)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestAppliedSettledCorrectionDirtiesProjection(t *testing.T) {
 	stateID, cleanRevision := publishCleanProjection(t, s)
 
 	facts := settledCorrectionFacts("GROCER", "-125.00", 1785628800)
-	if _, err := s.ApplySync(nil, []BankDirective{correctionUpsert(account, "125.00", 1785628800, facts, bankKeys(ProviderSimpleFIN, "bridge-"+account, "txn1"))}); err != nil {
+	if _, err := s.ApplySync(nil, []store.BankDirective{correctionUpsert(account, "125.00", 1785628800, facts, bankKeys(store.ProviderSimpleFIN, "bridge-"+account, "txn1"))}); err != nil {
 		t.Fatal(err)
 	}
 	after, err := s.GetProjectionState()
@@ -140,18 +140,18 @@ func TestUnchangedRedeliveryAfterOwnerEditDoesNotDirty(t *testing.T) {
 	s := openSQLiteStore(t)
 	account := "checking"
 	id := seedSettledBank(t, s, account)
-	keys := bankKeys(ProviderSimpleFIN, "bridge-"+account, "txn1")
+	keys := bankKeys(store.ProviderSimpleFIN, "bridge-"+account, "txn1")
 
 	// Seed the last bank-delivered facts, then let the owner edit.
 	facts := settledCorrectionFacts("GROCER", "-100.00", 1785628800)
-	if _, err := s.ApplySync(nil, []BankDirective{{Observe: &BankObservation{Keys: keys, Facts: facts}}}); err != nil {
+	if _, err := s.ApplySync(nil, []store.BankDirective{{Observe: &store.BankObservation{Keys: keys, Facts: facts}}}); err != nil {
 		t.Fatal(err)
 	}
 	// Owner edits a bank-owned field and a category.
 	if _, err := s.UpdateTransaction(types.Transaction{
 		ID: id, Name: "Owner renamed", SourceAccountID: &account,
 		Amount:     types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "999.00"}, Inputs: map[string]types.AmountInputBinding{}},
-		PostedTime: 1785628800, TransactionTime: 1785628800, Enabled: true, Source: SourceBankSync,
+		PostedTime: 1785628800, TransactionTime: 1785628800, Enabled: true, Source: store.SourceBankSync,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestUnchangedRedeliveryAfterOwnerEditDoesNotDirty(t *testing.T) {
 	_, cleanRevision := publishCleanProjection(t, s)
 	// Re-deliver the exact last bank facts (unchanged vs stored facts), though
 	// the stored row is owner-edited.
-	summary, err := s.ApplySync(nil, []BankDirective{correctionUpsert(account, "100.00", 1785628800, facts, keys)})
+	summary, err := s.ApplySync(nil, []store.BankDirective{correctionUpsert(account, "100.00", 1785628800, facts, keys)})
 	if err != nil {
 		t.Fatal(err)
 	}

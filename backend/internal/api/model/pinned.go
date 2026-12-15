@@ -3,7 +3,7 @@ package model
 import (
 	"context"
 
-	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 )
 
@@ -23,10 +23,10 @@ type pinnedEvaluationsInput struct {
 	} `json:"body"`
 }
 
-func (s *handler) getPinnedEvaluations(_ context.Context, _ *struct{}) (*pinnedEvaluationsOutput, error) {
+func (s *handler) getPinnedEvaluations(ctx context.Context, _ *struct{}) (*pinnedEvaluationsOutput, error) {
 	ids, err := s.store.ListPinnedEvaluations()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if ids == nil {
 		ids = []string{}
@@ -36,14 +36,14 @@ func (s *handler) getPinnedEvaluations(_ context.Context, _ *struct{}) (*pinnedE
 	return output, nil
 }
 
-func (s *handler) setPinnedEvaluations(_ context.Context, input *pinnedEvaluationsInput) (*pinnedEvaluationsOutput, error) {
+func (s *handler) setPinnedEvaluations(ctx context.Context, input *pinnedEvaluationsInput) (*pinnedEvaluationsOutput, error) {
 	ids := input.Body.InstanceIDs
 	if ids == nil {
 		ids = []string{}
 	}
 	saved, err := s.store.SetPinnedEvaluations(ids)
 	if err != nil {
-		return nil, modelstate.WriteError(err)
+		return nil, modelstate.WriteError(ctx, err)
 	}
 	output := &pinnedEvaluationsOutput{}
 	output.Body.InstanceIDs = saved

@@ -48,18 +48,9 @@ func resourceHandler(ctx context.Context, database *sqlite.Database, config reso
 	// own-user permission checks and resource header, and each handler
 	// re-checks membership or consent per call.
 	apiConfig.Social = []api.SocialRegistrar{
-		groups.New(database, loginConfig.Issuer, groups.Config{
-			AllowedOrigins: apiConfig.AllowedOrigins,
-			ReadOnly:       apiConfig.ReadOnly,
-		}),
-		sharing.New(database, loginConfig.Issuer, sharing.Config{
-			AllowedOrigins: apiConfig.AllowedOrigins,
-			ReadOnly:       apiConfig.ReadOnly,
-		}),
-		inbox.New(database, loginConfig.Issuer, inbox.Config{
-			AllowedOrigins: apiConfig.AllowedOrigins,
-			ReadOnly:       apiConfig.ReadOnly,
-		}),
+		groups.New(database, loginConfig.Issuer),
+		sharing.New(database, loginConfig.Issuer),
+		inbox.New(database, loginConfig.Issuer),
 	}
 	router, err := newUserRouter(database, userRouterConfig{
 		Sync: syncMgr,
@@ -142,16 +133,23 @@ type userRouterConfig struct {
 // store. It replaces the retired backend/internal/plans package: the routing
 // boundary now lives in the composition root and keys handlers by user
 // resource, not by plan file.
+// userStoreSource is the slice of the application database the user
+// router actually needs: resolving one authorized user resource to its
+// scoped financial store.
+type userStoreSource interface {
+	User(string) (store.Store, error)
+}
+
 type userRouter struct {
 	mu       sync.Mutex
-	database store.Database
+	database userStoreSource
 	config   userRouterConfig
 	public   http.Handler
 	opened   map[string]http.Handler
 	closed   bool
 }
 
-func newUserRouter(database store.Database, config userRouterConfig) (*userRouter, error) {
+func newUserRouter(database userStoreSource, config userRouterConfig) (*userRouter, error) {
 	if database == nil {
 		return nil, errors.New("user routing requires the application database")
 	}

@@ -113,8 +113,11 @@ func TestStochasticSSEAttachJoinsInFlightRun(t *testing.T) {
 	}
 	second := apitest.PostStochastic(t, handler, body)
 	secondEvents := apitest.SSEEvents(t, second.Body.String())
-	if len(secondEvents["partial"]) == 0 {
-		t.Fatalf("attached stream received no partial snapshot, body %s", second.Body.String())
+	if len(secondEvents["partial"]) != 0 {
+		t.Fatalf("attached stream received %d partial events, want none, body %s", len(secondEvents["partial"]), second.Body.String())
+	}
+	if len(secondEvents["progress"]) == 0 {
+		t.Fatalf("attached stream received no progress snapshot, body %s", second.Body.String())
 	}
 	if len(secondEvents["result"]) != 1 {
 		t.Fatalf("attached stream has %d result events", len(secondEvents["result"]))

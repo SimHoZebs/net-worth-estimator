@@ -1,6 +1,9 @@
 package authorization
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // Effect classifies one operation by what it does to stored state. It is
 // the single classification shared by operation registration (Huma
@@ -60,6 +63,13 @@ func EffectForRequest(method, path string) Effect {
 	if method == http.MethodPost && ComputePaths[path] {
 		return EffectCompute
 	}
+	// The sharing-policy preview counts exposure without persisting
+	// anything, like the safe-spending preview. Its path carries a
+	// group id segment, so it matches by shape rather than exact path;
+	// the sharing registration declares the same compute effect.
+	if method == http.MethodPost && isSharingPolicyPreviewPath(path) {
+		return EffectCompute
+	}
 	if method == http.MethodGet && path == GmailAuthURLPath {
 		return EffectWrite
 	}
@@ -94,4 +104,16 @@ func EffectForOperation(method string, registered any) Effect {
 	default:
 		return EffectWrite
 	}
+}
+
+// isSharingPolicyPreviewPath matches exactly /v1/shared/policies/{groupId}/preview
+// with one non-empty, slash-free group segment, so a future nested route under
+// the same prefix keeps its write effect.
+func isSharingPolicyPreviewPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/v1/shared/policies/")
+	if !ok {
+		return false
+	}
+	group, ok := strings.CutSuffix(rest, "/preview")
+	return ok && group != "" && !strings.Contains(group, "/")
 }

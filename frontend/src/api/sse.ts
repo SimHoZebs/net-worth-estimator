@@ -4,7 +4,6 @@ import type { StochasticRequest } from "./generated/model/stochasticRequest.ts";
 import { normalizeFinancialIndependenceEnvelope } from "./contracts.ts";
 import type {
 	ErrorSSEData,
-	PartialSSEData,
 	ProgressSSEData,
 	ResultSSEData,
 	StochasticProgress,
@@ -22,7 +21,6 @@ export interface SSEParserCallbacks {
 	onRetry?: (retryMilliseconds: number) => void;
 	onComment?: (comment: string) => void;
 	onProgress?: (data: ProgressSSEData) => void;
-	onPartial?: (data: PartialSSEData) => void;
 	onResult?: (data: ResultSSEData) => void;
 	onError?: (data: ErrorSSEData) => void;
 	onEvent?: (event: ParsedSSEEvent) => void;
@@ -102,13 +100,6 @@ function readProgressSSEData(value: unknown): ProgressSSEData | null {
 	return progress ? { progress } : null;
 }
 
-function readPartialSSEData(value: unknown): PartialSSEData | null {
-	if (!isRecord(value)) return null;
-	const progress = readStochasticProgress(value.progress);
-	const partial = readStochasticProjectionResult(value.partial);
-	return progress && partial ? { progress, partial } : null;
-}
-
 function readResultSSEData(value: unknown): ResultSSEData | null {
 	if (!isRecord(value)) return null;
 	const result = readStochasticProjectionResult(value.result);
@@ -128,11 +119,6 @@ function dispatchEvent(
 		const data = readProgressSSEData(event.data);
 		if (!data) return invalidEventPayload(event.event);
 		callbacks.onProgress?.(data);
-	}
-	if (event.event === "partial") {
-		const data = readPartialSSEData(event.data);
-		if (!data) return invalidEventPayload(event.event);
-		callbacks.onPartial?.(data);
 	}
 	if (event.event === "result") {
 		const data = readResultSSEData(event.data);

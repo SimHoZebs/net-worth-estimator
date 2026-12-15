@@ -16,7 +16,7 @@ func TestIntegrationEdgeTimeEdgeIntervals_RealSQLite_RealHTTP(t *testing.T) {
 		t.Skip("needs the group identity set")
 	}
 	policyTarget := "/v1/shared/policies/" + world.groupID
-	advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPut, policyTarget, world.ownerSubject,
+	advDecode(t, advServe(t, world.social, http.MethodPut, policyTarget, world.ownerSubject,
 		`{"enabled":true,"accountIds":["checking"],"startDate":"2026-01-01","endDate":"2026-12-31"}`), http.StatusOK)
 	base := advFeedIDs(t, world, world.secondSubject)
 	rows := []struct {
@@ -63,7 +63,7 @@ func TestIntegrationEdgeTimeEdgeIntervals_RealSQLite_RealHTTP(t *testing.T) {
 		t.Fatalf("totals = %+v, want the background set plus the %d in-interval rows", totals, inInterval)
 	}
 	// Feed date filters agree with the policy interval day for day.
-	filtered := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet,
+	filtered := advDecode(t, advServe(t, world.social, http.MethodGet,
 		feedTarget+"?startDate=2026-01-01&endDate=2026-01-01", world.secondSubject, ""), http.StatusOK)
 	dayIDs := map[string]bool{}
 	for _, raw := range filtered["items"].([]any) {
@@ -82,9 +82,9 @@ func TestIntegrationEdgeTimeEdgeIntervals_RealSQLite_RealHTTP(t *testing.T) {
 	}
 	// Leap-day rows behave like any other day under a covering interval.
 	leapRow := advMustTransaction(t, world.ownerSC, "Leap lunch", "29.00", 1709208000)
-	advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPut, policyTarget, world.ownerSubject,
+	advDecode(t, advServe(t, world.social, http.MethodPut, policyTarget, world.ownerSubject,
 		`{"enabled":true,"accountIds":["checking"],"startDate":"2024-02-29","endDate":"2024-02-29"}`), http.StatusOK)
-	leap := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, feedTarget, world.secondSubject, ""), http.StatusOK)
+	leap := advDecode(t, advServe(t, world.social, http.MethodGet, feedTarget, world.secondSubject, ""), http.StatusOK)
 	found := false
 	for _, raw := range leap["items"].([]any) {
 		item, _ := raw.(map[string]any)

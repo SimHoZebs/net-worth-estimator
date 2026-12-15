@@ -42,8 +42,8 @@ func StatementCloses(day int, today, firstPayoff, lastPayoff string, cut int64) 
 // observation exists at all, or a fact inside the replayed span is unresolved
 // or has unknown routing. Pending authorizations never enter the billed
 // balance.
-// domain.ApplyRecordedHistoryAt is not used here: its canonical application
-// would also settle pending authorizations as actuals, changing the billed
+// The canonical recorded-history application behind current position is
+// not used here: it would also settle pending authorizations as actuals, changing the billed
 // balance when a posted payment has already won the same claim. The bounded
 // difference is limited to that fact gate; observation selection and ordering
 // remain the shared chronological primitives.

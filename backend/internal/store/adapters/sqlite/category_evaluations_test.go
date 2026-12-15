@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -61,12 +62,12 @@ func seedCategoryTransaction(t *testing.T, s *sqliteStore, name, bankID string, 
 	transaction := bankSeedTransaction(name, "checking", "42.00", false)
 	transaction.PostedTime = posted
 	transaction.TransactionTime = posted
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(transaction, ProviderSimpleFIN, "bridge", bankID, facts),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(transaction, store.ProviderSimpleFIN, "bridge", bankID, facts),
 	})
 	var id string
 	if err := s.db.QueryRow(`SELECT transaction_id FROM transaction_sync_keys WHERE provider = ? AND bridge_account_id = ? AND bank_transaction_id = ? AND user_id = ?`,
-		ProviderSimpleFIN, "bridge", bankID).Scan(&id); err != nil {
+		store.ProviderSimpleFIN, "bridge", bankID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -89,7 +90,7 @@ func TestSyncDoesNotRepairMissingCategorySchema(t *testing.T) {
 	transaction := bankSeedTransaction("LOCAL SHOP", "checking", "42.00", false)
 	transaction.PostedTime = 100
 	transaction.TransactionTime = 100
-	if _, err := s.ApplySync(nil, []BankDirective{categoryUpsertDirective(transaction, ProviderSimpleFIN, "bridge", "first-sync", categoryFacts("LOCAL SHOP", ""))}); err != nil {
+	if _, err := s.ApplySync(nil, []store.BankDirective{categoryUpsertDirective(transaction, store.ProviderSimpleFIN, "bridge", "first-sync", categoryFacts("LOCAL SHOP", ""))}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.ListTransactionCategoryCandidates(1); err == nil {

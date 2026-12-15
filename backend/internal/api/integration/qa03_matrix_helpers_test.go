@@ -1,7 +1,6 @@
 package integration
 
 import (
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -18,7 +17,7 @@ func qa03ResourceMemberID(t *testing.T, social *qa03Social) string {
 
 func qa03Grant(t *testing.T, social *qa03Social, subject, transactionID, audienceType, audienceID string) {
 	t.Helper()
-	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/grants", subject,
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/shared/grants", subject,
 		`{"transactionId":`+qa03Quote(transactionID)+`,"audienceType":`+qa03Quote(audienceType)+`,"audienceId":`+qa03Quote(audienceID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
 }
 
@@ -45,11 +44,7 @@ func expireInviteForMatrix(t *testing.T, social *qa03Social, invite map[string]a
 	if id == "" {
 		t.Fatalf("invite = %+v, want an ID", invite)
 	}
-	concrete, ok := social.db.(interface{ SQL() *sql.DB })
-	if !ok {
-		t.Fatal("database handle has no SQL escape hatch")
-	}
-	if _, err := concrete.SQL().Exec(`UPDATE group_invites SET expires_at = ? WHERE id = ?`, time.Now().Add(-time.Hour).Unix(), id); err != nil {
+	if _, err := social.db.SQL().Exec(`UPDATE group_invites SET expires_at = ? WHERE id = ?`, time.Now().Add(-time.Hour).Unix(), id); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestClassificationErrorStatuses(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := statusOf(classificationError(tc.err)); got != tc.want {
+			if got := statusOf(classificationError(context.Background(), tc.err)); got != tc.want {
 				t.Fatalf("status = %d, want %d", got, tc.want)
 			}
 		})

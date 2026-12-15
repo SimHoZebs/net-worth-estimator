@@ -20,7 +20,7 @@ func TestIntegrationEdgeFeedChain1k_RealSQLite_RealHTTP(t *testing.T) {
 	}
 	const rows = 1000
 	policyTarget := "/v1/shared/policies/" + world.groupID
-	advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPut, policyTarget, world.ownerSubject,
+	advDecode(t, advServe(t, world.social, http.MethodPut, policyTarget, world.ownerSubject,
 		`{"enabled":true,"accountIds":["checking"],"startDate":"2026-01-01","endDate":"2026-12-31"}`), http.StatusOK)
 	base := advFeedList(t, world, world.secondSubject)
 	baseCount := len(base["items"].([]any))
@@ -35,7 +35,7 @@ func TestIntegrationEdgeFeedChain1k_RealSQLite_RealHTTP(t *testing.T) {
 		if cursor != "" {
 			target += "&cursor=" + url.QueryEscape(cursor)
 		}
-		decoded := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, target, world.secondSubject, ""), http.StatusOK)
+		decoded := advDecode(t, advServe(t, world.social, http.MethodGet, target, world.secondSubject, ""), http.StatusOK)
 		items, _ := decoded["items"].([]any)
 		if len(items) == 0 {
 			t.Fatalf("page %d empty with cursor %q: chain broke", pages, cursor)
@@ -107,7 +107,7 @@ func seedFeedRows(t *testing.T, world *advWorld, count int) map[string]bool {
 		seeded[created.ID] = true
 	}
 	policyTarget := "/v1/shared/policies/" + world.groupID
-	advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPut, policyTarget, world.ownerSubject,
+	advDecode(t, advServe(t, world.social, http.MethodPut, policyTarget, world.ownerSubject,
 		`{"enabled":true,"accountIds":["checking"],"startDate":"2026-01-01","endDate":"2026-12-31"}`), http.StatusOK)
 	return seeded
 }

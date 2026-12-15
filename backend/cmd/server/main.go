@@ -19,6 +19,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/categorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/obs"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/origin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
@@ -58,7 +59,7 @@ func main() {
 	if dbPath == "" {
 		bootFatalf("configure persistent storage: NET_WORTH_ESTIMATOR_DB is required", errors.New("NET_WORTH_ESTIMATOR_DB is not set"))
 	}
-	allowedOrigins, err := api.ParseAllowedOrigins(os.Getenv("NET_WORTH_ESTIMATOR_ALLOWED_ORIGINS"))
+	allowedOrigins, err := origin.ParseAllowedOrigins(os.Getenv("NET_WORTH_ESTIMATOR_ALLOWED_ORIGINS"))
 	if err != nil {
 		bootFatalf("configure allowed origins", err)
 	}

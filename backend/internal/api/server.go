@@ -19,6 +19,7 @@ import (
 	synchttp "github.com/simhozebs/net-worth-estimator/backend/internal/api/sync"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/businesslogos"
 	gmailservice "github.com/simhozebs/net-worth-estimator/backend/internal/gmail"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/origin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -66,7 +67,7 @@ type Config struct {
 // New builds the chi router with all routes.
 func New(st store.Store, serverConfig Config) http.Handler {
 	router := chi.NewRouter()
-	router.Use(corsMiddleware(serverConfig.AllowedOrigins))
+	router.Use(origin.Middleware(serverConfig.AllowedOrigins))
 	// Compress JSON payloads (8 MB deterministic results gzip to ~400 KB).
 	// text/event-stream is not a compressible type, so stochastic SSE
 	// streams pass through uncompressed with flushing intact.

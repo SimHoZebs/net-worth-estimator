@@ -25,6 +25,7 @@ coverage
 !backend/internal/receipts/adapters/mock/testdata/**
 backend/cmd/testing
 backend/internal/integrationfixtures
+backend/internal/api/socialtest
 backend/internal/store/storetest
 backend/internal/blobstore/storetest
 frontend/tests

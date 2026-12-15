@@ -74,7 +74,7 @@ func (s *handler) createPatternToNewSchedule(ctx context.Context, input *struct 
 	if s.actor != nil {
 		actor = s.actor(ctx)
 	}
-	row, issues, saved, revision, err := model.PersistFinanceSchedule(s.store, schedule, func(schedule types.Schedule) (types.Schedule, error) {
+	row, issues, saved, revision, err := model.PersistFinanceSchedule(ctx, s.store, schedule, func(schedule types.Schedule) (types.Schedule, error) {
 		return s.store.CreatePatternSchedule(input.ID, preview.PatternKey, preview.Merchant, actor, schedule)
 	})
 	if err != nil || !saved {

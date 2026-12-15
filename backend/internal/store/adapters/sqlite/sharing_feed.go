@@ -1,4 +1,4 @@
-// Group shared transaction feed (GRP-03). The feed lists each transaction the
+// store.Group shared transaction feed (GRP-03). The feed lists each transaction the
 // requester is currently authorized to read that belongs in one group,
 // exactly once however many group grants, policies, accounts, or direct
 // shares match. Candidates come from the indexed references plus the
@@ -22,7 +22,7 @@ import (
 // reaches it through the group (a manual group grant or an automatic
 // policy naming that group) or through a direct share from one of the
 // group's current members. Non-members and unknown groups report
-// ErrNotFound so group visibility is not enumerable. Results order by
+// store.ErrNotFound so group visibility is not enumerable. Results order by
 // owner then transaction; keyset feed pagination over the result belongs to
 // the HTTP consumer.
 func (d *Database) ListGroupSharedFeed(requesterID, groupID string) ([]store.GroupFeedItem, error) {

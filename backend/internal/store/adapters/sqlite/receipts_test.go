@@ -44,16 +44,16 @@ func TestReceiptsStayPlanScopedAndPreserveModel(t *testing.T) {
 	if err != nil || duplicate.ID != r.ID {
 		t.Fatalf("duplicate = %+v, %v", duplicate, err)
 	}
-	if _, err := b.GetReceipt(r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := b.GetReceipt(r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatalf("cross-plan read = %v", err)
 	}
-	if _, err := b.GetReceiptImage(context.Background(), r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := b.GetReceiptImage(context.Background(), r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatalf("cross-plan image = %v", err)
 	}
-	if _, err := b.SaveReceipt(r, r.Revision); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := b.SaveReceipt(r, r.Revision); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatalf("cross-plan update = %v", err)
 	}
-	if err := b.DeleteReceipt(context.Background(), r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if err := b.DeleteReceipt(context.Background(), r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatalf("cross-plan delete = %v", err)
 	}
 	rb, err := b.CreateReceipt(context.Background(), receiptTransactionID, "other.png", image)
@@ -79,7 +79,7 @@ func TestReceiptsStayPlanScopedAndPreserveModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.SaveReceipt(r, r.Revision-1); !errors.Is(err, ErrReceiptConflict) {
+	if _, err := a.SaveReceipt(r, r.Revision-1); !errors.Is(err, store.ErrReceiptConflict) {
 		t.Fatalf("stale review = %v", err)
 	}
 	other, err := b.GetReceipt(r.ID)
@@ -162,7 +162,7 @@ func TestReceiptLifecycleTransactionEditsAndRestart(t *testing.T) {
 	if err := s.DeleteTransaction(p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetReceipt(r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := s.GetReceipt(r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatalf("deleted parent kept receipt: %v", err)
 	}
 }
@@ -172,7 +172,7 @@ func TestReceiptEligibilityQuotaAndClear(t *testing.T) {
 	s := privateTestPlan(t, d, "receipt-quota")
 	p := seedReceiptTransaction(t, s)
 	image := types.ReceiptImage{Bytes: []byte("pixels"), MediaType: "image/png"}
-	if _, err := s.CreateReceipt(context.Background(), "missing", "a.png", image); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := s.CreateReceipt(context.Background(), "missing", "a.png", image); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatal(err)
 	}
 	account := "checking"
@@ -180,13 +180,13 @@ func TestReceiptEligibilityQuotaAndClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateReceipt(context.Background(), purchase.ID, "a.png", image); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := s.CreateReceipt(context.Background(), purchase.ID, "a.png", image); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatal("standalone purchase accepted transaction evidence", err)
 	}
 	if _, err := s.db.Exec(`UPDATE transactions SET pending = 1, source = 'banksync' WHERE id = ? AND user_id = ?`, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateReceipt(context.Background(), p.ID, "b.png", image); !errors.Is(err, ErrReceiptIneligible) {
+	if _, err := s.CreateReceipt(context.Background(), p.ID, "b.png", image); !errors.Is(err, store.ErrReceiptIneligible) {
 		t.Fatal("pending sync row accepted evidence")
 	}
 	if _, err := s.db.Exec(`UPDATE transactions SET pending = 0, source = 'user' WHERE id = ? AND user_id = ?`, p.ID); err != nil {
@@ -196,17 +196,17 @@ func TestReceiptEligibilityQuotaAndClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`UPDATE receipts SET size = ? WHERE id = ? AND user_id = ?`, ReceiptStorageLimit, r.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE receipts SET size = ? WHERE id = ? AND user_id = ?`, store.ReceiptStorageLimit, r.ID); err != nil {
 		t.Fatal(err)
 	}
 	image.Bytes = []byte("other pixels")
-	if _, err := s.CreateReceipt(context.Background(), p.ID, "b.png", image); !errors.Is(err, ErrReceiptQuota) {
+	if _, err := s.CreateReceipt(context.Background(), p.ID, "b.png", image); !errors.Is(err, store.ErrReceiptQuota) {
 		t.Fatal(err)
 	}
 	if err := s.Clear(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetReceipt(r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := s.GetReceipt(r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatal(err)
 	}
 }
@@ -251,7 +251,7 @@ func TestReceiptModelReplacementAndOwnerPendingMetadata(t *testing.T) {
 		t.Fatal("owner update removed receipt", err)
 	}
 	seedBaseline(t, s)
-	if _, err := s.GetReceipt(r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := s.GetReceipt(r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatalf("replacement retained dependent receipt: %v", err)
 	}
 }

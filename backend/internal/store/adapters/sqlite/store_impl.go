@@ -17,7 +17,6 @@ var (
 	_ store.ProjectionStore = (*sqliteStore)(nil)
 	_ store.GmailStore      = (*sqliteStore)(nil)
 	_ store.FixtureStore    = (*sqliteStore)(nil)
-	_ store.Database        = (*Database)(nil)
 )
 
 // sqliteStore is the embedded-SQLite Store implementation. Pure-Go driver

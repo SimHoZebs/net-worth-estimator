@@ -185,7 +185,7 @@ func (s *sqliteStore) DismissAccountClassification(classificationID string) (typ
 			return err
 		}
 		if !found {
-			return NotFound(classificationID)
+			return store.NotFound(classificationID)
 		}
 		if c.DismissedAt != nil {
 			result = c
@@ -210,7 +210,7 @@ func (s *sqliteStore) GetAccountClassification(classificationID string) (types.A
 	row := s.db.QueryRow(`SELECT `+classificationColumns+` FROM account_classifications WHERE id = ? AND user_id = ?`, classificationID)
 	c, err := scanClassificationRow(row.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
-		return types.AccountClassification{}, NotFound(classificationID)
+		return types.AccountClassification{}, store.NotFound(classificationID)
 	}
 	if err != nil {
 		return types.AccountClassification{}, fmt.Errorf("read classification %s: %w", classificationID, err)
@@ -283,7 +283,7 @@ func (s *sqliteStore) RevertAccountClassification(classificationID, actor string
 			return err
 		}
 		if !found {
-			return NotFound(classificationID)
+			return store.NotFound(classificationID)
 		}
 		target := types.AccountKindCash
 		if c.FromKind != nil {

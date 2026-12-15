@@ -7,13 +7,13 @@
 import type { EvaluationDiagnostic } from './evaluationDiagnostic.ts';
 import type { EvaluationResultTablesAccountBalanceItemStatus } from './evaluationResultTablesAccountBalanceItemStatus.ts';
 import type { ReachedDatePathResult } from './reachedDatePathResult.ts';
-import type { ReachedDateProbabilisticResult } from './reachedDateProbabilisticResult.ts';
 
 export type EvaluationResultTablesAccountBalanceItem = {
   deterministic: ReachedDatePathResult | null;
   /** @nullable */
   diagnostics: EvaluationDiagnostic[] | null;
   instanceId: string;
-  probabilistic: ReachedDateProbabilisticResult | null;
+  /** @nullable */
+  probabilistic: null;
   status: EvaluationResultTablesAccountBalanceItemStatus;
 };

@@ -72,21 +72,21 @@ func qa03FeedAgrees(t *testing.T, feed map[string]any) {
 
 func qa03MatrixGroup(t *testing.T, social *qa03Social) string {
 	t.Helper()
-	created := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
+	created := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups", "qa03-owner", `{"name":"Household"}`), http.StatusCreated)
 	group, _ := created["group"].(map[string]any)
 	groupID, _ := group["id"].(string)
 	if groupID == "" {
 		t.Fatalf("group = %+v", created)
 	}
-	invite := qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
+	invite := qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/groups/"+groupID+"/invites", "qa03-owner", `{"maxUses":5}`), http.StatusCreated)
 	code, _ := invite["code"].(string)
-	qa03Decode(t, qa03Serve(t, social.groups.Routes(), http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(code)+`}`), http.StatusOK)
+	qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/invites/accept", "qa03-member", `{"code":`+qa03Quote(code)+`}`), http.StatusOK)
 	return groupID
 }
 
 func qa03SetPolicy(t *testing.T, social *qa03Social, subject, groupID, body string, want int) map[string]any {
 	t.Helper()
-	return qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPut, "/v1/shared/policies/"+groupID, subject, body), want)
+	return qa03Decode(t, qa03Serve(t, social.handler, http.MethodPut, "/v1/shared/policies/"+groupID, subject, body), want)
 }
 
 func qa03PolicyBody(enabled bool, accounts string, start, end string) string {
@@ -131,7 +131,7 @@ func TestQA03ExclusionsAgreeForExcluderAndViewer(t *testing.T) {
 
 	detail := func(transaction string, want int) {
 		t.Helper()
-		got := qa03Serve(t, social.sharing.Routes(), http.MethodGet, "/v1/shared/transactions/"+qa03Resource(social.owner)+"/"+transaction, "qa03-owner", "")
+		got := qa03Serve(t, social.handler, http.MethodGet, "/v1/shared/transactions/"+qa03Resource(social.owner)+"/"+transaction, "qa03-owner", "")
 		if got.Code != want {
 			t.Fatalf("owner detail %s = %d, want %d", transaction, got.Code, want)
 		}
@@ -146,12 +146,12 @@ func TestQA03ExclusionsAgreeForExcluderAndViewer(t *testing.T) {
 	}
 	exclude := func(transaction, audienceType, audienceID string) {
 		t.Helper()
-		qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/exclusions", "qa03-owner",
+		qa03Decode(t, qa03Serve(t, social.handler, http.MethodPost, "/v1/shared/exclusions", "qa03-owner",
 			`{"transactionId":`+qa03Quote(transaction)+`,"audienceType":`+qa03Quote(audienceType)+`,"audienceId":`+qa03Quote(audienceID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
 	}
 	unexclude := func(transaction, audienceType, audienceID string) {
 		t.Helper()
-		qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodDelete, "/v1/shared/exclusions", "qa03-owner",
+		qa03Decode(t, qa03Serve(t, social.handler, http.MethodDelete, "/v1/shared/exclusions", "qa03-owner",
 			`{"transactionId":`+qa03Quote(transaction)+`,"audienceType":`+qa03Quote(audienceType)+`,"audienceId":`+qa03Quote(audienceID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusOK)
 	}
 

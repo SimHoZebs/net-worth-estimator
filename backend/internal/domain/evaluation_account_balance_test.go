@@ -127,22 +127,25 @@ func TestParseAccountBalanceConfig(t *testing.T) {
 	}
 }
 
-func TestAccountBalanceSharesThresholdAccumulatorShape(t *testing.T) {
-	// Both threshold-style evaluations must produce the same probabilistic
-	// shape, otherwise the frontend has to special-case one of them.
-	threshold := finalizeReachedDates(&thresholdAccumulator{
-		totalRuns:    4,
-		reachedDates: []string{"2027-01-01", "2027-01-01", "2028-01-01"},
-	})
-	result, ok := threshold.(*ReachedDateProbabilisticResult)
-	if !ok {
-		t.Fatalf("finalize returned %T", threshold)
-	}
-	if result.Probability != 0.75 {
-		t.Fatalf("probability = %v, want 0.75", result.Probability)
-	}
-	if result.P10ReachedDate == nil || result.MedianReachedDate == nil || result.P90ReachedDate == nil {
-		t.Fatalf("probabilistic result missing reached dates: %+v", result)
+func TestReachedDateDefinitionsDeclareNoProbabilisticHooks(t *testing.T) {
+	// Reached-date kinds never accumulate stochastically, so both declare
+	// no accumulator hooks and no probabilistic wire type; their status
+	// is the deterministic verdict.
+	for _, kind := range []string{types.EvaluationTypeNetWorthThreshold, types.EvaluationTypeAccountBalance} {
+		definition, ok := evaluationRegistryInstance.Get(kind)
+		if !ok {
+			t.Fatalf("missing definition for %s", kind)
+		}
+		if definition.CreateAccumulator != nil || definition.Accumulate != nil || definition.Finalize != nil || definition.ProbabilisticType != nil {
+			t.Fatalf("%s must declare no stochastic accumulation", kind)
+		}
+		reached := &ReachedDatePathResult{Reached: true}
+		if status := definition.Status(reached, nil); status != types.StatusSatisfied {
+			t.Fatalf("%s reached status = %v, want satisfied", kind, status)
+		}
+		if status := definition.Status(&ReachedDatePathResult{}, nil); status != types.StatusNotSatisfied {
+			t.Fatalf("%s unreached status = %v, want not-satisfied", kind, status)
+		}
 	}
 }
 

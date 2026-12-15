@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/origin"
 )
 
 // maxBrowserProxyBody bounds request bodies buffered before proxying.
@@ -80,9 +80,9 @@ func (s *Service) browserProviderHandlers() map[string]http.Handler {
 		csrf := http.NewCrossOriginProtection()
 		// endpoint.provider is already canonical via
 		// canonicalBrowserOriginAllowingPrivateHTTP, which delegates to
-		// api.CanonicalOrigin. Re-canonicalize here so the CSRF guard
+		// origin.CanonicalOrigin. Re-canonicalize here so the CSRF guard
 		// shares the single checker.
-		canonicalProvider, err := api.CanonicalOrigin(endpoint.provider)
+		canonicalProvider, err := origin.CanonicalOrigin(endpoint.provider)
 		if err != nil {
 			canonicalProvider = endpoint.provider
 		}

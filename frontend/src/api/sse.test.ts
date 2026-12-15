@@ -57,7 +57,6 @@ describe("incremental POST-SSE parser", () => {
 			onRetry: vi.fn(),
 			onComment: vi.fn(),
 			onProgress: vi.fn(),
-			onPartial: vi.fn(),
 			onResult: vi.fn(),
 			onError: vi.fn(),
 		};
@@ -83,10 +82,6 @@ describe("incremental POST-SSE parser", () => {
 		expect(callbacks.onComment).toHaveBeenCalledWith("heartbeat");
 		expect(callbacks.onProgress).toHaveBeenCalledWith({
 			progress: { fraction: 0.5 },
-		});
-		expect(callbacks.onPartial).toHaveBeenCalledWith({
-			progress: { fraction: 0.5 },
-			partial: narrowed,
 		});
 		expect(callbacks.onResult).toHaveBeenCalledWith({ result: narrowed });
 		expect(callbacks.onError).toHaveBeenCalledWith({ error: "failed" });
@@ -142,7 +137,6 @@ describe("incremental POST-SSE parser", () => {
 		async (eventName, data) => {
 			const callbacks = {
 				onProgress: vi.fn(),
-				onPartial: vi.fn(),
 				onResult: vi.fn(),
 				onError: vi.fn(),
 				onParseError: vi.fn(),
@@ -154,7 +148,6 @@ describe("incremental POST-SSE parser", () => {
 			expect(error).toBeInstanceOf(SSEParseError);
 			expect(callbacks.onParseError).toHaveBeenCalledOnce();
 			expect(callbacks.onProgress).not.toHaveBeenCalled();
-			expect(callbacks.onPartial).not.toHaveBeenCalled();
 			expect(callbacks.onResult).not.toHaveBeenCalled();
 			expect(callbacks.onError).not.toHaveBeenCalled();
 		},

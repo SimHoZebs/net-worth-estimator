@@ -5,16 +5,17 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func (s *handler) createLoan(_ context.Context, input *struct{ Body types.LoanTerms }) (*accountOutput, error) {
+func (s *handler) createLoan(ctx context.Context, input *struct{ Body types.LoanTerms }) (*accountOutput, error) {
 	ids := make([]string, 4)
 	for i := range ids {
 		id, err := uuid.NewV7()
 		if err != nil {
-			return nil, huma.Error500InternalServerError(err.Error())
+			return nil, apierror.Internal(ctx, err)
 		}
 		ids[i] = id.String()
 	}
@@ -22,16 +23,16 @@ func (s *handler) createLoan(_ context.Context, input *struct{ Body types.LoanTe
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(err.Error())
 	}
-	return s.saveLoan(bundle, true)
+	return s.saveLoan(ctx, bundle, true)
 }
 
-func (s *handler) updateLoan(_ context.Context, input *struct {
+func (s *handler) updateLoan(ctx context.Context, input *struct {
 	ID   string `path:"id"`
 	Body types.LoanTerms
 }) (*accountOutput, error) {
 	model, err := s.store.LoadModel()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if model == nil {
 		return nil, huma.Error404NotFound("Loan not found")
@@ -89,7 +90,7 @@ func (s *handler) updateLoan(_ context.Context, input *struct {
 		if !input.Body.RecordBalances {
 			bundle.Checkpoints = nil
 		}
-		return s.saveLoan(bundle, false)
+		return s.saveLoan(ctx, bundle, false)
 	}
 	// Adopt a plain existing account as principal when it carries a
 	// passthrough display and is not already a loan component. The existing
@@ -111,7 +112,7 @@ func (s *handler) updateLoan(_ context.Context, input *struct {
 		for i := range ids {
 			id, err := uuid.NewV7()
 			if err != nil {
-				return nil, huma.Error500InternalServerError(err.Error())
+				return nil, apierror.Internal(ctx, err)
 			}
 			ids[i] = id.String()
 		}
@@ -130,13 +131,13 @@ func (s *handler) updateLoan(_ context.Context, input *struct {
 		// observedAt: a converted cash account may carry a positive
 		// checkpoint, and the debt principal needs its negative
 		// observation even when the magnitude is unchanged.
-		return s.saveLoan(bundle, false)
+		return s.saveLoan(ctx, bundle, false)
 	}
 	return nil, huma.Error404NotFound("Loan not found")
 }
 
-func (s *handler) saveLoan(bundle types.LoanBundle, create bool) (*accountOutput, error) {
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+func (s *handler) saveLoan(ctx context.Context, bundle types.LoanBundle, create bool) (*accountOutput, error) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		maximum := -1
 		for _, existing := range model.Schedules {
 			if existing.Priority > maximum {

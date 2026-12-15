@@ -1,9 +1,12 @@
 package model
 
 import (
+	"context"
 	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -42,8 +45,8 @@ func hasErrorIssues(issues []types.ModelValidationIssue) bool {
 // computes its revision from the stored snapshot used for response
 // warnings. Handlers wrap row/issues/saved/revision in their output
 // shape. Evaluation writes use it so a broken forecast cannot be saved.
-func runRowWrite[T any](s *handler, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
-	return runRowWriteWithValidator(s.store, mutate, persist, domain.ValidateFinancialModel, domain.ValidateFinancialModel)
+func runRowWrite[T any](ctx context.Context, s *handler, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
+	return runRowWriteWithValidator(ctx, s.store, mutate, persist, domain.ValidateFinancialModel, domain.ValidateFinancialModel)
 }
 
 // runFinanceRowWrite validates and persists one ordinary finance row.
@@ -53,12 +56,12 @@ func runRowWrite[T any](s *handler, mutate func(model *types.FinancialModel), pe
 // surface as runtime warnings on evaluation results.
 // Success-path issues carry finance-only warnings; forecast diagnostics
 // stay on the whole-model read.
-func runFinanceRowWrite[T any](s *handler, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
-	return runFinanceRowWriteGuarded(s, nil, mutate, persist)
+func runFinanceRowWrite[T any](ctx context.Context, s *handler, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
+	return runFinanceRowWriteGuarded(ctx, s, nil, mutate, persist)
 }
 
-func runFinanceRowWriteGuarded[T any](s *handler, guard func(*types.FinancialModel) error, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
-	return runRowWriteWithValidator(s.store, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
+func runFinanceRowWriteGuarded[T any](ctx context.Context, s *handler, guard func(*types.FinancialModel) error, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
+	return runRowWriteWithValidator(ctx, s.store, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
 		return domain.ValidateFinanceWriteChange(candidate)
 	}, domain.ValidateFinanceModel, guard)
 }
@@ -68,9 +71,9 @@ func runFinanceRowWriteGuarded[T any](s *handler, guard func(*types.FinancialMod
 // creation shares the manual row-write contract: validation, revision, and
 // last-write-wins.
 // Generated rules append after the current maximum priority.
-func PersistFinanceSchedule(st modelReader, rule types.Schedule, persist func(types.Schedule) (types.Schedule, error)) (types.Schedule, []types.ModelValidationIssue, bool, string, error) {
+func PersistFinanceSchedule(ctx context.Context, st modelReader, rule types.Schedule, persist func(types.Schedule) (types.Schedule, error)) (types.Schedule, []types.ModelValidationIssue, bool, string, error) {
 	resolved := rule
-	return runFinanceRowWriteWithStore(st, func(model *types.FinancialModel) {
+	return runFinanceRowWriteWithStore(ctx, st, func(model *types.FinancialModel) {
 		max := -1
 		for _, existing := range model.Schedules {
 			if existing.Priority > max {
@@ -86,8 +89,8 @@ func PersistFinanceSchedule(st modelReader, rule types.Schedule, persist func(ty
 
 // runFinanceRowWriteWithStore is runFinanceRowWrite over an explicit store
 // so pattern creation reuses the finance boundary without duplicating it.
-func runFinanceRowWriteWithStore[T any](st modelReader, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
-	return runRowWriteWithValidator(st, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
+func runFinanceRowWriteWithStore[T any](ctx context.Context, st modelReader, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
+	return runRowWriteWithValidator(ctx, st, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
 		return domain.ValidateFinanceWriteChange(candidate)
 	}, domain.ValidateFinanceModel)
 }
@@ -97,15 +100,15 @@ func runFinanceRowWriteWithStore[T any](st modelReader, mutate func(model *types
 // linking shares the manual row-write contract: validation, revision, and
 // last-write-wins. The enabled-rule recheck and empty-assignment guard stay
 // in the handler; persistence itself goes through SetPatternTransactionClaimsAndSchedule.
-func PersistPatternTransactionClaims(st modelReader, mutate func(model *types.FinancialModel), persist func() ([]types.Transaction, error)) ([]types.Transaction, []types.ModelValidationIssue, bool, string, error) {
-	return runRowWriteWithValidatorAndPersistError(st, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
+func PersistPatternTransactionClaims(ctx context.Context, st modelReader, mutate func(model *types.FinancialModel), persist func() ([]types.Transaction, error)) ([]types.Transaction, []types.ModelValidationIssue, bool, string, error) {
+	return runRowWriteWithValidatorAndPersistError(ctx, st, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
 		return domain.ValidateFinanceWriteChange(candidate)
 	}, domain.ValidateFinanceModel, patternPersistError)
 }
 
 // patternPersistError maps pattern-claim persist failures before the generic
 // model-state mapping, so invalid claims stay 422 and conflicts stay 409.
-func patternPersistError(err error) error {
+func patternPersistError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return huma.Error404NotFound("Finding not found")
@@ -114,19 +117,19 @@ func patternPersistError(err error) error {
 	case errors.Is(err, store.ErrPatternToExistingScheduleConflict):
 		return huma.Error409Conflict(err.Error())
 	default:
-		return modelstate.WriteError(err)
+		return modelstate.WriteError(ctx, err)
 	}
 }
 
-func runRowWriteWithValidator[T any](st modelReader, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
-	return runRowWriteWithValidatorAndPersistError(st, mutate, persist, validateCandidate, validateStored, modelstate.WriteError, guards...)
+func runRowWriteWithValidator[T any](ctx context.Context, st modelReader, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
+	return runRowWriteWithValidatorAndPersistError(ctx, st, mutate, persist, validateCandidate, validateStored, modelstate.WriteError, guards...)
 }
 
-func runRowWriteWithValidatorAndPersistError[T any](st modelReader, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, persistError func(error) error, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
+func runRowWriteWithValidatorAndPersistError[T any](ctx context.Context, st modelReader, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, persistError func(context.Context, error) error, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
 	var zero T
 	model, err := st.LoadModel()
 	if err != nil {
-		return zero, nil, false, "", huma.Error500InternalServerError(err.Error())
+		return zero, nil, false, "", apierror.Internal(ctx, err)
 	}
 	if model == nil {
 		model = &types.FinancialModel{Evaluations: types.EmptyEvaluationTables()}
@@ -147,20 +150,20 @@ func runRowWriteWithValidatorAndPersistError[T any](st modelReader, mutate func(
 		// The invalid candidate differs from stored state. Reload its identity.
 		revision, err := modelstate.CurrentRevision(st)
 		if err != nil {
-			return zero, nil, false, "", huma.Error500InternalServerError(err.Error())
+			return zero, nil, false, "", apierror.Internal(ctx, err)
 		}
 		return zero, issues, false, revision, nil
 	}
 	row, err := persist()
 	if err != nil {
-		return zero, nil, false, "", persistError(err)
+		return zero, nil, false, "", persistError(ctx, err)
 	}
 	// Re-read warnings against the saved model so the response
 	// reflects stored state, not the request echo. The revision comes
 	// from the same read transaction as that model.
 	model, revision, err := st.LoadModelWithRevision()
 	if err != nil {
-		return zero, nil, false, "", huma.Error500InternalServerError(err.Error())
+		return zero, nil, false, "", apierror.Internal(ctx, err)
 	}
 	issues = validateStored(model)
 	if issues == nil {

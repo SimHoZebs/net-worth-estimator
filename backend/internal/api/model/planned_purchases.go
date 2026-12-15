@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -46,7 +47,7 @@ func (s *handler) registerPlannedPurchaseRoutes(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "move-planned-purchase", Method: "POST", Path: "/planned-purchases/reorder", Summary: "Move one planned purchase"}, s.movePlannedPurchase)
 }
 
-func (s *handler) listPlannedPurchases(_ context.Context, _ *struct{}) (*struct {
+func (s *handler) listPlannedPurchases(ctx context.Context, _ *struct{}) (*struct {
 	Body struct {
 		PlannedPurchases []types.PlannedPurchase `json:"plannedPurchases"`
 		Revision         string                  `json:"revision"`
@@ -54,7 +55,7 @@ func (s *handler) listPlannedPurchases(_ context.Context, _ *struct{}) (*struct 
 }, error) {
 	purchases, revision, err := s.store.ListPlannedPurchases()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	out := &struct {
 		Body struct {
@@ -70,9 +71,9 @@ func (s *handler) listPlannedPurchases(_ context.Context, _ *struct{}) (*struct 
 	return out, nil
 }
 
-func (s *handler) createPlannedPurchase(_ context.Context, input *struct{ Body plannedPurchaseBody }) (*plannedPurchaseOutput, error) {
+func (s *handler) createPlannedPurchase(ctx context.Context, input *struct{ Body plannedPurchaseBody }) (*plannedPurchaseOutput, error) {
 	p := input.Body.purchase("")
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		if input.Body.Priority == nil {
 			for _, existing := range model.PlannedPurchases {
 				if existing.Priority >= p.Priority {
@@ -88,12 +89,12 @@ func (s *handler) createPlannedPurchase(_ context.Context, input *struct{ Body p
 	return &plannedPurchaseOutput{Body: writeResult[types.PlannedPurchase]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) updatePlannedPurchase(_ context.Context, input *struct {
+func (s *handler) updatePlannedPurchase(ctx context.Context, input *struct {
 	ID   string `path:"id"`
 	Body plannedPurchaseBody
 }) (*plannedPurchaseOutput, error) {
 	p := input.Body.purchase(input.ID)
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		if input.Body.Priority == nil {
 			for _, existing := range model.PlannedPurchases {
 				if existing.ID == p.ID {
@@ -109,10 +110,10 @@ func (s *handler) updatePlannedPurchase(_ context.Context, input *struct {
 	return &plannedPurchaseOutput{Body: writeResult[types.PlannedPurchase]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) deletePlannedPurchase(_ context.Context, input *struct {
+func (s *handler) deletePlannedPurchase(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*modelstate.ReorderOutput, error) {
-	_, _, _, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	_, _, _, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.PlannedPurchases = removeByID(model.PlannedPurchases, input.ID, plannedPurchaseID)
 	}, func() (struct{}, error) { return struct{}{}, s.store.DeletePlannedPurchase(input.ID) })
 	if err != nil {
@@ -123,8 +124,8 @@ func (s *handler) deletePlannedPurchase(_ context.Context, input *struct {
 	}{revision}}, nil
 }
 
-func (s *handler) movePlannedPurchase(_ context.Context, input *reorderInput) (*modelstate.ReorderOutput, error) {
-	_, _, _, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+func (s *handler) movePlannedPurchase(ctx context.Context, input *reorderInput) (*modelstate.ReorderOutput, error) {
+	_, _, _, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.PlannedPurchases = moveBeforeID(model.PlannedPurchases, input.Body.ID, input.Body.BeforeID, plannedPurchaseID)
 		for i := range model.PlannedPurchases {
 			model.PlannedPurchases[i].Priority = i

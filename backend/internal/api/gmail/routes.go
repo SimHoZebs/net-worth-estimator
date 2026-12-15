@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	gmailservice "github.com/simhozebs/net-worth-estimator/backend/internal/gmail"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -129,10 +130,10 @@ func (s *handler) serviceOr503() (*gmailservice.Service, error) {
 	return s.service, nil
 }
 
-func (s *handler) getCredential(_ context.Context, _ *struct{}) (*gmailCredentialOutput, error) {
+func (s *handler) getCredential(ctx context.Context, _ *struct{}) (*gmailCredentialOutput, error) {
 	credential, err := s.store.GetGmailCredential()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	return &gmailCredentialOutput{Body: credentialBody(credential)}, nil
 }
@@ -147,7 +148,7 @@ func (s *handler) getAuthURL(ctx context.Context, _ *struct{}) (*gmailAuthURLOut
 	}
 	raw, err := service.AuthURL(ctx, s.store)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	output := &gmailAuthURLOutput{}
 	output.Body.URL = raw
@@ -162,11 +163,11 @@ func (s *handler) disconnect(ctx context.Context, _ *struct{}) (*gmailCredential
 		return nil, err
 	}
 	if err := service.Disconnect(ctx, s.store); err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	credential, err := s.store.GetGmailCredential()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	return &gmailCredentialOutput{Body: credentialBody(credential)}, nil
 }

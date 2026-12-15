@@ -181,3 +181,55 @@ func TestStochasticShortCircuitMatchesFullRun(t *testing.T) {
 		t.Fatal("seeded short-circuit runs must agree")
 	}
 }
+
+// Non-financial-independence kinds never accumulate stochastically, so a
+// stochastic run carries their deterministic envelopes with an empty
+// (null) probabilistic payload.
+func TestStochasticNonFIEnvelopesCarryNoProbabilisticPayload(t *testing.T) {
+	model := &types.FinancialModel{
+		Accounts: []types.Account{{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true, Display: types.PassthroughDisplay("checking", "Checking")}},
+		Transactions: []types.Transaction{{
+			ID: "bonus", Name: "Bonus", Destinations: []string{"checking"},
+			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "100"}, Inputs: map[string]types.AmountInputBinding{}},
+			PostedTime:      mustMidnightUnix(t, "2026-03-15"),
+			TransactionTime: mustMidnightUnix(t, "2026-03-15"),
+			Enabled:         true,
+		}},
+		Evaluations: types.EmptyEvaluationTables(),
+	}
+	model.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{
+		{InstanceID: "threshold-1", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 100.0}},
+	}
+	model.Evaluations.Rows[types.EvaluationTypeAccountBalance] = []types.EvaluationInstance[types.JsonValue]{
+		{InstanceID: "balance-1", Name: "Balance", Enabled: true, Config: map[string]any{"accountId": "checking", "target": 100.0}},
+	}
+	model.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment] = []types.EvaluationInstance[types.JsonValue]{
+		{InstanceID: "fulfillment-1", Name: "Fulfillment", Enabled: true, Config: map[string]any{}},
+	}
+	model.Evaluations.Rows[types.EvaluationTypeCycleFulfillment] = []types.EvaluationInstance[types.JsonValue]{
+		{InstanceID: "cycle-1", Name: "Cycle", Enabled: true, Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 800.0}},
+	}
+	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-01-01", HorizonYears: 1}
+	seed := int64(7)
+	result, err := StochasticProjection(context.Background(), model, settings, types.ModelOverrides{}, types.StochasticConfig{RunCount: 4, Seed: &seed}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{
+		types.EvaluationTypeNetWorthThreshold,
+		types.EvaluationTypeAccountBalance,
+		types.EvaluationTypeTransactionFulfillment,
+		types.EvaluationTypeCycleFulfillment,
+	} {
+		rows := result.Evaluations.Rows[kind]
+		if len(rows) != 1 {
+			t.Fatalf("%s envelopes = %d, want 1", kind, len(rows))
+		}
+		if rows[0].Deterministic == nil {
+			t.Fatalf("%s envelope has no deterministic payload: %+v", kind, rows[0])
+		}
+		if rows[0].Probabilistic != nil {
+			t.Fatalf("%s envelope probabilistic = %v, want empty", kind, rows[0].Probabilistic)
+		}
+	}
+}

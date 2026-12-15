@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -205,7 +206,7 @@ type transactionOutput struct {
 
 func transactionID(transaction types.Transaction) string { return transaction.ID }
 
-func (s *handler) recordTransaction(_ context.Context, input *transactionInput) (*transactionOutput, error) {
+func (s *handler) recordTransaction(ctx context.Context, input *transactionInput) (*transactionOutput, error) {
 	transaction, err := input.Body.toTransaction("")
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(err.Error())
@@ -213,19 +214,19 @@ func (s *handler) recordTransaction(_ context.Context, input *transactionInput) 
 	if transaction.ID == "" {
 		id, idErr := uuid.NewV7()
 		if idErr != nil {
-			return nil, huma.Error500InternalServerError(idErr.Error())
+			return nil, apierror.Internal(ctx, idErr)
 		}
 		transaction.ID = id.String()
 	}
 	promotions, err := s.store.ListPatternToNewSchedules()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	merchantKeys := make(map[string]string, len(promotions))
 	for _, promotion := range promotions {
 		merchantKeys[promotion.ScheduleID] = promotion.MerchantKey
 	}
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		transaction.Destinations = displayDestinations(model, transaction.Destinations)
 		if transaction.Claim == nil {
 			claimed := make(map[string]map[string]bool, len(model.Schedules))
@@ -265,10 +266,10 @@ func (s *handler) recordTransaction(_ context.Context, input *transactionInput) 
 	return &transactionOutput{Body: writeResult[types.Transaction]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) storedTransaction(id string) (types.Transaction, error) {
+func (s *handler) storedTransaction(ctx context.Context, id string) (types.Transaction, error) {
 	stored, err := s.store.LoadModel()
 	if err != nil {
-		return types.Transaction{}, huma.Error500InternalServerError(err.Error())
+		return types.Transaction{}, apierror.Internal(ctx, err)
 	}
 	if stored != nil {
 		for _, transaction := range stored.Transactions {
@@ -280,8 +281,8 @@ func (s *handler) storedTransaction(id string) (types.Transaction, error) {
 	return types.Transaction{}, huma.Error404NotFound("transaction " + id + " does not exist")
 }
 
-func (s *handler) saveTransaction(transaction types.Transaction) (*transactionOutput, error) {
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+func (s *handler) saveTransaction(ctx context.Context, transaction types.Transaction) (*transactionOutput, error) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		for _, existing := range model.Transactions {
 			if existing.ID == transaction.ID && !slices.Equal(existing.Destinations, transaction.Destinations) {
 				transaction.Destinations = displayDestinations(model, transaction.Destinations)
@@ -301,11 +302,11 @@ func (s *handler) saveTransaction(transaction types.Transaction) (*transactionOu
 	return &transactionOutput{Body: writeResult[types.Transaction]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-func (s *handler) amendTransaction(_ context.Context, input *struct {
+func (s *handler) amendTransaction(ctx context.Context, input *struct {
 	ID   string               `path:"id"`
 	Body transactionAmendBody `json:"body"`
 }) (*transactionOutput, error) {
-	existing, err := s.storedTransaction(input.ID)
+	existing, err := s.storedTransaction(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -313,14 +314,14 @@ func (s *handler) amendTransaction(_ context.Context, input *struct {
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(err.Error())
 	}
-	return s.saveTransaction(transaction)
+	return s.saveTransaction(ctx, transaction)
 }
 
-func (s *handler) claimOccurrence(_ context.Context, input *struct {
+func (s *handler) claimOccurrence(ctx context.Context, input *struct {
 	ID   string               `path:"id"`
 	Body transactionClaimBody `json:"body"`
 }) (*transactionOutput, error) {
-	existing, err := s.storedTransaction(input.ID)
+	existing, err := s.storedTransaction(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -331,18 +332,18 @@ func (s *handler) claimOccurrence(_ context.Context, input *struct {
 		ScheduleID:     input.Body.ScheduleID,
 		OccurrenceDate: string(input.Body.OccurrenceDate),
 	}
-	return s.saveTransaction(existing)
+	return s.saveTransaction(ctx, existing)
 }
 
-func (s *handler) releaseOccurrence(_ context.Context, input *struct {
+func (s *handler) releaseOccurrence(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*transactionOutput, error) {
-	existing, err := s.storedTransaction(input.ID)
+	existing, err := s.storedTransaction(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
 	existing.Claim = nil
-	return s.saveTransaction(existing)
+	return s.saveTransaction(ctx, existing)
 }
 
 type scheduleFromTransactionBody struct {
@@ -365,11 +366,11 @@ type scheduleFromTransactionOutput struct {
 // startScheduleFromTransaction creates a separate recurrence schedule from a
 // recorded transaction and records that transaction as the schedule's first
 // occurrence. The transaction itself is unchanged.
-func (s *handler) startScheduleFromTransaction(_ context.Context, input *struct {
+func (s *handler) startScheduleFromTransaction(ctx context.Context, input *struct {
 	ID   string                      `path:"id"`
 	Body scheduleFromTransactionBody `json:"body"`
 }) (*scheduleFromTransactionOutput, error) {
-	transaction, err := s.storedTransaction(input.ID)
+	transaction, err := s.storedTransaction(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +434,7 @@ func (s *handler) startScheduleFromTransaction(_ context.Context, input *struct 
 	if input.Body.Enabled != nil {
 		schedule.Enabled = *input.Body.Enabled
 	}
-	row, issues, saved, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		maximum := -1
 		for _, existing := range model.Schedules {
 			if existing.Priority > maximum {
@@ -474,11 +475,11 @@ func literalValueOf(amount types.TransactionAmountResolution) *float64 {
 	return &parsed.Value
 }
 
-func (s *handler) deleteTransaction(_ context.Context, input *struct {
+func (s *handler) deleteTransaction(ctx context.Context, input *struct {
 	ID string `path:"id"`
 }) (*modelstate.ReorderOutput, error) {
 	id := input.ID
-	_, _, _, revision, err := runFinanceRowWrite(s, func(model *types.FinancialModel) {
+	_, _, _, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		model.Transactions = removeByID(model.Transactions, id, transactionID)
 	}, func() (struct{}, error) {
 		return struct{}{}, s.store.DeleteTransaction(id)

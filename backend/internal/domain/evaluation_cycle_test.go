@@ -242,34 +242,13 @@ func TestEvaluateCycleFulfillmentReportsShortfall(t *testing.T) {
 	}
 }
 
-func TestCycleFulfillmentFinalizeReportsProbability(t *testing.T) {
+func TestCycleFulfillmentStatusUsesDeterministicOnly(t *testing.T) {
 	definition, _ := evaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
-	acc, err := definition.CreateAccumulator(nil, nil)
-	if err != nil {
-		t.Fatalf("accumulator: %v", err)
+	if definition.CreateAccumulator != nil || definition.Accumulate != nil || definition.Finalize != nil || definition.ProbabilisticType != nil {
+		t.Fatalf("cycle fulfillment must declare no stochastic accumulation: %+v", definition)
 	}
 	over := &CycleFulfillmentPathResult{WithinBudget: false, Spent: 900}
 	under := &CycleFulfillmentPathResult{WithinBudget: true, Spent: 100}
-	if err := definition.Accumulate(acc, over); err != nil {
-		t.Fatalf("accumulate: %v", err)
-	}
-	if err := definition.Accumulate(acc, under); err != nil {
-		t.Fatalf("accumulate: %v", err)
-	}
-	finalized, err := definition.Finalize(acc)
-	if err != nil {
-		t.Fatalf("finalize: %v", err)
-	}
-	result, ok := finalized.(*CycleFulfillmentProbabilisticResult)
-	if !ok {
-		t.Fatalf("finalize returned %T", finalized)
-	}
-	if result.WithinBudgetProbability != 0.5 {
-		t.Fatalf("probability = %v, want 0.5", result.WithinBudgetProbability)
-	}
-	if result.RunCount != 2 || result.WithinBudgetRunCount != 1 {
-		t.Fatalf("probabilistic result counts wrong: %+v", result)
-	}
 	if status := definition.Status(under, nil); status != types.StatusSatisfied {
 		t.Fatalf("deterministic status = %v", status)
 	}

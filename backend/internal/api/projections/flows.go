@@ -4,8 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/danielgtaylor/huma/v2"
-
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -52,7 +51,7 @@ func flowWindow(r *projectionRange, rows []types.ProjectionRowWire, events []typ
 	return start, end
 }
 
-func (s *handler) flowGraph(_ context.Context, input *struct {
+func (s *handler) flowGraph(ctx context.Context, input *struct {
 	Body projectionRequestBody
 }) (*flowsOutput, error) {
 	if err := validateProjectionRange(input.Body.Range); err != nil {
@@ -60,7 +59,7 @@ func (s *handler) flowGraph(_ context.Context, input *struct {
 	}
 	model, err := s.resolveModel(input.Body.Model)
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 
 	output := &flowsOutput{Status: http.StatusOK}
@@ -80,11 +79,11 @@ func (s *handler) flowGraph(_ context.Context, input *struct {
 	start, end := flowWindow(input.Body.Range, clipped.Timeline.Rows, clipped.TransactionEvents)
 	links, err := s.store.ListTransferLinks()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	graph, err := domain.BuildFlowGraphWithLinks(&path.EffectiveModel, domain.InternalTransactionEvents(clipped.TransactionEvents), domain.InternalProjectionRows(clipped.Timeline.Rows), start, end, domain.TransferLinkPairs(links))
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	output.Body.Graph = graph
 	return output, nil

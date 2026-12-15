@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 func mustJournalBankTransaction(t *testing.T, s *sqliteStore, name, bankKey, category string) string {
 	t.Helper()
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction(name, "checking", "42.00", false), ProviderSimpleFIN, "bridge", bankKey, categoryFacts(name, category)),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction(name, "checking", "42.00", false), store.ProviderSimpleFIN, "bridge", bankKey, categoryFacts(name, category)),
 	})
 	rows, err := s.LoadBankTransactions()
 	if err != nil {

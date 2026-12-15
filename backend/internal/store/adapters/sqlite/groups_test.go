@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
 func openGroupTestDB(t *testing.T) *Database {
@@ -95,7 +96,7 @@ func TestGroupsMultipleMembership(t *testing.T) {
 	if err := d.LeaveGroup(second.ID, alice); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.GetGroup(second.ID, alice); err != ErrNotFound {
+	if _, err := d.GetGroup(second.ID, alice); err != store.ErrNotFound {
 		t.Fatalf("deleted group err = %v, want ErrNoRows", err)
 	}
 }
@@ -126,7 +127,7 @@ func TestGroupsLastOwnerGuard(t *testing.T) {
 	}
 
 	// Promote Bob, then Alice may leave.
-	if err := d.UpdateMemberRole(group.ID, alice, bob, GroupRoleOwner); err != nil {
+	if err := d.UpdateMemberRole(group.ID, alice, bob, store.GroupRoleOwner); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.LeaveGroup(group.ID, alice); err != nil {
@@ -205,7 +206,7 @@ func TestGroupsRemovalPreservesIdentityAndPlans(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Bob creates an invite too; it must be revoked, not kept redeemable.
-	if err := d.UpdateMemberRole(shared.ID, alice, bob, GroupRoleAdmin); err != nil {
+	if err := d.UpdateMemberRole(shared.ID, alice, bob, store.GroupRoleAdmin); err != nil {
 		t.Fatal(err)
 	}
 	_, bobCode, err := d.CreateInvite(shared.ID, bob, 5, 24*time.Hour)
@@ -228,7 +229,7 @@ func TestGroupsRemovalPreservesIdentityAndPlans(t *testing.T) {
 	if exists, err := d.HasUser(bob); err != nil || !exists {
 		t.Fatalf("user scope lost: %v, %v", exists, err)
 	}
-	if _, err := d.GetGroup(solo.ID, bob); err != ErrNotFound {
+	if _, err := d.GetGroup(solo.ID, bob); err != store.ErrNotFound {
 		t.Fatalf("sole-owned group err = %v, want ErrNoRows", err)
 	}
 	members, err := d.ListGroupMembers(shared.ID, alice)
@@ -289,7 +290,7 @@ func TestGroupsInviteCodesAreHashed(t *testing.T) {
 	}
 }
 
-func mustGroup(t *testing.T, d *Database, owner string) Group {
+func mustGroup(t *testing.T, d *Database, owner string) store.Group {
 	t.Helper()
 	group, err := d.CreateGroup(owner, "Test", "Owner")
 	if err != nil {
@@ -298,7 +299,7 @@ func mustGroup(t *testing.T, d *Database, owner string) Group {
 	return group
 }
 
-// Group writes never touch user-scoped financial tables.
+// store.Group writes never touch user-scoped financial tables.
 func TestGroupsLeaveFinancialTablesAlone(t *testing.T) {
 	d := openGroupTestDB(t)
 	alice := ensureTestUser(t, d, "https://issuer.test", "alice")
@@ -400,7 +401,7 @@ func TestGroupsInviteLifecycle(t *testing.T) {
 	if _, err := d.AcceptInvite(dupCode, bob, "Bob"); err == nil {
 		t.Fatal("duplicate join should fail")
 	}
-	if _, err := d.AcceptInvite("not-a-code", carol, "Carol"); !errors.Is(err, ErrNotFound) {
+	if _, err := d.AcceptInvite("not-a-code", carol, "Carol"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("unknown code err = %v, want ErrNoRows", err)
 	}
 }
@@ -410,31 +411,31 @@ func TestGroupsMissingGroupIsNotFound(t *testing.T) {
 	d := openGroupTestDB(t)
 	alice := ensureTestUser(t, d, "https://issuer.test", "alice")
 	missing := "00000000-0000-7000-8000-000000000000"
-	if _, err := d.GetGroup(missing, alice); !errors.Is(err, ErrNotFound) {
+	if _, err := d.GetGroup(missing, alice); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("get err = %v, want ErrNoRows", err)
 	}
-	if err := d.RenameGroup(missing, alice, "New"); !errors.Is(err, ErrNotFound) {
+	if err := d.RenameGroup(missing, alice, "New"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("rename err = %v, want ErrNoRows", err)
 	}
-	if err := d.DeleteGroup(missing, alice); !errors.Is(err, ErrNotFound) {
+	if err := d.DeleteGroup(missing, alice); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("delete err = %v, want ErrNoRows", err)
 	}
-	if _, err := d.ListGroupMembers(missing, alice); !errors.Is(err, ErrNotFound) {
+	if _, err := d.ListGroupMembers(missing, alice); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("list members err = %v, want ErrNoRows", err)
 	}
-	if err := d.UpdateMemberRole(missing, alice, alice, GroupRoleMember); !errors.Is(err, ErrNotFound) {
+	if err := d.UpdateMemberRole(missing, alice, alice, store.GroupRoleMember); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("role err = %v, want ErrNoRows", err)
 	}
-	if err := d.RemoveMember(missing, alice, alice); !errors.Is(err, ErrNotFound) {
+	if err := d.RemoveMember(missing, alice, alice); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("remove err = %v, want ErrNoRows", err)
 	}
-	if _, _, err := d.CreateInvite(missing, alice, 1, 24*time.Hour); !errors.Is(err, ErrNotFound) {
+	if _, _, err := d.CreateInvite(missing, alice, 1, 24*time.Hour); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("invite err = %v, want ErrNoRows", err)
 	}
-	if _, err := d.ListInvites(missing, alice); !errors.Is(err, ErrNotFound) {
+	if _, err := d.ListInvites(missing, alice); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("list invites err = %v, want ErrNoRows", err)
 	}
-	if err := d.RevokeInvite(missing, "x", alice); !errors.Is(err, ErrNotFound) {
+	if err := d.RevokeInvite(missing, "x", alice); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("revoke err = %v, want ErrNoRows", err)
 	}
 }
@@ -458,21 +459,21 @@ func TestGroupsRoleMatrix(t *testing.T) {
 	if _, err := d.AcceptInvite(code, carol, "Carol"); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.UpdateMemberRole(group.ID, alice, bob, GroupRoleAdmin); err != nil {
+	if err := d.UpdateMemberRole(group.ID, alice, bob, store.GroupRoleAdmin); err != nil {
 		t.Fatal(err)
 	}
 
 	// Member cannot manage.
-	if err := d.RenameGroup(group.ID, carol, "New"); !errors.Is(err, ErrGroupForbidden) {
+	if err := d.RenameGroup(group.ID, carol, "New"); !errors.Is(err, store.ErrGroupForbidden) {
 		t.Fatalf("member rename err = %v, want forbidden", err)
 	}
-	if _, _, err := d.CreateInvite(group.ID, carol, 1, 24*time.Hour); !errors.Is(err, ErrGroupForbidden) {
+	if _, _, err := d.CreateInvite(group.ID, carol, 1, 24*time.Hour); !errors.Is(err, store.ErrGroupForbidden) {
 		t.Fatalf("member invite err = %v, want forbidden", err)
 	}
-	if _, err := d.ListInvites(group.ID, carol); !errors.Is(err, ErrGroupForbidden) {
+	if _, err := d.ListInvites(group.ID, carol); !errors.Is(err, store.ErrGroupForbidden) {
 		t.Fatalf("member list invites err = %v, want forbidden", err)
 	}
-	if err := d.UpdateMemberRole(group.ID, carol, bob, GroupRoleMember); !errors.Is(err, ErrGroupForbidden) {
+	if err := d.UpdateMemberRole(group.ID, carol, bob, store.GroupRoleMember); !errors.Is(err, store.ErrGroupForbidden) {
 		t.Fatalf("member role change err = %v, want forbidden", err)
 	}
 	// Members can read the member list.
@@ -481,10 +482,10 @@ func TestGroupsRoleMatrix(t *testing.T) {
 	}
 	// Non-members get 404.
 	dave := ensureTestUser(t, d, "https://issuer.test", "dave")
-	if _, err := d.GetGroup(group.ID, dave); !errors.Is(err, ErrNotFound) {
+	if _, err := d.GetGroup(group.ID, dave); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("non-member get err = %v, want ErrNoRows", err)
 	}
-	if _, err := d.ListGroupMembers(group.ID, dave); !errors.Is(err, ErrNotFound) {
+	if _, err := d.ListGroupMembers(group.ID, dave); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("non-member list err = %v, want ErrNoRows", err)
 	}
 
@@ -498,7 +499,7 @@ func TestGroupsRoleMatrix(t *testing.T) {
 	if err := d.RemoveMember(group.ID, bob, carol); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.UpdateMemberRole(group.ID, bob, alice, GroupRoleMember); !errors.Is(err, ErrGroupForbidden) {
+	if err := d.UpdateMemberRole(group.ID, bob, alice, store.GroupRoleMember); !errors.Is(err, store.ErrGroupForbidden) {
 		t.Fatalf("admin demote owner err = %v, want forbidden", err)
 	}
 	second, err := d.CreateGroup(alice, "Second", "Alice")
@@ -512,10 +513,10 @@ func TestGroupsRoleMatrix(t *testing.T) {
 	if _, err := d.AcceptInvite(code2, bob, "Bob"); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.UpdateMemberRole(second.ID, alice, bob, GroupRoleAdmin); err != nil {
+	if err := d.UpdateMemberRole(second.ID, alice, bob, store.GroupRoleAdmin); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.RemoveMember(second.ID, bob, alice); !errors.Is(err, ErrGroupForbidden) {
+	if err := d.RemoveMember(second.ID, bob, alice); !errors.Is(err, store.ErrGroupForbidden) {
 		t.Fatalf("admin kick owner err = %v, want forbidden", err)
 	}
 }

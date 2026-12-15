@@ -16,7 +16,7 @@ func seedPendingHold(t *testing.T, s *sqliteStore) string {
 	seedAccount(t, s, "checking")
 	seed := bankSeedTransaction("Rent", "checking", "1000", true)
 	seed.TransactionTime = autoClaimNoon("2026-04-01")
-	applyDirectives(t, s, []BankDirective{bankUpsertDirective(seed, ProviderSimpleFIN, "bridge-checking", "pend-apr")})
+	applyDirectives(t, s, []store.BankDirective{bankUpsertDirective(seed, store.ProviderSimpleFIN, "bridge-checking", "pend-apr")})
 	model, err := s.LoadModel()
 	if err != nil || len(model.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", model, err)
@@ -106,10 +106,10 @@ func seedPatternWithPendingLast(t *testing.T, s *sqliteStore) (types.AnalysisFin
 		}
 		transaction.TransactionTime = when
 		key := "pattern-" + string(rune('a'+i))
-		keys := bankKeys(ProviderSimpleFIN, "bank", key)
-		applyDirectives(t, s, []BankDirective{
-			bankUpsertDirective(transaction, ProviderSimpleFIN, "bank", key),
-			{Observe: &BankObservation{Keys: keys, Facts: types.TransactionFacts{Description: "GROCER 123", Amount: "-30.00", Currency: "USD", PostedTime: when, OccurredAt: when}}},
+		keys := bankKeys(store.ProviderSimpleFIN, "bank", key)
+		applyDirectives(t, s, []store.BankDirective{
+			bankUpsertDirective(transaction, store.ProviderSimpleFIN, "bank", key),
+			{Observe: &store.BankObservation{Keys: keys, Facts: types.TransactionFacts{Description: "GROCER 123", Amount: "-30.00", Currency: "USD", PostedTime: when, OccurredAt: when}}},
 		})
 		rows, err := s.LoadBankTransactions()
 		if err != nil {
@@ -172,7 +172,7 @@ func TestClaimInsertViaInsertTransactionEnablesPendingHold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := insertTransaction(tx, 0, &pending, SourceBankSync); err != nil {
+	if err := insertTransaction(tx, 0, &pending, store.SourceBankSync); err != nil {
 		tx.Rollback()
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestInsertTransactionDisablesUnclaimedPendingHold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := insertTransaction(tx, 0, &pending, SourceBankSync); err != nil {
+	if err := insertTransaction(tx, 0, &pending, store.SourceBankSync); err != nil {
 		tx.Rollback()
 		t.Fatal(err)
 	}

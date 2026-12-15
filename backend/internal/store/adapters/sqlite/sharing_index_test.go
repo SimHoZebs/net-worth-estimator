@@ -437,7 +437,7 @@ func TestSharingSyncMaintainsIndex(t *testing.T) {
 	group := sharingGroup(t, d, "alice", "Club", "bob")
 	enableAuto(t, d, alice, group, "prime_card")
 	seed := syncPendingTransaction("sync-a", "prime_card", "2026-08-02")
-	summary, err := storeA.ApplySync(nil, []BankDirective{syncPendingDirective(seed)})
+	summary, err := storeA.ApplySync(nil, []store.BankDirective{syncPendingDirective(seed)})
 	if err != nil || summary.PendingInserted != 1 {
 		t.Fatalf("apply = %+v, err %v", summary, err)
 	}
@@ -456,11 +456,11 @@ func TestSharingSyncMaintainsIndex(t *testing.T) {
 		t.Fatalf("pending access = %+v, want automatic-group allow", access)
 	}
 	settled := syncSettledTransaction("posted-a", "prime_card", "Posted a", "2026-08-03")
-	settled.Source = SourceBankSync
-	summary, err = storeA.ApplySync(nil, []BankDirective{{Convert: &BankConvert{
+	settled.Source = store.SourceBankSync
+	summary, err = storeA.ApplySync(nil, []store.BankDirective{{Convert: &store.BankConvert{
 		ID:          pendingID,
 		Transaction: settled.Transaction,
-		AddKeys:     []BankKey{{Provider: ProviderSimpleFIN, AccountID: "bridge-prime_card", TransactionID: "posted-a"}},
+		AddKeys:     []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: "bridge-prime_card", TransactionID: "posted-a"}},
 	}}})
 	if err != nil || summary.SettledConverted != 1 {
 		t.Fatalf("convert = %+v, err %v", summary, err)
@@ -472,7 +472,7 @@ func TestSharingSyncMaintainsIndex(t *testing.T) {
 		t.Fatalf("index rows after settle = %d, want 1", got)
 	}
 	voidSeed := syncPendingTransaction("sync-b", "prime_card", "2026-08-04")
-	if _, err := storeA.ApplySync(nil, []BankDirective{syncPendingDirective(voidSeed)}); err != nil {
+	if _, err := storeA.ApplySync(nil, []store.BankDirective{syncPendingDirective(voidSeed)}); err != nil {
 		t.Fatal(err)
 	}
 	afterSeed, err := storeA.LoadModel()
@@ -488,7 +488,7 @@ func TestSharingSyncMaintainsIndex(t *testing.T) {
 	if voidID == "" {
 		t.Fatal("second synced row missing")
 	}
-	summary, err = storeA.ApplySync(nil, []BankDirective{{Void: voidID}})
+	summary, err = storeA.ApplySync(nil, []store.BankDirective{{Void: voidID}})
 	if err != nil {
 		t.Fatalf("void = %v", err)
 	}

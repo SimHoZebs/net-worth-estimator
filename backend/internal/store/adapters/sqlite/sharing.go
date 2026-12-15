@@ -501,7 +501,7 @@ func (d *Database) CheckSharedTransactionAccess(ownerID, transactionID, requeste
 	if direct > 0 {
 		return store.SharedTransactionAccess{Allowed: true, Reason: "manual-user"}, nil
 	}
-	// Group grants authorize only while both the requester and the source
+	// store.Group grants authorize only while both the requester and the source
 	// owner hold current membership. Ended membership denies immediately;
 	// no cached or indexed row survives it.
 	rows, err := d.db.Query(`SELECT audience_id FROM sharing_grants WHERE owner_user_id = ? AND transaction_id = ? AND audience_type = 'group' AND intent = 'shared'`, ownerID, transactionID)
@@ -546,7 +546,7 @@ func (d *Database) CheckSharedTransactionAccess(ownerID, transactionID, requeste
 }
 
 // ReadSharedTransaction returns one authorized transaction in the existing
-// transaction shape. Missing and denied transactions both report ErrNotFound.
+// transaction shape. Missing and denied transactions both report store.ErrNotFound.
 func (d *Database) ReadSharedTransaction(ownerID, transactionID, requesterID string) (types.Transaction, error) {
 	access, err := d.CheckSharedTransactionAccess(ownerID, transactionID, requesterID)
 	if err != nil {
@@ -690,7 +690,7 @@ func (d *Database) ListSharedTransactions(requesterID string) ([]store.SharedTra
 // from. A mismatch means the owner revised the source mid-accept, so the
 // accept fails explicitly instead of recording a torn link. The re-read
 // also re-checks live authorization, preserving the fail-closed revocation
-// window: a revoked grant reports ErrNotFound here.
+// window: a revoked grant reports store.ErrNotFound here.
 func (d *Database) verifySharingSourceCurrent(ownerID, transactionID, requesterID, snapshotRevision string) (types.Transaction, error) {
 	current, err := d.ReadSharedTransaction(ownerID, transactionID, requesterID)
 	if err != nil {
@@ -832,7 +832,7 @@ func (d *Database) CopySharedTransaction(ownerID, transactionID, requesterID, re
 	// this check is unaffected by later revocation by design.
 	if _, err := d.verifySharingSourceCurrent(ownerID, transactionID, requesterID, snapshotRevision); err != nil {
 		// Loud failure, never silent success. The cleanup cause uses %v
-		// so the result never unwraps to ErrNotFound: a leftover copy
+		// so the result never unwraps to store.ErrNotFound: a leftover copy
 		// must surface as 503, not "not found".
 		if derr := recipient.DeleteTransaction(created.ID); derr != nil {
 			return types.Transaction{}, fmt.Errorf("revoke unauthorized sharing copy: %v: %v", derr, err)

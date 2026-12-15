@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/apierror"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -15,19 +16,19 @@ type safeSpendingSummaryOutput struct {
 	Body         types.SafeSpendingSummary
 }
 
-func (s *handler) getSafeSpendingSummary(_ context.Context, _ *struct{}) (*safeSpendingSummaryOutput, error) {
+func (s *handler) getSafeSpendingSummary(ctx context.Context, _ *struct{}) (*safeSpendingSummaryOutput, error) {
 	cut := time.Now().Unix()
 	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	settings, err := s.store.GetSafeSpendingSettings()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	profile, err := s.store.GetFinancialProfile()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	summary := safespending.BuildAtCut(model, settings, profile, cut)
 	summary.Revision = revision
@@ -45,22 +46,22 @@ type safeSpendingPreviewInput struct {
 // as if the draft purchase were saved: it replaces the row with the same id,
 // or is appended at the end of the queue when the id is new or absent. It is
 // read-only and never writes.
-func (s *handler) previewSafeSpendingSummary(_ context.Context, input *safeSpendingPreviewInput) (*safeSpendingSummaryOutput, error) {
+func (s *handler) previewSafeSpendingSummary(ctx context.Context, input *safeSpendingPreviewInput) (*safeSpendingSummaryOutput, error) {
 	cut := time.Now().Unix()
 	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	if model == nil {
 		model = &types.FinancialModel{}
 	}
 	settings, err := s.store.GetSafeSpendingSettings()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	profile, err := s.store.GetFinancialProfile()
 	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+		return nil, apierror.Internal(ctx, err)
 	}
 	body := input.Body.Purchase
 	// Validation matches the saved row contract.

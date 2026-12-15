@@ -132,6 +132,7 @@ jobs:
             ':(exclude)backend/testdata/**'
             ':(exclude)backend/cmd/testing/**'
             ':(exclude)backend/internal/integrationfixtures/**'
+            ':(exclude)backend/internal/api/socialtest/**'
             ':(exclude)backend/internal/store/storetest/**'
             ':(exclude)backend/internal/blobstore/storetest/**'
             ':(exclude)backend/internal/simplefin/testdata/**'

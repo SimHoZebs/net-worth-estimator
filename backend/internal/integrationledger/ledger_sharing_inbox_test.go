@@ -13,27 +13,27 @@ import (
 
 func ledgerGroup(t *testing.T, world *ledgerWorld) string {
 	t.Helper()
-	created := ledgerDecode(t, ledgerServe(t, world.groups.Routes(), http.MethodPost, "/v1/groups", world.ownerSubject, `{"name":"Household"}`), http.StatusCreated)
+	created := ledgerDecode(t, ledgerServe(t, world.plan, http.MethodPost, "/v1/groups", world.ownerSubject, `{"name":"Household"}`), http.StatusCreated)
 	group, _ := created["group"].(map[string]any)
 	groupID, _ := group["id"].(string)
 	if groupID == "" {
 		t.Fatalf("group = %+v", created)
 	}
-	invite := ledgerDecode(t, ledgerServe(t, world.groups.Routes(), http.MethodPost, "/v1/groups/"+groupID+"/invites", world.ownerSubject, `{"maxUses":5}`), http.StatusCreated)
+	invite := ledgerDecode(t, ledgerServe(t, world.plan, http.MethodPost, "/v1/groups/"+groupID+"/invites", world.ownerSubject, `{"maxUses":5}`), http.StatusCreated)
 	code, _ := invite["code"].(string)
-	ledgerDecode(t, ledgerServe(t, world.groups.Routes(), http.MethodPost, "/v1/invites/accept", world.secondSubject, `{"code":`+ledgerQuote(code)+`}`), http.StatusOK)
+	ledgerDecode(t, ledgerServe(t, world.plan, http.MethodPost, "/v1/invites/accept", world.secondSubject, `{"code":`+ledgerQuote(code)+`}`), http.StatusOK)
 	return groupID
 }
 
 func ledgerGrant(t *testing.T, world *ledgerWorld, transactionID, audienceType, audienceID string) {
 	t.Helper()
-	ledgerDecode(t, ledgerServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/grants", world.ownerSubject,
+	ledgerDecode(t, ledgerServe(t, world.plan, http.MethodPost, "/v1/shared/grants", world.ownerSubject,
 		`{"transactionId":`+ledgerQuote(transactionID)+`,"audienceType":`+ledgerQuote(audienceType)+`,"audienceId":`+ledgerQuote(audienceID)+`,"requestId":`+ledgerQuote(ledgerRequestID(t))+`}`), http.StatusCreated)
 }
 
 func ledgerFeed(t *testing.T, world *ledgerWorld, subject, groupID string) map[string]any {
 	t.Helper()
-	return ledgerDecode(t, ledgerServe(t, world.sharing.Routes(), http.MethodGet, "/v1/shared/groups/"+groupID+"/feed", subject, ""), http.StatusOK)
+	return ledgerDecode(t, ledgerServe(t, world.plan, http.MethodGet, "/v1/shared/groups/"+groupID+"/feed", subject, ""), http.StatusOK)
 }
 
 func TestLedgerSharedRowGrantWithoutPolicyFeed(t *testing.T) {
@@ -72,7 +72,7 @@ func TestLedgerInboxPendingCounts(t *testing.T) {
 	ledgerGrant(t, world, bookshop, store.SharingAudienceUser, world.second)
 	ledgerGrant(t, world, refund, store.SharingAudienceUser, world.second)
 
-	pending := ledgerDecode(t, ledgerServe(t, world.inbox.Routes(), http.MethodGet, "/v1/inbox", world.secondSubject, ""), http.StatusOK)
+	pending := ledgerDecode(t, ledgerServe(t, world.plan, http.MethodGet, "/v1/inbox", world.secondSubject, ""), http.StatusOK)
 	items, _ := pending["items"].([]any)
 	if len(items) != 2 || pending["pendingCount"] != float64(2) {
 		t.Fatalf("inbox = %+v, want 2 pending items and a matching count", pending)
