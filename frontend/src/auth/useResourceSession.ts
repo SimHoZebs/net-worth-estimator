@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiBaseUrl } from "../api/runtime.ts";
-import { logout as logoutRequest } from "../api/generated/endpoints.ts";
+import { getLogoutUrl } from "../api/generated/endpoints.ts";
+import { waypointLogoutFetch } from "../api/waypoint-fetch.ts";
 import { isRecord } from "../domain/guards.ts";
 import {
 	cancelResourceQueries,
@@ -273,9 +274,15 @@ export function useResourceSession() {
 					mutationFn: () => {
 						if (signingOut.current !== attempt)
 							throw new Error("The active session changed.");
-						return logoutRequest({
+						// Logout returns a redirect body, not the JSON envelope
+						// the generated client models, so it uses the
+						// raw-response mutator with the generated URL builder.
+						return waypointLogoutFetch(getLogoutUrl(), {
+							method: "POST",
 							baseUrl: attempt.apiBaseUrl,
-							headers: { "Waypoint-Resource": attempt.session.resource.id },
+							headers: {
+								"Waypoint-Resource": attempt.session.resource.id,
+							},
 						});
 					},
 				})

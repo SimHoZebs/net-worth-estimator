@@ -1,9 +1,13 @@
+import {
+	acceptInboxShare as acceptInboxShareRequest,
+	declineInboxShare as declineInboxShareRequest,
+	listInbox as listInboxRequest,
+} from "@/api/generated/endpoints.ts";
 import type {
 	InboxShareItem as GeneratedInboxShareItem,
 	InboxShareItemStatus as GeneratedInboxStatus,
 } from "@/api/generated/model/index.ts";
 import type { Transaction } from "@/api/contracts.ts";
-import { waypointFetch } from "@/api/waypoint-fetch.ts";
 import { ownerResource } from "@/auth/resourceScope.ts";
 
 export type InboxStatus = GeneratedInboxStatus;
@@ -14,26 +18,14 @@ export type InboxShareItem = Omit<GeneratedInboxShareItem, "transaction"> & {
 	transaction?: Transaction;
 };
 
-interface InboxListResponse {
-	data: { items: InboxShareItem[]; pendingCount: number };
-}
-
-interface InboxItemResponse {
-	data: { item: InboxShareItem };
-}
-
 export async function listInbox(
 	status: InboxFilter = "pending",
 	signal?: AbortSignal,
 ): Promise<{ items: InboxShareItem[]; pendingCount: number }> {
-	const params = new URLSearchParams({ status });
-	const response = await waypointFetch<InboxListResponse>(
-		`/v1/inbox?${params.toString()}`,
-		{ signal },
-	);
+	const response = await listInboxRequest({ status }, { signal });
 	return {
-		items: response.data.items,
-		pendingCount: response.data.pendingCount ?? 0,
+		items: (response.data.items ?? []) as unknown as InboxShareItem[],
+		pendingCount: response.data.pendingCount,
 	};
 }
 
@@ -41,10 +33,11 @@ export async function listInbox(
 export async function readInboxPendingCount(
 	signal?: AbortSignal,
 ): Promise<number> {
-	const response = await waypointFetch<{
-		data: { pendingCount: number };
-	}>("/v1/inbox?status=all&countOnly=1", { signal });
-	return response.data.pendingCount ?? 0;
+	const response = await listInboxRequest(
+		{ status: "all", countOnly: "1" },
+		{ signal },
+	);
+	return response.data.pendingCount;
 }
 
 async function mutateShare(
@@ -52,18 +45,15 @@ async function mutateShare(
 	ownerUserId: string,
 	transactionId: string,
 ): Promise<InboxShareItem> {
-	const response = await waypointFetch<InboxItemResponse>(
-		`/v1/inbox/shares/${action}`,
-		{
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				owner: ownerResource(ownerUserId),
-				transactionId,
-			}),
-		},
-	);
-	return response.data.item;
+	const body = {
+		owner: ownerResource(ownerUserId),
+		transactionId,
+	};
+	const response =
+		action === "accept"
+			? await acceptInboxShareRequest(body)
+			: await declineInboxShareRequest(body);
+	return response.data.item as unknown as InboxShareItem;
 }
 
 export function acceptInboxShare(

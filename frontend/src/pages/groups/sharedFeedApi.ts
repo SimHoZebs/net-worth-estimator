@@ -1,53 +1,31 @@
-import { waypointFetch } from "@/api/waypoint-fetch.ts";
+import {
+	copySharedTransaction,
+	getGroupFeed,
+} from "@/api/generated/endpoints.ts";
+import type {
+	AmountInputBinding,
+	GroupFeedAudience,
+	GroupFeedItem,
+	GroupFeedOutputBody,
+	GroupFeedTotals,
+	Transaction as GeneratedTransaction,
+} from "@/api/generated/model/index.ts";
 import { ownerResource } from "@/auth/resourceScope.ts";
 import { mintShareRequestId } from "@/pages/sharingApi.ts";
 
 export type FeedDirection = "in" | "out" | "transfer";
 
-export interface FeedAudience {
-	type: "group" | "direct";
-	id?: string;
-	name: string;
-}
+export type FeedAudience = GroupFeedAudience;
 
-export interface FeedAmountInput {
-	source: string;
-	value?: unknown;
-	provider?: string;
-	arguments?: Record<string, unknown>;
-}
+export type FeedAmountInput = AmountInputBinding;
 
-export interface FeedTransactionAmount {
-	resolver: string;
-	config: Record<string, unknown>;
-	inputs: Record<string, FeedAmountInput>;
-}
+export type FeedTransactionAmount = GeneratedTransaction["amount"];
 
-export interface FeedTransaction {
-	id: string;
-	name: string;
-	sourceAccountId: string | null;
-	destinations: string[];
-	transactionTime: number;
-	pending?: boolean;
-	amount: FeedTransactionAmount;
-}
+export type FeedTransaction = GeneratedTransaction;
 
-export interface FeedItem {
-	ownerUserId: string;
-	sourceDisplayName: string;
-	audiences: FeedAudience[];
-	transaction: FeedTransaction;
-	/** Served fixed figure; absent when the amount is calculated. */
-	fixedAmount?: number;
-}
+export type FeedItem = GroupFeedItem;
 
-export interface FeedTotals {
-	count: number;
-	totalAmount: number;
-	varyingCount: number;
-	pendingCount: number;
-}
+export type FeedTotals = GroupFeedTotals;
 
 export interface FeedFilters {
 	startDate?: string;
@@ -58,29 +36,23 @@ export interface FeedFilters {
 	cursor?: string;
 }
 
-export interface FeedPage {
-	groupId: string;
-	items: FeedItem[];
-	totals: FeedTotals;
-	page: { nextCursor: string; hasMore: boolean };
-}
+export type FeedPage = GroupFeedOutputBody;
 
 export async function fetchGroupFeed(
 	groupId: string,
 	filters: FeedFilters = {},
 	signal?: AbortSignal,
 ): Promise<FeedPage> {
-	const params = new URLSearchParams();
-	if (filters.startDate) params.set("startDate", filters.startDate);
-	if (filters.endDate) params.set("endDate", filters.endDate);
-	for (const member of filters.members ?? []) params.append("member", member);
-	for (const direction of filters.directions ?? [])
-		params.append("direction", direction);
-	if (filters.limit) params.set("limit", String(filters.limit));
-	if (filters.cursor) params.set("cursor", filters.cursor);
-	const query = params.toString();
-	const response = await waypointFetch<{ data: FeedPage }>(
-		`/v1/shared/groups/${encodeURIComponent(groupId)}/feed${query ? `?${query}` : ""}`,
+	const response = await getGroupFeed(
+		groupId,
+		{
+			startDate: filters.startDate,
+			endDate: filters.endDate,
+			member: filters.members,
+			direction: filters.directions,
+			limit: filters.limit?.toString(),
+			cursor: filters.cursor,
+		},
 		{ signal },
 	);
 	const body = response.data;
@@ -90,17 +62,11 @@ export async function fetchGroupFeed(
 			...item,
 			transaction: {
 				...item.transaction,
-				sourceAccountId: item.transaction.sourceAccountId ?? null,
 				destinations: item.transaction.destinations ?? [],
 			},
 		})),
-		totals: body.totals ?? {
-			count: 0,
-			totalAmount: 0,
-			varyingCount: 0,
-			pendingCount: 0,
-		},
-		page: body.page ?? { nextCursor: "", hasMore: false },
+		totals: body.totals,
+		page: body.page,
 	};
 }
 
@@ -109,16 +75,10 @@ export async function saveSharedCopy(
 	transactionId: string,
 	requestId: string = mintShareRequestId(),
 ): Promise<FeedTransaction> {
-	const response = await waypointFetch<{
-		data: { transaction: FeedTransaction };
-	}>("/v1/shared/copies", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
-			owner: ownerResource(ownerUserId),
-			transactionId,
-			requestId,
-		}),
+	const response = await copySharedTransaction({
+		owner: ownerResource(ownerUserId),
+		transactionId,
+		requestId,
 	});
 	return response.data.transaction;
 }

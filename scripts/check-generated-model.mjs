@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Drift gate for the committed generated API model (audit finding 102).
 //
-// The generated model under frontend/src/api/generated/model is tracked
-// alongside frontend/openapi.snapshot.json. This check regenerates the model
-// from the snapshot into a scratch directory (never the committed tree) and
-// fails when the committed tree differs in any file. A snapshot-only change
+// The generated model under frontend/src/api/generated/model and the
+// generated transport client at frontend/src/api/generated/endpoints.ts
+// are tracked alongside frontend/openapi.snapshot.json. This check
+// regenerates both from the snapshot into a scratch directory (never the
+// committed tree) and fails when either differs. A snapshot-only change
 // therefore fails the gate here instead of silently landing without its
 // generated diff; run `bun --filter ./frontend api:generate` (or
 // scripts/refresh-openapi) and commit the regenerated tree to fix it.
 //
 // The scratch config is derived from frontend/orval.config.ts by rewriting
-// only its three path literals (input snapshot, transport cache target, and
+// only its three path literals (input snapshot, transport target, and
 // model output), so the check cannot drift away from the real generation
 // config. Scratch lives under frontend/node_modules/.cache (gitignored) and
 // is removed on exit.
@@ -67,7 +68,7 @@ try {
 			JSON.stringify(join(frontendDir, "openapi.snapshot.json")),
 		],
 		[
-			'"./node_modules/.cache/orval/waypoint-transport.ts"',
+			'"./src/api/generated/endpoints.ts"',
 			JSON.stringify(join(scratchDir, "waypoint-transport.ts")),
 		],
 		['"./src/api/generated/model"', JSON.stringify(scratchModel)],
@@ -117,6 +118,14 @@ try {
 			const actual = readFileSync(join(scratchModel, file));
 			if (!expected.equals(actual)) issues.push(`differs: ${file}`);
 		}
+		const committedTransport = readFileSync(
+			join(frontendDir, "src/api/generated/endpoints.ts"),
+		);
+		const regeneratedTransport = readFileSync(
+			join(scratchDir, "waypoint-transport.ts"),
+		);
+		if (!committedTransport.equals(regeneratedTransport))
+			issues.push("differs: src/api/generated/endpoints.ts");
 		if (issues.length) {
 			console.error(
 				"check-generated-model: committed generated model drifts from openapi.snapshot.json:",
@@ -125,12 +134,12 @@ try {
 			if (issues.length > 50)
 				console.error(`  ... and ${issues.length - 50} more`);
 			console.error(
-				"Regenerate with `bun --filter ./frontend api:generate` (or scripts/refresh-openapi), delete any stale files listed above (orval does not prune its output directory), and commit frontend/src/api/generated/model with the snapshot change.",
+				"Regenerate with `bun --filter ./frontend api:generate` (or scripts/refresh-openapi), delete any stale files listed above (orval does not prune its output directory), and commit frontend/src/api/generated/model and frontend/src/api/generated/endpoints.ts with the snapshot change.",
 			);
 			process.exitCode = 1;
 		} else {
 			console.log(
-				`check-generated-model: committed model matches the snapshot (${committed.length} files).`,
+				`check-generated-model: committed model matches the snapshot (${committed.length} files) and endpoints.ts matches the generated transport.`,
 			);
 		}
 	}

@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 import { Fragment } from "react";
 import { dateLabel, money } from "../../domain/format.ts";
 import { visibleAccounts, type Account } from "../../domain/model.ts";
-import type { CurrentPosition } from "../../api/position.ts";
+import type { CurrentPosition } from "../../api/generated/model/currentPosition.ts";
 import { AccountDot } from "../AccountIcon.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import {

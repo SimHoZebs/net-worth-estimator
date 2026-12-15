@@ -1,6 +1,6 @@
 import { finite, isRecord, stringValue } from "../domain/guards.ts";
-import { projectStochastic } from "./generated/endpoints.ts";
-import type { StochasticRequest } from "./generated/model/stochasticRequest.ts";
+import { getProjectStochasticUrl } from "./generated/endpoints.ts";
+import { waypointStreamFetch } from "./waypoint-fetch.ts";
 import { normalizeFinancialIndependenceEnvelope } from "./contracts.ts";
 import type {
 	ErrorSSEData,
@@ -350,13 +350,21 @@ export type StochasticRequestOptions = {
 };
 
 /** POST the stochastic projection and return the SSE stream. The streaming
- * response bypasses the JSON envelope handling: callers consume events. */
+ * response bypasses the JSON envelope handling: callers consume events.
+ * The generated client's projectStochastic models the stream as an
+ * AsyncIterable envelope; this reader needs the raw Response, so it uses
+ * the stream mutator with the generated URL builder. */
 export async function requestStochasticProjection(
 	request: unknown,
 	options: StochasticRequestOptions = {},
 ): Promise<Response> {
-	return projectStochastic(request as StochasticRequest, {
+	return waypointStreamFetch(getProjectStochasticUrl(), {
+		method: "POST",
 		signal: options.signal,
-		headers: { accept: "text/event-stream" },
+		headers: {
+			"Content-Type": "application/json",
+			accept: "text/event-stream",
+		},
+		body: JSON.stringify(request),
 	});
 }

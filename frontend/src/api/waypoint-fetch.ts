@@ -106,6 +106,73 @@ export async function waypointFetch<T>(
 	}
 }
 
+/**
+ * Generated-client (Orval fetch) mutator. Generated URL builders encode
+ * path arguments (urlEncodeParameters) but still serialize null query
+ * values as the literal "null", so the URL is sanitized here at the
+ * single transport boundary: null-valued query params are dropped. The
+ * per-segment decode-then-encode pass is idempotent over already-encoded
+ * segments (encode(decode(x)) == x for encodeURIComponent output), so it
+ * is kept as a harmless normalizer rather than removed.
+ * Routing mirrors the old hand client's route flags: identity routes use
+ * the auth mutator and the receipt image and versioned business-logo
+ * downloads use the blob mutator; all resolve the same {data, status,
+ * headers} envelope the generated functions return. The unversioned
+ * business-logo route is img-only: it answers 302 to the versioned asset,
+ * which fetch (redirect: "error" in the scoped transport) cannot follow
+ * through this dispatcher, so <img> consumers keep using it directly.
+ * Logout and the stochastic SSE operation instead resolve the raw
+ * Response their generated wrappers (or the SSE reader in sse.ts)
+ * consume. Mutators throw the shared error taxonomy, so generated code
+ * never maps errors itself.
+ */
+export async function waypointGeneratedFetch<T>(
+	url: string,
+	options?: WaypointRequestOptions,
+): Promise<T> {
+	const clean = sanitizeGeneratedUrl(url);
+	const path = clean.split("?")[0] ?? clean;
+	const method = (options?.method ?? "GET").toUpperCase();
+	if (path === "/v1/auth/logout") {
+		return waypointLogoutFetch(clean, options) as Promise<T>;
+	}
+	if (path === "/v1/projections/stochastic" && method === "POST") {
+		return waypointStreamFetch(clean, options) as Promise<T>;
+	}
+	if (path.startsWith("/v1/auth/")) {
+		return waypointAuthFetch<T>(clean, options);
+	}
+	if (
+		method === "GET" &&
+		(/^\/v1\/receipts\/[^/]+\/image$/.test(path) ||
+			/^\/v1\/assets\/business-logos\/[^/]+\/[^/]+$/.test(path))
+	) {
+		return waypointBlobFetch<T>(clean, options);
+	}
+	return waypointFetch<T>(clean, options);
+}
+
+function sanitizeGeneratedUrl(url: string): string {
+	const parsed = new URL(url, "http://waypoint.invalid");
+	const path = parsed.pathname
+		.split("/")
+		.map((segment) => {
+			if (segment === "") return segment;
+			try {
+				return encodeURIComponent(decodeURIComponent(segment));
+			} catch {
+				return encodeURIComponent(segment);
+			}
+		})
+		.join("/");
+	const params = new URLSearchParams();
+	for (const [key, value] of parsed.searchParams) {
+		if (value !== "null") params.append(key, value);
+	}
+	const query = params.toString();
+	return query ? `${path}?${query}` : path;
+}
+
 async function userRequest(
 	url: string,
 	options?: RequestInit,

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Refresh the committed OpenAPI contract from the server, then regenerate the
-# model types. The endpoint client in frontend/src/api/generated/endpoints.ts
-# is hand-maintained; clientBoundary.test.ts checks its route table against
-# this snapshot. Run from the repo root, or use `bun run openapi:refresh`
-# inside frontend/.
+# Refresh the committed OpenAPI contract from the server, then regenerate
+# the model types and the endpoint client (frontend/src/api/generated/
+# endpoints.ts) from it. clientBoundary.test.ts checks that every snapshot
+# operation has a generated client function. Run from the repo root, or use
+# `bun run openapi:refresh` inside frontend/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib/dev-tmp.sh

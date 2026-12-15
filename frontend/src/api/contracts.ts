@@ -1024,19 +1024,14 @@ export function generatedPositionRequest(
 
 export function normalizeCurrentPosition(
 	result: GeneratedCurrentPosition,
-): import("../api/position.ts").CurrentPosition {
+): GeneratedCurrentPosition {
 	return {
 		asOfDate: result.asOfDate,
 		netWorth: result.netWorth,
-		// A null account list means no positions were reported; the dialog
-		// renders it exactly like an empty list.
 		accounts: result.accounts,
 		...(result.changeSinceFirstSync
 			? {
-					changeSinceFirstSync: {
-						...result.changeSinceFirstSync,
-						fraction: result.changeSinceFirstSync.fraction ?? null,
-					},
+					changeSinceFirstSync: result.changeSinceFirstSync,
 				}
 			: {}),
 	};

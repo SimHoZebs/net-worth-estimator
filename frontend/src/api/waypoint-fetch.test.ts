@@ -6,9 +6,14 @@ import {
 } from "@/auth/resourceScope.ts";
 import { ApiHttpError, ApiNetworkError } from "@/api/http.ts";
 import { UserScopeError } from "@/api/scopedRequest.ts";
-import { waypointBlobFetch, waypointFetch } from "@/api/waypoint-fetch.ts";
+import {
+	waypointBlobFetch,
+	waypointFetch,
+	waypointGeneratedFetch,
+} from "@/api/waypoint-fetch.ts";
 import {
 	attachReceipt,
+	deleteAccount,
 	getAuthSession,
 	listTransactions,
 	logout,
@@ -141,6 +146,53 @@ it("builds query strings from the route table", async () => {
 	await listTransactions({ accountId: "a b" });
 	expect(String(seen[0]?.url)).toBe("/v1/transactions?accountId=a+b");
 	expect(seen[0]?.init?.method).toBe("GET");
+});
+
+it("omits null query values instead of sending the literal null", async () => {
+	const seen: { url: unknown }[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: unknown) => {
+			seen.push({ url });
+			return response({ transactions: [] });
+		}),
+	);
+	await waypointGeneratedFetch("/v1/transactions?accountId=a&since=null", {
+		method: "GET",
+	});
+	expect(String(seen[0]?.url)).toBe("/v1/transactions?accountId=a");
+});
+
+it("generated path arguments arrive percent-encoded at fetch", async () => {
+	const seen: { url: unknown }[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: unknown) => {
+			seen.push({ url });
+			return response({});
+		}),
+	);
+	await deleteAccount("a b&c=d");
+	expect(String(seen[0]?.url)).toBe("/v1/accounts/a%20b%26c%3Dd");
+});
+
+it("generated path arguments encode slash, question, and hash characters", async () => {
+	const seen: { url: unknown }[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: unknown) => {
+			seen.push({ url });
+			return response({});
+		}),
+	);
+	await deleteAccount("a/b");
+	await deleteAccount("a?b");
+	await deleteAccount("a#b");
+	expect(seen.map((call) => String(call.url))).toEqual([
+		"/v1/accounts/a%2Fb",
+		"/v1/accounts/a%3Fb",
+		"/v1/accounts/a%23b",
+	]);
 });
 
 it("keeps identity requests scope-free and logout responses live", async () => {
