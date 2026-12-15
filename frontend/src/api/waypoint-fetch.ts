@@ -83,7 +83,7 @@ export async function waypointBlobFetch<T>(
  * shared error taxonomy stay in one place instead of forking a second
  * client. Application requests flow query/mutation -> generated endpoint ->
  * mutator; only the mutator uses the network transport
- * (clientBoundary.test.ts). Resolves the full response envelope; throws UserScopeError or
+ * (oxlint no-restricted-globals). Resolves the full response envelope; throws UserScopeError or
  * ApiError; never resolves to Error.
  */
 export async function waypointFetch<T>(

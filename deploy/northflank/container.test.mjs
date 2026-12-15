@@ -8,6 +8,8 @@ import test from "node:test";
 
 const exec = promisify(execFile);
 const image = process.env.NORTHFLANK_TEST_IMAGE;
+if (process.env.REQUIRE_NORTHFLANK_TEST_IMAGE === "1") assert.ok(image, "REQUIRE_NORTHFLANK_TEST_IMAGE=1 but NORTHFLANK_TEST_IMAGE is not set; build the Northflank image and supply it");
+const skipWithoutImage = image ? false : "NORTHFLANK_TEST_IMAGE is not set; skipping image test (set REQUIRE_NORTHFLANK_TEST_IMAGE=1 to make a missing image fail)";
 const docker = async (...args) => (await exec("docker", args, { timeout: 120000 })).stdout.trim();
 const release = JSON.parse(await readFile(new URL("./release.json", import.meta.url), "utf8"));
 const verifyCommand = release.spec.spec.steps
@@ -45,7 +47,7 @@ async function waitForProvider(name, deadlineMs = 60000) {
   assert.fail(`ML provider did not become ready: ${await docker("logs", name)}`);
 }
 
-test("Northflank target persists learning and keeps the API independent of ML within Sandbox limits", { skip: !image, timeout: 240000 }, async (t) => {
+test("Northflank target persists learning and keeps the API independent of ML within Sandbox limits", { skip: skipWithoutImage, timeout: 240000 }, async (t) => {
   const name = `nwe-northflank-${randomUUID()}`;
   const volume = `${name}-data`;
   t.after(async () => {
@@ -155,7 +157,7 @@ test("Northflank migration dispatches detached and awaits the verdict under the 
   assert.ok(refs.indexOf("await-migration") < refs.indexOf("clear-maintenance"));
 });
 
-test("Northflank maintenance marker answers readiness without starting ML or API writers", { skip: !image, timeout: 120000 }, async (t) => {
+test("Northflank maintenance marker answers readiness without starting ML or API writers", { skip: skipWithoutImage, timeout: 120000 }, async (t) => {
   const name = `nwe-northflank-maintenance-${randomUUID()}`;
   const volume = `${name}-data`;
   t.after(async () => {

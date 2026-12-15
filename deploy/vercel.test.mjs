@@ -34,15 +34,32 @@ test("Vercel upload keeps workspace manifests without identity implementation", 
 
 test("Vercel proxies the API, callbacks, probes, and streams before static fallback", () => {
   const config = vercelConfig(settings);
-  const [catalog, proxy, filesystem, fallback] = config.routes;
+  const [catalog, proxy, security, filesystem, fallback] = config.routes;
   const pattern = new RegExp(`^${proxy.src}$`);
   for (const path of ["/v1", "/v1/auth/login", "/v1/auth/callback", "/v1/auth/backchannel-logout", "/v1/projections/stochastic", "/healthz", "/readyz"]) {
     assert.equal(path.replace(pattern, proxy.dest), `https://api.example.test${path}`);
   }
   for (const path of ["/", "/assets/app.js", "/settings", "/v10", "/readyz/unexpected"])
     assert.equal(pattern.test(path), false);
+  const securityHeaders = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+  };
+  // Handler routes allow only `handle` (the routing schema rejects any
+  // other property), so filesystem responses get the security headers
+  // from the continue route immediately before the handler. The catalog
+  // and API proxy routes above terminate, so neither carries them.
+  assert.deepEqual(Object.keys(filesystem), ["handle"]);
   assert.deepEqual(filesystem, { handle: "filesystem" });
-  assert.deepEqual(fallback, { src: "/(.*)", dest: "/index.html" });
+  assert.deepEqual(security, { src: "/(.*)", continue: true, headers: securityHeaders });
+  assert.equal(config.routes.indexOf(security), config.routes.indexOf(filesystem) - 1);
+  assert.equal(config.routes.indexOf(security), config.routes.indexOf(proxy) + 1);
+  assert.deepEqual(fallback, { src: "/(.*)", dest: "/index.html", headers: securityHeaders });
+  // The API proxy route's headers stay exactly its no-store cache header:
+  // framing/sniffing protection belongs to the app documents, not proxied API.
+  assert.deepEqual(proxy.headers, { "Cache-Control": "no-store" });
+  assert.equal(proxy.headers["X-Content-Type-Options"], undefined);
+  assert.equal(proxy.headers["X-Frame-Options"], undefined);
   assert.equal(config.framework, null);
   assert.equal(config.outputDirectory, "frontend/dist");
   assert.equal(proxy.headers["Cache-Control"], "no-store");

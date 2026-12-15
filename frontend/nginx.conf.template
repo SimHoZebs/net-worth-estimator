@@ -9,6 +9,12 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # The signed-in app must not be framed by another origin or have its
+    # content type sniffed. Server-level so static responses inherit them;
+    # locations with their own add_header would need to repeat them.
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+
     # Public process/readiness probes contain no financial or identity data.
     location ~ ^/(healthz|readyz)$ {
         proxy_pass ${BACKEND_URL};

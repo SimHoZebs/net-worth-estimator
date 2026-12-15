@@ -116,8 +116,10 @@ test("publishes commit-addressed images with pinned actions and no latest tag", 
   assert.doesNotMatch(publishJob, /pull_request|secrets\.(?!GITHUB_TOKEN)/);
   assert.match(publishJob, /packages: write/);
   assert.match(publishJob, /persist-credentials: false/);
-  assert.match(publishJob, /sha-\$\{\{ github\.event_name == 'workflow_run'/);
-  assert.match(publishJob, /head_sha \|\| github\.sha/);
+  assert.match(publishJob, /sha-\$\{\{ env\.RELEASE_SHA \}\}/);
+  // The release SHA fallback is spelled exactly once, as the workflow env;
+  // every checkout, tag, and script step reads that one value.
+  assert.equal((workflow.match(/github\.event_name == 'workflow_run' && github\.event\.workflow_run\.head_sha \|\| github\.sha/g) ?? []).length, 1);
   assert.doesNotMatch(publishJob, /:latest\b/);
   for (const [, ref] of publishJob.matchAll(/uses: (\S+)/g)) {
     assert.match(ref, /^[^@\s]+@[a-f0-9]{40}$/);
@@ -151,9 +153,9 @@ test("build exclusions and Dockerfile inputs invalidate every image while test-o
     );
     assert.equal(changesInput(paths, ["README.md"]), false, `${component} must reuse for unrelated Markdown`);
     const testOnly = {
-      backend: ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/category-reprocess/main_test.go", "deploy/migrations.test.mjs"],
+      backend: ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/category-reprocess/main_test.go", "backend/internal/store/storetest/contract.go", "backend/internal/blobstore/storetest/contract.go", "deploy/migrations.test.mjs"],
       frontend: ["frontend/src/domain/model.test.ts", "frontend/src/components/Editor.test.tsx", "frontend/tests/integration/selectLabels.spec.ts", "frontend/scripts/lint-design-system.test.ts", "frontend/playwright.config.ts"],
-      "backend-northflank": ["backend/internal/domain/model_test.go", "deploy/northflank/test_runtime.py", "deploy/northflank/container.test.mjs"],
+      "backend-northflank": ["backend/internal/domain/model_test.go", "backend/internal/store/storetest/contract.go", "backend/internal/blobstore/storetest/contract.go", "deploy/northflank/test_runtime.py", "deploy/northflank/container.test.mjs"],
       auth: ["auth/better-auth/src/server.test.ts", "auth/better-auth/test-support.ts"],
     }[component];
     for (const path of testOnly) assert.equal(changesInput(paths, [path], exclusions), false, `${component} must reuse for test-only ${path}`);
@@ -219,7 +221,7 @@ test("Docker contexts exclude tests while retaining runtime embedded fixtures", 
     assert.equal(spawnSync("git", ["init", "--quiet", directory], { encoding: "utf8" }).status, 0);
     writeFileSync(join(directory, ".gitignore"), readFileSync(new URL("../.dockerignore", import.meta.url)));
     const included = ["backend/cmd/server/main.go", "backend/internal/receipts/adapters/mock/testdata/market.json", "backend/internal/receipts/adapters/mock/testdata/market.png", "backend/internal/simplefin/profiles.json", "backend/internal/businesslogos/logos/example.svg", "frontend/src/main.tsx"];
-    const excluded = ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/category-reprocess/main_test.go", "frontend/tests/integration/selectLabels.spec.ts", "frontend/src/domain/model.test.ts", "frontend/scripts/lint-design-system.test.ts", "deploy/migrations.test.mjs", "deploy/northflank/test_runtime.py"];
+    const excluded = ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/category-reprocess/main_test.go", "backend/internal/store/storetest/contract.go", "backend/internal/blobstore/storetest/contract.go", "frontend/tests/integration/selectLabels.spec.ts", "frontend/src/domain/model.test.ts", "frontend/scripts/lint-design-system.test.ts", "deploy/migrations.test.mjs", "deploy/northflank/test_runtime.py"];
     const result = spawnSync("git", ["-C", directory, "check-ignore", "--no-index", "--stdin"], { input: [...included, ...excluded].join("\n") + "\n", encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split("\n"), excluded);
@@ -229,7 +231,7 @@ test("Docker contexts exclude tests while retaining runtime embedded fixtures", 
 test("frontend Docker pins the repository Bun version and checks production sources only", () => {
   const pinned = readFileSync(new URL("../.bun-version", import.meta.url), "utf8").trim();
   assert.match(dockerfiles.frontend, new RegExp(`ARG BUN_VERSION=${pinned.replaceAll(".", "\\.")}`));
-  assert.match(dockerfiles.frontend, /FROM oven\/bun:\$\{BUN_VERSION\}-alpine AS bun/);
+  assert.match(dockerfiles.frontend, /FROM oven\/bun:\$\{BUN_VERSION\}-alpine@sha256:[a-f0-9]{64} AS bun/);
   assert.match(dockerfiles.frontend, /COPY --from=bun \/usr\/local\/bin\/bun \/usr\/local\/bin\/bun/);
   assert.match(dockerfiles.frontend, /\(cd frontend && bun check\)/);
   assert.doesNotMatch(dockerfiles.frontend, /bun --filter \.\/frontend typecheck/);
@@ -257,6 +259,10 @@ test("floating base families keep readable tags pinned to exact digests", () => 
     ["ml/Dockerfile", ml, "python:3.14-slim"],
     ["backend/Dockerfile", dockerfiles.backend, "alpine:3.22"],
     ["frontend/Dockerfile", dockerfiles.frontend, "node:24-alpine"],
+    ["frontend/Dockerfile", dockerfiles.frontend, "nginx:1.31.10-alpine"],
+    ["frontend/Dockerfile", dockerfiles.frontend, "oven/bun:${BUN_VERSION}-alpine"],
+    ["auth/better-auth/Dockerfile", dockerfiles.auth, "oven/bun:1.4.5-slim"],
+    ["auth/better-auth/Dockerfile", dockerfiles.auth, "oven/bun:1.4.5"],
   ]) {
     const froms = dockerfile.split("\n").filter((line) => line.startsWith(`FROM ${family}`));
     assert.ok(froms.length > 0, `${label} must use ${family}`);
@@ -301,14 +307,13 @@ test("every operator env key read by the server is listed in .env.example", () =
     assert.ok(envExample.includes(`${key}=`), `${key} is read under backend but missing from .env.example`);
   }
   const compose = readFileSync(new URL("../docker-compose.yml", import.meta.url), "utf8");
-  for (const key of [
-    "NET_WORTH_ESTIMATOR_GMAIL_CLIENT_ID",
-    "NET_WORTH_ESTIMATOR_GMAIL_CLIENT_SECRET",
-    "NET_WORTH_ESTIMATOR_GMAIL_REDIRECT_URL",
-    "NET_WORTH_ESTIMATOR_SIMPLEFIN_MIN_TRIGGER_INTERVAL",
-    "NET_WORTH_ESTIMATOR_SIMPLEFIN_RATE_LIMIT_COOLDOWN",
-    "NET_WORTH_ESTIMATOR_PROXY_SECRET",
-  ]) {
+  // Every operator key documented in .env.example that the server reads
+  // must be passed through Compose; an explicit list omits new keys
+  // silently, as it once did for four documented settings.
+  const documentedKeys = new Set(
+    [...envExample.matchAll(/NET_WORTH_ESTIMATOR_[A-Z0-9_]+/g)].map((match) => match[0]),
+  );
+  for (const key of [...readKeys].filter((key) => documentedKeys.has(key)).sort()) {
     assert.ok(compose.includes(`${key}:`), `${key} must pass through docker-compose.yml to the backend`);
   }
   const authCompose = readFileSync(new URL("../auth/compose.auth.yml", import.meta.url), "utf8");

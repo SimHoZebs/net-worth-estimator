@@ -25,6 +25,8 @@ coverage
 !backend/internal/receipts/adapters/mock/testdata/**
 backend/cmd/testing
 backend/internal/integrationfixtures
+backend/internal/store/storetest
+backend/internal/blobstore/storetest
 frontend/tests
 frontend/**/*.test.ts
 frontend/**/*.test.tsx

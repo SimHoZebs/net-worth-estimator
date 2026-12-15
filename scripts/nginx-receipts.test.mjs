@@ -8,6 +8,13 @@ import test from "node:test";
 const image = process.env.NGINX_TEST_IMAGE;
 if (process.env.REQUIRE_NGINX_TEST_IMAGE === "1") assert.ok(image, "E2E must supply its Nginx image");
 
+test("the app server block sends nosniff and DENY framing headers", async () => {
+  const source = await readFile(new URL("../frontend/nginx.conf.template", import.meta.url), "utf8");
+  const appServer = source.slice(source.indexOf("server {"), source.indexOf("# Optional browser-facing"));
+  assert.match(appServer, /add_header X-Content-Type-Options nosniff always;/);
+  assert.match(appServer, /add_header X-Frame-Options DENY always;/);
+});
+
 test("receipt upload limit preserves API proxy inheritance and other route limits", { skip: !image }, async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "nginx-receipt-upload-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -33,6 +40,9 @@ ${source.replaceAll("${BACKEND_URL}", "http://127.0.0.1:18082")}
 nginx -t -c /checks/nginx.conf
 nginx -c /checks/nginx.conf
 trap 'nginx -s quit -c /checks/nginx.conf' EXIT
+wget -S -O /dev/null http://127.0.0.1/ 2>/tmp/headers
+grep -qi 'X-Content-Type-Options: nosniff' /tmp/headers
+grep -qi 'X-Frame-Options: DENY' /tmp/headers
 yes x | head -c 2097152 > /tmp/upload
 wget -q -T 5 -O - --post-file=/tmp/upload http://127.0.0.1/v1/receipts
 if wget -T 5 -O /dev/null --post-file=/tmp/upload http://127.0.0.1/v1/accounts 2>/tmp/other-error; then exit 1; fi

@@ -7,8 +7,9 @@ import test from "node:test";
 
 const run = promisify(execFile);
 const image = process.env.DEPLOYMENT_TEST_IMAGE;
+if (process.env.REQUIRE_DEPLOYMENT_TEST_IMAGE === "1") assert.ok(image, "REQUIRE_DEPLOYMENT_TEST_IMAGE=1 but DEPLOYMENT_TEST_IMAGE is not set; build the deployment image and supply it");
 
-test("API image supports non-root command overrides, explicit setup, schema-only boot, and probes on a provider port", { skip: !image }, async (t) => {
+test("API image supports non-root command overrides, explicit setup, schema-only boot, and probes on a provider port", { skip: image ? false : "DEPLOYMENT_TEST_IMAGE is not set; skipping image test (set REQUIRE_DEPLOYMENT_TEST_IMAGE=1 to make a missing image fail)" }, async (t) => {
   const { stdout } = await run("docker", ["image", "inspect", image]);
   const config = JSON.parse(stdout)[0].Config;
   assert.equal(config.User, "app:app");

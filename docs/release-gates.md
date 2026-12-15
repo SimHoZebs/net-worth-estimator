@@ -105,7 +105,8 @@ the QA-03 test files' headers and in section 4 below.
   A full Northflank release requires its exact `main-<12-char-sha>` workflow
   run ID, `concluded: true` and `status: success`, a successful
   prepare-migration reset, a successful migrate dispatch, successful
-  `wait-migration-1` through `wait-migration-10` steps, a successful
+  `wait-migration-<n>` steps for every step present in the run detail,
+  contiguous from 1 through the highest numbered step, a successful
   await-migration verdict (await-migration exit 0, meaning migrate.sh
   exited 0 and wrote ok), and public readiness exactly `ok`. A short API deploy
   instead requires its exact run to have concluded successfully with the

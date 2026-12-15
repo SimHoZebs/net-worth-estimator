@@ -59,7 +59,22 @@ test("frontend entry and vendor chunks stay within their gzip budgets", () => {
         timeout: 300000,
       },
     );
-    assert.equal(build.status, 0, build.stderr || build.stdout);
+    if (build.status !== 0) {
+      const output = `${build.stderr || ""}\n${build.stdout || ""}`;
+      // A missing install surfaces as a raw Vite loader error (the build
+      // config and its plugins cannot load). Name the fix instead of
+      // making the reader decode ERR_MODULE_NOT_FOUND.
+      if (
+        /ERR_MODULE_NOT_FOUND|Cannot find (?:package|module)|Failed to load config/i.test(
+          output,
+        )
+      ) {
+        assert.fail(
+          `frontend build config cannot load (dependencies are probably missing). Run \`bun install --frozen-lockfile\` first, then rerun this test.\n${output}`,
+        );
+      }
+      assert.equal(build.status, 0, output);
+    }
 
     const assets = join(outDir, "assets");
     const files = readdirSync(assets).filter((file) => file.endsWith(".js"));

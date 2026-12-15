@@ -156,6 +156,68 @@ test("rejects unsuccessful run, dispatch, and await-migration status", async () 
   );
 });
 
+test("derives the wait-migration chain from the run detail, including an eleventh step", async () => {
+  const elevenWaits = Array.from({ length: 11 }, (_, index) => ({ kind: "Action", ref: `wait-migration-${index + 1}`, response: { status: "success", attempts: 1 } }));
+  const withEleven = (steps) => ({ data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...steps, migration] } } } });
+  const ok = await verifyNorthflankRelease({
+    env: baseEnv,
+    fetchImpl: successfulFetch({ detail: withEleven(elevenWaits) }),
+    sleep: async () => {},
+    now: () => 1000,
+  });
+  assert.equal(ok.run.id, "run-exact");
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: withEleven([...elevenWaits.slice(0, 10), { ...elevenWaits[10], response: { status: "failure" } }]) }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /wait-migration-11 step.*did not succeed/,
+  );
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: withEleven(elevenWaits.filter((step) => step.ref !== "wait-migration-7")) }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /has no wait-migration-7 step/,
+  );
+});
+
+test("ignores wait-migration-0 and non-Action wait steps when deriving the chain", async () => {
+  const withWaits = (steps) => ({ data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...steps, migration] } } } });
+  const onlyStepZero = [{ kind: "Action", ref: "wait-migration-0", response: { status: "success", attempts: 1 } }];
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: withWaits(onlyStepZero) }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /has no wait-migration-1 step/,
+  );
+  const nonActionWaits = Array.from({ length: 10 }, (_, index) => ({ kind: "Release", ref: `wait-migration-${index + 1}`, response: { status: "success", attempts: 1 } }));
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: withWaits(nonActionWaits) }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /has no wait-migration-1 step/,
+  );
+  // A wait-migration-0 beside a full Action chain does not displace step 1.
+  const ok = await verifyNorthflankRelease({
+    env: baseEnv,
+    fetchImpl: successfulFetch({ detail: withWaits([...onlyStepZero, ...waits]) }),
+    sleep: async () => {},
+    now: () => 1000,
+  });
+  assert.equal(ok.run.id, "run-exact");
+});
+
 test("rejects an explicit nonzero await-migration exit code", async () => {
   const detail = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...waits, { ...migration, response: { status: "success", data: { exitCode: 1 } } }] } } } };
   await assert.rejects(

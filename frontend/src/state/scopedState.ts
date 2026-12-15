@@ -41,6 +41,8 @@ export function assertCurrentScope(
  * Wrap one query fetch with the shared scope guards. The endpoint call and
  * every error/pending/notification decision stay with the caller. `assertBefore`
  * is for reads that must also reject a stale scope before issuing a request.
+ * The `fetch` parameter here is an injected callback, never the network
+ * global; .oxlintrc.json exempts this file from no-restricted-globals for it.
  */
 export function scopedQueryFn<T>({
 	scope,

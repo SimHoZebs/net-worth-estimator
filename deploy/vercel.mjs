@@ -7,6 +7,11 @@ const [bunMajor, bunMinor] = pinnedBun.split(".");
 // Vercel manages patch releases and accepts a major/minor channel.
 const bunVersion = `${bunMajor}.${bunMinor}.x`;
 
+const securityHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+};
+
 export function vercelConfig(env) {
   const backend = origin(env.BACKEND_URL, "BACKEND_URL");
   const publicOrigin = origin(env.NET_WORTH_ESTIMATOR_PUBLIC_URL, "NET_WORTH_ESTIMATOR_PUBLIC_URL");
@@ -69,8 +74,13 @@ export function vercelConfig(env) {
           },
         ],
       },
+      // Handler routes allow only `handle`, so the security headers for
+      // filesystem responses ride on a continue route placed immediately
+      // before it. The catalog and API proxy routes above terminate, so
+      // their responses never reach this route and stay unchanged.
+      { src: "/(.*)", continue: true, headers: securityHeaders },
       { handle: "filesystem" },
-      { src: "/(.*)", dest: "/index.html" },
+      { src: "/(.*)", dest: "/index.html", headers: securityHeaders },
     ],
   };
 }

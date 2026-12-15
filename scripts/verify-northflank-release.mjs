@@ -60,6 +60,49 @@ function requireStepSuccess(runDetail, runId, ref, label, finder = findAnyStep) 
   return step;
 }
 
+function collectSteps(value, out = [], seen = new Set()) {
+  if (!value || typeof value !== "object" || seen.has(value)) return out;
+  seen.add(value);
+  if (typeof value.ref === "string") out.push(value);
+  for (const child of Object.values(value)) collectSteps(child, out, seen);
+  return out;
+}
+
+// The wait-migration chain length belongs to the run definition, not to
+// this verifier: derive the expected steps from the run detail by prefix,
+// sorted numerically, and require them contiguous from 1. Only Action
+// steps count (a Release step reusing the ref is not a wait), and
+// numbering starts at 1, so wait-migration-0 never satisfies the chain.
+// Adding wait-migration-11 to the workflow therefore extends the
+// contract instead of silently accepting a run whose eleventh step
+// never ran.
+function requireWaitMigrationSteps(runDetail, runId) {
+  const waits = new Map();
+  for (const step of collectSteps(runDetail)) {
+    if (step.kind !== "Action") continue;
+    const match = /^wait-migration-(\d+)$/.exec(step.ref);
+    if (!match) continue;
+    const number = Number(match[1]);
+    if (number < 1) continue;
+    const existing = waits.get(number);
+    if (!existing || (step.kind === "Action" && existing.kind !== "Action")) {
+      waits.set(number, step);
+    }
+  }
+  if (waits.size === 0) {
+    throw new Error(`Northflank run ${runId} has no wait-migration-1 step`);
+  }
+  const highest = Math.max(...waits.keys());
+  for (let number = 1; number <= highest; number++) {
+    const ref = `wait-migration-${number}`;
+    const step = waits.get(number);
+    if (!step) throw new Error(`Northflank run ${runId} has no ${ref} step`);
+    if (step.response?.status !== "success") {
+      throw new Error(`Northflank ${ref} step in run ${runId} did not succeed`);
+    }
+  }
+}
+
 function explicitExitCodes(migration) {
   const response = migration?.response ?? {};
   return [
@@ -137,9 +180,7 @@ export async function verifyNorthflankRelease({
       } else {
         requireStepSuccess(spec, selectedRun.id, "prepare-migration", "prepare-migration", findActionStep);
         requireStepSuccess(spec, selectedRun.id, "migrate", "migrate dispatch", findActionStep);
-        for (let attempt = 1; attempt <= 10; attempt++) {
-          requireStepSuccess(spec, selectedRun.id, `wait-migration-${attempt}`, `wait-migration-${attempt}`, findActionStep);
-        }
+        requireWaitMigrationSteps(spec, selectedRun.id);
         migration = requireStepSuccess(spec, selectedRun.id, "await-migration", "await-migration", findActionStep);
         const exitCodes = explicitExitCodes(migration);
         if (exitCodes.some((code) => typeof code !== "number" || !Number.isFinite(code) || code !== 0)) {

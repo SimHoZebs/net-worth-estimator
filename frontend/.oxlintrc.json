@@ -23,7 +23,47 @@
 	"categories": {
 		"correctness": "error"
 	},
+	"overrides": [
+		{
+			"files": ["src/api/waypoint-fetch.ts", "src/state/scopedState.ts"],
+			"rules": {
+				"no-restricted-globals": "off"
+			}
+		},
+		{
+			"files": [
+				"**/*.test.ts",
+				"**/*.test.tsx",
+				"**/*.spec.ts",
+				"**/*.spec.tsx",
+				"src/mocks/**",
+				"tests/**"
+			],
+			"rules": {
+				"no-restricted-globals": "off"
+			}
+		}
+	],
 	"rules": {
+		"no-restricted-globals": [
+			"error",
+			{
+				"name": "fetch",
+				"message": "Use the Orval mutator (waypointFetch and family in src/api/waypoint-fetch.ts) instead of the bare fetch global."
+			},
+			{
+				"name": "XMLHttpRequest",
+				"message": "Use the Orval mutator (waypointFetch and family in src/api/waypoint-fetch.ts) instead of XMLHttpRequest."
+			},
+			{
+				"name": "EventSource",
+				"message": "Use the Orval mutator (waypointFetch and family in src/api/waypoint-fetch.ts) instead of EventSource."
+			},
+			{
+				"name": "WebSocket",
+				"message": "Use the Orval mutator (waypointFetch and family in src/api/waypoint-fetch.ts) instead of WebSocket."
+			}
+		],
 		"jsx-a11y/prefer-tag-over-role": "off",
 		"jsx-a11y/click-events-have-key-events": "off",
 		"jsx-a11y/no-noninteractive-element-interactions": "off",

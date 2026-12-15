@@ -107,9 +107,9 @@ jobs:
           # Merge-ref caches are throwaway, so only main persists layers.
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=northflank-test' || '' }}
       - name: Verify the constrained deployment
-        run: NORTHFLANK_TEST_IMAGE=northflank-ml-test node --test deploy/northflank/container.test.mjs
+        run: NORTHFLANK_TEST_IMAGE=northflank-ml-test REQUIRE_NORTHFLANK_TEST_IMAGE=1 node --test deploy/northflank/container.test.mjs
       - name: Verify the migration frame in the deployment image
-        run: DEPLOYMENT_TEST_IMAGE=northflank-ml-test node --test --test-name-pattern 'API image' deploy/migrate.test.mjs
+        run: DEPLOYMENT_TEST_IMAGE=northflank-ml-test REQUIRE_DEPLOYMENT_TEST_IMAGE=1 node --test --test-name-pattern 'API image' deploy/migrate.test.mjs
       - name: Build the standalone deployment image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -121,11 +121,11 @@ jobs:
           # Merge-ref caches are throwaway, so only main persists layers.
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=deployment-test' || '' }}
       - name: Verify the standalone deployment image
-        run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test deploy/container.test.mjs
+        run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test REQUIRE_DEPLOYMENT_TEST_IMAGE=1 node --test deploy/container.test.mjs
       - name: Verify the migration frame in the standalone deployment image
-        run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test --test-name-pattern 'API image' deploy/migrate.test.mjs
+        run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test REQUIRE_DEPLOYMENT_TEST_IMAGE=1 node --test --test-name-pattern 'API image' deploy/migrate.test.mjs
       - name: Verify the real-Nginx provider and receipt routing contracts
-        run: NGINX_TEST_IMAGE=nginx:1.31.10-alpine REQUIRE_NGINX_TEST_IMAGE=1 node --test scripts/nginx-provider.test.mjs scripts/nginx-receipts.test.mjs
+        run: NGINX_TEST_IMAGE=nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae REQUIRE_NGINX_TEST_IMAGE=1 node --test scripts/nginx-provider.test.mjs scripts/nginx-receipts.test.mjs
 
   gate:
     name: Frontend and static gates

@@ -1,5 +1,5 @@
 ARG BUN_VERSION=1.4.5
-FROM oven/bun:${BUN_VERSION}-alpine AS bun
+FROM oven/bun:${BUN_VERSION}-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
 
 FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
 ARG VITE_APP_BASEPATH=/
@@ -22,7 +22,7 @@ COPY frontend/ ./frontend/
 # with `bun --filter ./frontend openapi:refresh` whenever the backend API changes.
 RUN bun --filter ./frontend api:generate && (cd frontend && bun check) && VITE_APP_BASEPATH=${VITE_APP_BASEPATH} bun --filter ./frontend build
 
-FROM nginx:1.31.10-alpine
+FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
 
 ENV BACKEND_URL=http://backend:8787 \
     NGINX_ENVSUBST_FILTER=^BACKEND_URL$

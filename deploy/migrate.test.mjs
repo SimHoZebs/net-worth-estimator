@@ -9,6 +9,8 @@ import { DatabaseSync } from "node:sqlite";
 import test, { after } from "node:test";
 import { backups, migrateScript, rows, run, runTool, sha256File, sqlite, tools } from "./migration-test-fixture.mjs";
 
+if (process.env.REQUIRE_DEPLOYMENT_TEST_IMAGE === "1") assert.ok(process.env.DEPLOYMENT_TEST_IMAGE, "REQUIRE_DEPLOYMENT_TEST_IMAGE=1 but DEPLOYMENT_TEST_IMAGE is not set; build the deployment image and supply it");
+
 const owned = new Set();
 after(async () => { for (const directory of owned) await rm(directory, { recursive: true, force: true }); });
 
@@ -721,7 +723,7 @@ test("real pending migration refuses a partial sync-dead-columns shape without a
 });
 
 test("API image with no pending migration writes nothing and fails on a missing database", {
-  skip: !process.env.DEPLOYMENT_TEST_IMAGE,
+  skip: process.env.DEPLOYMENT_TEST_IMAGE ? false : "DEPLOYMENT_TEST_IMAGE is not set; skipping image test (set REQUIRE_DEPLOYMENT_TEST_IMAGE=1 to make a missing image fail)",
 }, async () => {
   const image = process.env.DEPLOYMENT_TEST_IMAGE;
   // The pending script ships beside the frame exactly while this tree
