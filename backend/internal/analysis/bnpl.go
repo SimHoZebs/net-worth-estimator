@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -64,7 +65,7 @@ func (BNPL) Analyze(ctx context.Context, input types.AnalysisSnapshot) ([]types.
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if transaction.Pending || transaction.Void || transaction.Facts.Currency != "USD" {
+		if !domain.AnalysisSettledParticipates(transaction) || transaction.Facts.Currency != "USD" {
 			continue
 		}
 		facts := transaction.Facts

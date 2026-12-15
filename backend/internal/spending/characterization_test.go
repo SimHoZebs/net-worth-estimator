@@ -64,6 +64,7 @@ func (r Row) unknownAmt() Row       { r.AmountKnown = false; return r }
 func (r Row) cat(c, src string) Row { r.Category = c; r.CategorySource = src; return r }
 func (r Row) named(name string) Row { r.Transaction.Name = name; return r }
 func (r Row) pending() Row          { r.Transaction.Pending = true; r.Transaction.Enabled = false; return r }
+func (r Row) projected() Row        { r.Transaction.Source = "projected"; return r }
 func (r Row) disabled() Row         { r.Transaction.Enabled = false; return r }
 func (r Row) voided() Row           { r.Transaction.Void = true; r.Transaction.Enabled = false; return r }
 func (r Row) claimed(schedule, occurrence string) Row {
@@ -251,12 +252,13 @@ func TestCharacterizationFallbackToPeriodStartWithoutOpenStatement(t *testing.T)
 	}
 }
 
-func TestCharacterizationPendingIncludedVoidDisabledExcludedScheduleOmitted(t *testing.T) {
+func TestCharacterizationPendingIncludedVoidDisabledProjectedExcludedScheduleOmitted(t *testing.T) {
 	result := activity(t, []Row{
 		baseRow(t, "pending-disabled", "2026-11-10").pending(),
 		baseRow(t, "void", "2026-11-10").voided(),
 		baseRow(t, "disabled", "2026-11-10").disabled(),
 		baseRow(t, "excluded", "2026-11-10").disabled(),
+		baseRow(t, "projected", "2026-11-10").projected(),
 		baseRow(t, "pending-after-cut", "2026-12-01").pending(),
 	}, func(input *Input) {
 		// A schedule owns no recorded row; occurrences never reach selection.

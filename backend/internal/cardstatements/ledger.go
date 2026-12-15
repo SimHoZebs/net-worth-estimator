@@ -234,7 +234,8 @@ func (l *statementLedger) collectRecorded(claims claimSet) bool {
 			continue
 		}
 		date := evidence.PostingDay(tx)
-		if tx.Pending {
+		// Within this evidence-gated loop, not settled means pending.
+		if !domain.SettledParticipates(tx) {
 			// An authorization that remains open cannot post into a prior
 			// close. Keep the observed statement and locate the potential
 			// liability using the earliest date it could still post.
@@ -259,7 +260,8 @@ func (l *statementLedger) collectRecorded(claims claimSet) bool {
 			continue
 		}
 		amount, known := ev.RecordedAmount(tx.ID)
-		if tx.Pending {
+		// Within this evidence-gated loop, not settled means pending.
+		if !domain.SettledParticipates(tx) {
 			// A bank-reported authorization is evidence at the cut. A priced
 			// card purchase is forecast as posted, into the earliest open
 			// statement selected above. A pending repayment is not confirmed

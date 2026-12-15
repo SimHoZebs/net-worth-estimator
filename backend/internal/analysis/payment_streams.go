@@ -86,7 +86,7 @@ func paymentGroups(ctx context.Context, transactions []types.AnalysisTransaction
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if tx.Pending || tx.Void {
+		if !domain.AnalysisSettledParticipates(tx) {
 			continue
 		}
 		facts := tx.Facts

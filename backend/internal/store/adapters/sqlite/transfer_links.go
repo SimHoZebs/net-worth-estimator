@@ -159,7 +159,7 @@ func loadTransferLeg(tx *userTx, id string) (transferLegEvidence, error) {
 	} else if len(model.Destinations) > 0 {
 		key.AccountID = model.Destinations[0]
 	}
-	key.Settled = !model.Pending && !model.Void
+	key.Settled = domain.SettledParticipates(model)
 	leg = transferLegEvidence{model: model, key: key}
 	return leg, nil
 }
@@ -197,6 +197,32 @@ func scanTransferLink(row interface{ Scan(...any) error }) (types.TransferLink, 
 	var link types.TransferLink
 	err := row.Scan(&link.LegA, &link.LegB, &link.FindingID, &link.Actor, &link.CreatedAt)
 	return link, err
+}
+
+// bumpAnalysisForTransferLinkTx dirties every leg whose payment exclusion
+// changed through the existing dirty-fact path: one analysis revision bump
+// plus a dirty row per leg, so the next payments pass recomputes the touched
+// streams (and their candidate components) with the new link set instead of
+// carrying exclusions forward. The facts themselves did not change, so the
+// rows ride the generic facts-changed kind.
+func bumpAnalysisForTransferLinkTx(tx *userTx, legs map[string]bool) error {
+	if _, err := tx.Exec(`INSERT INTO analysis_inputs(user_id, revision) VALUES (?, 1)
+		ON CONFLICT(user_id) DO UPDATE SET revision = revision + 1`, tx.userID); err != nil {
+		return err
+	}
+	sorted := make([]string, 0, len(legs))
+	for leg := range legs {
+		sorted = append(sorted, leg)
+	}
+	sort.Strings(sorted)
+	for _, leg := range sorted {
+		if _, err := tx.Exec(`INSERT INTO analysis_fact_dirty(user_id, transaction_id, revision, kind)
+			VALUES (?, ?, (SELECT revision FROM analysis_inputs WHERE user_id = ?), 'facts-changed')
+			ON CONFLICT(user_id, transaction_id) DO UPDATE SET revision = excluded.revision, kind = excluded.kind`, tx.userID, leg, tx.userID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ConfirmTransferPair wires one detector-ranked opposite-leg pair as a single
@@ -282,6 +308,27 @@ func (s *sqliteStore) ConfirmTransferPair(findingID, peerTransactionID, actor st
 	} else if err != sql.ErrNoRows {
 		return link, err
 	}
+	// Every leg whose payment exclusion changes dirties after the write:
+	// the new pair plus any partner this confirm displaces.
+	displaced := map[string]bool{legA: true, legB: true}
+	displacedRows, err := tx.Query(`SELECT leg_a, leg_b FROM analysis_transfer_links WHERE (leg_a = ? OR leg_b = ? OR leg_a = ? OR leg_b = ?) AND user_id = ?`, detection.TransactionID, detection.TransactionID, peerTransactionID, peerTransactionID)
+	if err != nil {
+		return link, err
+	}
+	for displacedRows.Next() {
+		var displacedA, displacedB string
+		if err := displacedRows.Scan(&displacedA, &displacedB); err != nil {
+			displacedRows.Close()
+			return link, err
+		}
+		displaced[displacedA] = true
+		displaced[displacedB] = true
+	}
+	if err := displacedRows.Err(); err != nil {
+		displacedRows.Close()
+		return link, err
+	}
+	displacedRows.Close()
 	if _, err := tx.Exec(`DELETE FROM analysis_transfer_links WHERE (leg_a = ? OR leg_b = ? OR leg_a = ? OR leg_b = ?) AND user_id = ?`, detection.TransactionID, detection.TransactionID, peerTransactionID, peerTransactionID); err != nil {
 		return link, err
 	}
@@ -312,6 +359,9 @@ func (s *sqliteStore) ConfirmTransferPair(findingID, peerTransactionID, actor st
 		}, true); err != nil {
 			return link, err
 		}
+	}
+	if err := bumpAnalysisForTransferLinkTx(tx, displaced); err != nil {
+		return link, err
 	}
 	link = types.TransferLink{LegA: legA, LegB: legB, FindingID: findingID, Actor: actor, CreatedAt: now}
 	// A confirmed pair changes how the projection nets these legs, so the
@@ -359,6 +409,9 @@ func (s *sqliteStore) RemoveTransferLinkByLeg(transactionID string) (types.Trans
 		return types.TransferLink{}, err
 	}
 	if _, err := tx.Exec(`DELETE FROM analysis_transfer_links WHERE leg_a = ? AND leg_b = ? AND user_id = ?`, legA, legB); err != nil {
+		return types.TransferLink{}, err
+	}
+	if err := bumpAnalysisForTransferLinkTx(tx, map[string]bool{legA: true, legB: true}); err != nil {
 		return types.TransferLink{}, err
 	}
 	// Unlinking restores the split-leg totals, so dirty the cached

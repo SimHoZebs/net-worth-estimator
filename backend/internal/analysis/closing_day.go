@@ -64,7 +64,7 @@ type closingDaySettled struct {
 func closingDaySettledRows(transactions []types.AnalysisTransaction) []closingDaySettled {
 	rows := make([]closingDaySettled, 0, len(transactions))
 	for _, transaction := range transactions {
-		if transaction.Pending || transaction.Void || transaction.Facts.Currency != "USD" {
+		if !domain.AnalysisSettledParticipates(transaction) || transaction.Facts.Currency != "USD" {
 			continue
 		}
 		stamp := max(transaction.Facts.PostedTime, transaction.Facts.OccurredAt)
@@ -252,7 +252,7 @@ func analyzeClosingDayAccount(ctx context.Context, account types.AnalysisAccount
 			continue
 		}
 		if row.cents > 0 {
-			if closingDayHasMarker(row.text, transferExclusionMarkers) {
+			if domain.TransferTextHasExclusionMarker(row.text) {
 				continue
 			}
 			for day := 1; day <= 31; day++ {

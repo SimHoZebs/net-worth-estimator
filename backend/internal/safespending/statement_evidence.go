@@ -97,7 +97,7 @@ func (st *cutState) PostedDeltaBetween(cardID string, fromExclusive, toInclusive
 	total := 0.0
 	for i := range ordered {
 		tx := &ordered[i]
-		if tx.Pending || !evidence.Touches(*tx, cardID) {
+		if !domain.SettledParticipates(*tx) || !evidence.Touches(*tx, cardID) {
 			continue
 		}
 		if !evidence.RecordedByCut(*tx, toInclusive) {

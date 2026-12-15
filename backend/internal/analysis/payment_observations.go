@@ -5,6 +5,7 @@ import (
 	"math"
 	"sort"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -27,10 +28,14 @@ func detectPaymentStreams(ctx context.Context, input types.AnalysisSnapshot) ([]
 	if cache != nil && cache.loaded && cache.owner == input.UserID && cache.revision == input.Revision {
 		return cache.streams, ctx.Err()
 	}
-	transfers, err := paymentTransferIDs(ctx, input.Transactions)
+	// Payment exclusion drops exactly the strong transfer legs Transfer
+	// review confirms plus owner-confirmed link legs; merely ambiguous
+	// candidates stay in their streams.
+	selection, err := paymentTransferSelection(ctx, input.Transactions)
 	if err != nil {
 		return nil, err
 	}
+	transfers := paymentExclusionIDs(selection, input.TransferLinks)
 	groups, err := paymentGroups(ctx, input.Transactions)
 	if err != nil {
 		return nil, err
@@ -53,7 +58,7 @@ func detectPaymentStreams(ctx context.Context, input types.AnalysisSnapshot) ([]
 func latestPaymentDay(transactions []types.AnalysisTransaction) int64 {
 	var latest int64
 	for _, tx := range transactions {
-		if !tx.Pending && !tx.Void {
+		if domain.AnalysisSettledParticipates(tx) {
 			latest = max(latest, paymentStamp(tx.Facts)/86400)
 		}
 	}
@@ -62,12 +67,14 @@ func latestPaymentDay(transactions []types.AnalysisTransaction) int64 {
 
 // observePaymentStream summarizes one identity group and its external-only
 // view. The incremental path reuses it for affected groups only, so
-// recomputed statistics match full detection exactly.
-func observePaymentStream(owner string, group paymentGroup, candidates []paymentOccurrence, transfers map[string]bool, latest int64) *paymentStream {
+// recomputed statistics match full detection exactly. Excluded carries the
+// strong transfer legs plus owner-confirmed link legs: a leg in either set
+// leaves the external view, while a merely ambiguous leg stays.
+func observePaymentStream(owner string, group paymentGroup, candidates []paymentOccurrence, excluded map[string]bool, latest int64) *paymentStream {
 	stream := observePaymentGroup(owner, group, candidates, latest)
 	var external []paymentOccurrence
 	for _, item := range candidates {
-		if !transfers[item.transaction.TransactionID] && !paymentRefundMarker.MatchString(item.text) {
+		if !excluded[item.transaction.TransactionID] && !paymentRefundMarker.MatchString(item.text) {
 			external = append(external, item)
 		}
 	}

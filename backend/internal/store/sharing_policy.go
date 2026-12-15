@@ -99,7 +99,7 @@ func PolicyCoversTransaction(policy SharingPolicy, transaction types.Transaction
 	if !policy.Enabled || len(policy.AccountIDs) == 0 {
 		return false
 	}
-	if transaction.Void {
+	if !domain.SharingFeedParticipates(transaction) {
 		return false
 	}
 	selected := map[string]bool{}

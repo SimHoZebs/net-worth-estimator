@@ -266,10 +266,11 @@ func TestTransferAndPaymentPathsShareWindowBoundary(t *testing.T) {
 				transferTransaction("in", "savings-bridge", "simplefin", "TRANSFER IN", "100.00", tc.day),
 			}
 			detections := analyzeTransfer(t, items)
-			pairs, err := paymentTransferPairs(context.Background(), items)
+			selection, err := paymentTransferSelection(context.Background(), items)
 			if err != nil {
 				t.Fatal(err)
 			}
+			pairs := selection.CandidateAdjacency()
 			if got := len(detections) == 2; got != tc.want {
 				t.Fatalf("detector matched=%v, want %v: %+v", got, tc.want, detections)
 			}
@@ -277,6 +278,97 @@ func TestTransferAndPaymentPathsShareWindowBoundary(t *testing.T) {
 				t.Fatalf("payment path matched=%v, want %v: %+v", got, tc.want, pairs)
 			}
 		})
+	}
+}
+
+// Payment exclusion is exactly the strong set Transfer review confirms:
+// competing legs stay moderate (ranked for review) and stay in their
+// payment streams, while a unique pair excludes both legs. Candidate
+// adjacency still names every matched pair for incremental coupling.
+func TestPaymentExclusionEqualsStrongTransferSet(t *testing.T) {
+	ambiguous := []types.AnalysisTransaction{
+		transferTransaction("out", "checking-bridge", "bank-a", "TRANSFER OUT", "-200.00", 5),
+		transferTransaction("in-one", "savings-bridge", "bank-b", "TRANSFER IN", "200.00", 5),
+		transferTransaction("in-two", "savings-bridge", "bank-b", "TRANSFER IN", "200.00", 6),
+	}
+	findings := analyzeTransfer(t, ambiguous)
+	strongFromReview := map[string]bool{}
+	for _, finding := range findings {
+		if finding.Strength == "strong" {
+			strongFromReview[finding.TransactionID] = true
+		}
+	}
+	if len(strongFromReview) != 0 {
+		t.Fatalf("ambiguous legs confirmed strong: %+v", findings)
+	}
+	for _, finding := range findings {
+		if finding.Strength != "moderate" {
+			t.Fatalf("ambiguous leg not moderate: %+v", finding)
+		}
+	}
+	selection, err := paymentTransferSelection(context.Background(), ambiguous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	excluded := paymentExclusionIDs(selection, nil)
+	if len(excluded) != 0 {
+		t.Fatalf("payment exclusion = %v, want empty for moderate-only legs", excluded)
+	}
+	pairs := selection.CandidateAdjacency()
+	if !pairs["out"]["in-one"] || !pairs["out"]["in-two"] {
+		t.Fatalf("candidate adjacency lost a rival pair: %+v", pairs)
+	}
+
+	unique := []types.AnalysisTransaction{
+		transferTransaction("checking-leg", "checking-bridge", "simplefin", "CHASE CREDIT CARD PAYMENT", "-500.00", 5),
+		transferTransaction("card-leg", "card-bridge", "simplefin", "PAYMENT RECEIVED", "500.00", 6),
+	}
+	uniqueSelection, err := paymentTransferSelection(context.Background(), unique)
+	if err != nil {
+		t.Fatal(err)
+	}
+	excluded = paymentExclusionIDs(uniqueSelection, nil)
+	if len(excluded) != 2 || !excluded["checking-leg"] || !excluded["card-leg"] {
+		t.Fatalf("payment exclusion = %v, want both strong legs", excluded)
+	}
+}
+
+// Owner-confirmed links exclude their legs from payment streams even when
+// the pair is only moderate: the confirmed inflow leaves its stream's
+// external view while its ambiguous rival stays.
+func TestPaymentExclusionIncludesConfirmedLinks(t *testing.T) {
+	ambiguous := []types.AnalysisTransaction{
+		transferTransaction("out", "checking-bridge", "bank-a", "TRANSFER OUT", "-200.00", 5),
+		transferTransaction("in-one", "savings-bridge", "bank-b", "TRANSFER IN", "200.00", 5),
+		transferTransaction("in-two", "savings-bridge", "bank-b", "TRANSFER IN", "200.00", 6),
+	}
+	externalIDs := func(links []types.TransferLink) map[string]bool {
+		input := types.AnalysisSnapshot{UserID: "owner", Revision: 1, Transactions: ambiguous, TransferLinks: links}
+		streams, err := detectPaymentStreams(context.Background(), input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, stream := range streams {
+			if stream.external == nil {
+				continue
+			}
+			for _, item := range stream.external.occurrences {
+				out[item.transaction.TransactionID] = true
+			}
+		}
+		return out
+	}
+	without := externalIDs(nil)
+	if !without["in-one"] || !without["in-two"] {
+		t.Fatalf("unlinked rivals should stay external, got %v", without)
+	}
+	with := externalIDs([]types.TransferLink{{LegA: "in-one", LegB: "out", FindingID: "f1", Actor: "owner", CreatedAt: 1}})
+	if with["in-one"] {
+		t.Fatalf("confirmed inflow leg should be excluded, got %v", with)
+	}
+	if !with["in-two"] {
+		t.Fatalf("ambiguous rival should stay external, got %v", with)
 	}
 }
 

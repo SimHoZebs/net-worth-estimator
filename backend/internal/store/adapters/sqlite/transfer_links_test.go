@@ -696,3 +696,169 @@ func TestConfirmTransferPairRelinkDeletesOldLinkAndMembers(t *testing.T) {
 		t.Fatalf("orphan member rows=%d", orphans)
 	}
 }
+
+// Confirming and unlinking a transfer pair dirties both legs through the
+// analysis dirty-fact path (one revision bump per write), and the analysis
+// snapshot carries the confirmed links while they exist.
+func TestTransferLinkChangesDirtyPaymentLegsAndReachSnapshot(t *testing.T) {
+	s := openSQLiteStore(t)
+	checking, loan := seedTransferPair(t, s, 0)
+	byTransaction := completeTransferPairAnalysis(t, s, []types.AnalysisDetection{
+		transferPairDetection(checking, loan, "outflow", []string{loan}),
+		transferPairDetection(loan, checking, "inflow", []string{checking}),
+	})
+	revisionBefore, err := s.AnalysisInputRevision()
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := confirmTransferPair(t, s, byTransaction[checking], loan)
+	revisionAfter, err := s.AnalysisInputRevision()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revisionAfter <= revisionBefore {
+		t.Fatalf("confirm did not bump analysis revision: %d -> %d", revisionBefore, revisionAfter)
+	}
+	dirty, err := s.ListAnalysisDirtyFacts(revisionBefore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirtyIDs := map[string]bool{}
+	for _, fact := range dirty {
+		dirtyIDs[fact.TransactionID] = true
+		if fact.Revision != revisionAfter {
+			t.Fatalf("dirty fact %+v not at bumped revision %d", fact, revisionAfter)
+		}
+	}
+	if !dirtyIDs[checking] || !dirtyIDs[loan] {
+		t.Fatalf("confirm dirty=%+v, want both legs", dirty)
+	}
+	var snapshotLinks []types.TransferLink
+	if err := withRowTx(s.db, func(tx *userTx) error {
+		snapshot, err := loadAnalysisSnapshot(tx, revisionAfter)
+		if err != nil {
+			return err
+		}
+		snapshotLinks = snapshot.TransferLinks
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshotLinks) != 1 || snapshotLinks[0] != link {
+		t.Fatalf("snapshot links=%+v, want confirmed link", snapshotLinks)
+	}
+
+	if _, err := s.RemoveTransferLinkByLeg(loan); err != nil {
+		t.Fatal(err)
+	}
+	revisionFinal, err := s.AnalysisInputRevision()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revisionFinal <= revisionAfter {
+		t.Fatalf("unlink did not bump analysis revision: %d -> %d", revisionAfter, revisionFinal)
+	}
+	dirty, err = s.ListAnalysisDirtyFacts(revisionAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirtyIDs = map[string]bool{}
+	for _, fact := range dirty {
+		dirtyIDs[fact.TransactionID] = true
+	}
+	if !dirtyIDs[checking] || !dirtyIDs[loan] {
+		t.Fatalf("unlink dirty=%+v, want both legs back", dirty)
+	}
+	snapshotLinks = nil
+	if err := withRowTx(s.db, func(tx *userTx) error {
+		snapshot, err := loadAnalysisSnapshot(tx, revisionFinal)
+		if err != nil {
+			return err
+		}
+		snapshotLinks = snapshot.TransferLinks
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshotLinks) != 0 {
+		t.Fatalf("snapshot links after unlink=%+v, want none", snapshotLinks)
+	}
+}
+
+// Relinking one leg onto a new peer displaces the old far partner: that
+// displaced leg also gets a facts-changed dirty row at the new analysis
+// revision, so its payment stream recomputes without the old exclusion.
+func TestTransferLinkRelinkDirtiesDisplacedFarPartner(t *testing.T) {
+	s := openSQLiteStore(t)
+	stamp := time.Date(2026, time.March, 10, 12, 0, 0, 0, time.UTC).Unix()
+	checking := seedTransferLinkLeg(t, s, "CREDIT CARD PAYMENT", "checking", "bridge-checking", "out-1", "-500.00", "USD", false, stamp)
+	loan := seedTransferLinkLeg(t, s, "PAYMENT RECEIVED", "loan", "bridge-loan", "in-1", "500.00", "USD", true, stamp)
+	byTransaction := completeTransferPairAnalysis(t, s, []types.AnalysisDetection{
+		transferPairDetection(checking, loan, "outflow", []string{loan}),
+		transferPairDetection(loan, checking, "inflow", []string{checking}),
+	})
+	confirmTransferPair(t, s, byTransaction[checking], loan)
+
+	other := seedTransferLinkLeg(t, s, "OTHER LEG", "savings", "bridge-savings", "other-1", "500.00", "USD", true, stamp)
+	run, _, claimed, err := s.ClaimAnalysis("transfer", "transfer-v2-relink-dirty")
+	if err != nil || !claimed {
+		t.Fatalf("claim relink run: claimed=%v err=%v", claimed, err)
+	}
+	if err := s.CompleteAnalysis(run, []types.AnalysisDetection{
+		transferPairDetection(checking, other, "outflow", []string{other}),
+		transferPairDetection(other, checking, "inflow", []string{checking}),
+	}, ""); err != nil {
+		t.Fatal(err)
+	}
+	findings, err := s.ListAnalysisFindings(types.AnalysisFindingFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var relinkFinding types.AnalysisFinding
+	for _, finding := range findings {
+		if finding.TransactionID == checking && finding.RunID == run.ID {
+			relinkFinding = finding
+		}
+	}
+	if relinkFinding.ID == "" {
+		t.Fatalf("no relink finding for %s in %+v", checking, findings)
+	}
+
+	revisionBefore, err := s.AnalysisInputRevision()
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmTransferPair(t, s, relinkFinding, other)
+	revisionAfter, err := s.AnalysisInputRevision()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revisionAfter <= revisionBefore {
+		t.Fatalf("relink did not bump analysis revision: %d -> %d", revisionBefore, revisionAfter)
+	}
+	dirty, err := s.ListAnalysisDirtyFacts(revisionBefore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byLeg := map[string]store.AnalysisDirtyFact{}
+	for _, fact := range dirty {
+		byLeg[fact.TransactionID] = fact
+	}
+	for _, leg := range []string{checking, other, loan} {
+		fact, ok := byLeg[leg]
+		if !ok {
+			t.Fatalf("relink dirty=%+v, want a row for leg %s", dirty, leg)
+		}
+		if fact.Revision != revisionAfter || fact.Kind != "facts-changed" {
+			t.Fatalf("relink dirty for %s = %+v, want facts-changed at revision %d", leg, fact, revisionAfter)
+		}
+	}
+	links, err := s.ListTransferLinks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantA, wantB := sortedTransferLegs(checking, other)
+	if len(links) != 1 || links[0].LegA != wantA || links[0].LegB != wantB {
+		t.Fatalf("links after relink=%+v, want only %s/%s", links, wantA, wantB)
+	}
+}

@@ -71,6 +71,12 @@ type AnalysisSnapshot struct {
 	UserID       string
 	Transactions []AnalysisTransaction
 	Accounts     []AnalysisAccount
+	// TransferLinks carries the owner's confirmed transfer pairs so payment
+	// detection excludes confirmed legs exactly like strong pairs. Link
+	// writes dirty both legs through the analysis dirty-fact path, so an
+	// incremental pass recomputes the touched streams when a link lands or
+	// is removed.
+	TransferLinks []TransferLink
 }
 
 type AnalysisEvidence struct {

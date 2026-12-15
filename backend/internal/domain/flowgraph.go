@@ -20,6 +20,9 @@ type flowEdgeKey struct {
 
 // settledHistoryEvents applies in-window settled transactions as actual movements.
 // The projection emits no events for settled history, so each becomes one synthetic event.
+// Eligibility is the execution rule (enabled alone), matching the history
+// application in prepare.go: an enabled pending or void row draws its
+// movement here exactly as it would move balances there.
 // Only manual transactions synthesize; rule templates stay event-driven.
 func settledHistoryEvents(model *types.FinancialModel, transactions []types.Transaction, ruleIDs map[string]bool, events []types.TransactionEvent, rows []types.ProjectionRow, startDate, endDate string) []types.TransactionEvent {
 	covered := make(map[string]bool, len(events))
@@ -52,7 +55,7 @@ func settledHistoryEvents(model *types.FinancialModel, transactions []types.Tran
 		if ruleIDs[transaction.ID] {
 			continue
 		}
-		if !transaction.Enabled || transaction.Void {
+		if !ExecutionParticipates(*transaction) {
 			continue
 		}
 		day := transactionDay(transaction)

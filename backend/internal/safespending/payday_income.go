@@ -27,7 +27,9 @@ func claimState(model *types.FinancialModel, cut int64) claimStateResult {
 			continue
 		}
 		prior := byClaim[*tx.Claim]
-		if prior == nil || (prior.Pending && !tx.Pending) {
+		// Evidence rows only: not settled means pending, so a settled row
+		// always wins the occurrence over an authorization.
+		if prior == nil || (!domain.SettledParticipates(*prior) && domain.SettledParticipates(*tx)) {
 			byClaim[*tx.Claim] = tx
 		}
 	}
@@ -36,7 +38,7 @@ func claimState(model *types.FinancialModel, cut int64) claimStateResult {
 	for claim, tx := range byClaim {
 		if evidence.Posted(*tx, cut) {
 			settled[claim] = true
-		} else if tx.Pending {
+		} else if !domain.SettledParticipates(*tx) {
 			pending[claim] = true
 		}
 	}

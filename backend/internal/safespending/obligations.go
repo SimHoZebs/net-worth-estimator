@@ -151,7 +151,8 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	// a missing link says nothing about whether the bill was paid.
 	barred := map[types.TransactionClaim]bool{}
 	for claim, tx := range claims.byClaim {
-		if tx.Pending {
+		// Winning claims are evidence rows, where not settled means pending.
+		if !domain.SettledParticipates(*tx) {
 			continue
 		}
 		day := evidence.PostingDay(*tx)
@@ -234,9 +235,9 @@ func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types
 	// A pending transaction may claim an occurrence without sharing its route.
 	// Only a hold on the same cash movement can stand in for the bill in the
 	// forecast. The cash baseline independently checks whether it covers that hold.
-	if claim != nil && (!claim.Pending || pendingBillRouteMatches(rule, claim)) {
+	if claim != nil && (domain.SettledParticipates(*claim) || pendingBillRouteMatches(rule, claim)) {
 		row.TransactionID = &claim.ID
-		if !claim.Pending {
+		if domain.SettledParticipates(*claim) {
 			row.Status = "paid"
 			actual := evidence.PostingDay(*claim)
 			row.ActualDate = &actual

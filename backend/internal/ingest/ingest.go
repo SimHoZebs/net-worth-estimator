@@ -188,7 +188,7 @@ func filterNoopCheckpoints(before *types.FinancialModel, checkpoints []store.Syn
 	var touches []repricingTouch
 	for i := range before.Transactions {
 		transaction := &before.Transactions[i]
-		if !transaction.Pending || transaction.Void || transaction.Claim != nil {
+		if !domain.UnclaimedPendingHoldParticipates(*transaction) {
 			continue
 		}
 		account := mirrorAccount(transaction)

@@ -237,7 +237,7 @@ func (s *handler) recordTransaction(ctx context.Context, input *transactionInput
 					continue
 				}
 				// Claims on void or disabled rows do not reserve their occurrence.
-				if existing.Void || !existing.Enabled {
+				if !domain.ClaimedActualParticipates(*existing) {
 					continue
 				}
 				existingClaims = append(existingClaims, *existing)

@@ -22,10 +22,13 @@ database record or exposed as a snapshot by the public API.
 `backend/internal/analysis` owns definitions and the worker. Its persistence port
 is `store.AnalysisStore`. Each definition registers through the one
 `analysis.Definitions()` function and reuses the lifecycle.
-The current worker rechecks the changed user's saved evidence. Payment streams
-recompute incrementally: only streams touched by changed bank facts re-derive
-statistics and judgments, and findings publish per stream. Unchanged input
-revisions skip the user without loading prior findings. It does not require a broker or external API.
+The current worker rechecks the changed user's saved evidence. For payment
+streams, classification, judgment reuse, and ranking are incremental: only
+streams touched by changed bank facts re-derive statistics and judgments, and
+findings publish per stream. Stream detection itself is a full pass: grouping
+and transfer pairing still run over every transaction on each pass. Unchanged
+input revisions skip the user without loading prior findings. It does not
+require a broker or external API.
 
 ## Persistence and privacy
 
@@ -270,9 +273,13 @@ human queue. The feature never selects an algorithm or interprets a probability.
   A source category that maps to `INCOME` is an uncertain candidate, as is
   regular cadence alone. Without repetition, cadence and annual estimate remain
   unestablished rather than extrapolated from one payment.
-- Internal transfers are excluded by the exact opposite-leg rule from the
-  transfer detector (same absolute amount, opposite direction, different
-  account, within seven days). Refunds, reversals, chargebacks, and returns
+- Internal transfers confirmed as strong pairs by the transfer detector are
+  excluded (the exact opposite-leg rule: same absolute amount, opposite
+  direction, different account, within seven days, with no rival on either
+  side or picked as a clear winner over its rivals). Both legs of an
+  owner-confirmed transfer link are excluded as well, strong or not. A leg
+  with only ambiguous rivals stays in its payment stream.
+  Refunds, reversals, chargebacks, and returns
   are excluded by marker. Pending, void, zero, invalid, and undated rows
   never form patterns.
 - Each occurrence carries its own finding. Its evidence lists every

@@ -140,7 +140,7 @@ func (st *cutState) applyConfirmedFacts() {
 				continue
 			}
 			cp, observed := st.latest[account.ID]
-			if !tx.Pending && (!observed || !coveredByCheckpoint(tx, cp, types.DisplayBasisPosted)) {
+			if domain.SettledParticipates(tx) && (!observed || !coveredByCheckpoint(tx, cp, types.DisplayBasisPosted)) {
 				delete(st.balances, account.ID)
 			}
 			if st.selected[account.ID] && (!observed || !coveredByCheckpoint(tx, cp, effectiveCashBasis(account, cp))) {
@@ -179,7 +179,7 @@ func (st *cutState) applyConfirmedFacts() {
 			if delta == 0 {
 				continue
 			}
-			if !tx.Pending && !coveredByCheckpoint(tx, cp, types.DisplayBasisPosted) {
+			if domain.SettledParticipates(tx) && !coveredByCheckpoint(tx, cp, types.DisplayBasisPosted) {
 				if _, known := st.balances[id]; known {
 					st.balances[id] += delta
 				}
@@ -197,13 +197,15 @@ func coveredByCheckpoint(tx types.Transaction, cp types.Checkpoint, basis types.
 	if basis == types.DisplayBasisAvailable {
 		return evidence.OccurredInstant(&tx) <= cp.ObservedAt
 	}
-	return !tx.Pending && domain.TransactionInstant(&tx) <= cp.ObservedAt
+	return domain.SettledParticipates(tx) && domain.TransactionInstant(&tx) <= cp.ObservedAt
 }
 
 // superseded reports whether a claimed row lost to another winning transaction
 // for the same exact occurrence; only the winner counts once.
 func (st *cutState) superseded(tx types.Transaction) bool {
-	if !tx.Pending || tx.Claim == nil {
+	// Only a pending claimed row loses to its occurrence winner; callers
+	// pass evidence rows, where not settled means pending.
+	if domain.SettledParticipates(tx) || tx.Claim == nil {
 		return false
 	}
 	winner := st.claims.byClaim[*tx.Claim]

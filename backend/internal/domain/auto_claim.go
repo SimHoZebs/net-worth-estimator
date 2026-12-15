@@ -217,10 +217,9 @@ func autoClaimDay(transaction types.Transaction) string {
 // current window. claimsBySchedule holds claimed actuals per schedule,
 // ordered by occurrence date, including claims assigned earlier in the batch.
 func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, claimed map[string]map[string]bool, merchantKeys map[string]string, claimsBySchedule map[string][]ClaimedAmount) *types.TransactionClaim {
-	if transaction.Claim != nil || transaction.Void {
-		return nil
-	}
-	if !transaction.Enabled && !transaction.Pending {
+	// Automatic claiming reads evidence rows: an unclaimed enabled or
+	// pending non-void row (projected rows never claim automatically).
+	if transaction.Claim != nil || !EvidenceParticipates(transaction) {
 		return nil
 	}
 	day := autoClaimDay(transaction)
@@ -415,9 +414,11 @@ func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule
 		// A literal claimed actual assigned earlier in the batch counts
 		// toward the window and spike allowance for later transactions.
 		// The match supplies the claim, so this row joins the baseline
-		// under the same rule as ClaimedAmountsBySchedule: enabled and
-		// non-void (pending claimed rows included).
-		if ExecutionParticipates(*transaction) && !transaction.Void {
+		// under the same rule as ClaimedAmountsBySchedule: claimed,
+		// enabled, and non-void (pending claimed rows included).
+		claimedRow := *transaction
+		claimedRow.Claim = match
+		if ClaimedActualParticipates(claimedRow) {
 			if transactionCents, literal := autoClaimLiteralCents(transaction.Amount); literal {
 				claimsBySchedule[match.ScheduleID] = insertClaimedAmountSorted(claimsBySchedule[match.ScheduleID], ClaimedAmount{
 					OccurrenceDate: match.OccurrenceDate,

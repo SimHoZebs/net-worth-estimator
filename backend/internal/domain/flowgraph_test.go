@@ -271,9 +271,9 @@ func settledHistoryTestModel() *types.FinancialModel {
 		Enabled:         true,
 		Source:          "banksync",
 	})
-	// Rows that must never draw edges: a void authorization, an
-	// owner-disabled row, a zero amount, each dated inside the window. An
-	// enabled pending row counts like a posted one.
+	// Rows that must never draw edges: an owner-disabled row and a zero
+	// amount, each dated inside the window. Enabled pending and enabled
+	// void rows count like posted ones under the execution rule.
 	edgeCases := []types.Transaction{
 		{
 			ID: "void-hold", Name: "Voided hold", SourceAccountID: &checking,
@@ -323,7 +323,7 @@ func TestFlowGraphSettledHistoryYieldsActuals(t *testing.T) {
 	}
 
 	const wantInflow = 7 * 3000
-	const wantOutflow = 7*80*50 + 70
+	const wantOutflow = 7*80*50 + 70 + 90
 	const wantTransfer = 500
 	if graph.Totals.Actual.Inflow != wantInflow {
 		t.Errorf("actual inflow = %v, want %v", graph.Totals.Actual.Inflow, wantInflow)
@@ -343,8 +343,8 @@ func TestFlowGraphSettledHistoryYieldsActuals(t *testing.T) {
 		t.Errorf("actual inflow edge = %v over %d sources, want %v over 7", inflow.Amount, len(inflow.Sources), wantInflow)
 	}
 	outflow := findFlowEdge(t, graph, "checking", types.FlowNodeIDExternal, types.FlowKindOutflow, types.FlowMovementActual)
-	if outflow.Amount != wantOutflow || len(outflow.Sources) != 7*80+1 {
-		t.Errorf("actual outflow edge = %v over %d sources, want %v over %d", outflow.Amount, len(outflow.Sources), wantOutflow, 7*80+1)
+	if outflow.Amount != wantOutflow || len(outflow.Sources) != 7*80+2 {
+		t.Errorf("actual outflow edge = %v over %d sources, want %v over %d", outflow.Amount, len(outflow.Sources), wantOutflow, 7*80+2)
 	}
 	transfers := 0
 	for _, edge := range graph.Edges {
@@ -372,8 +372,8 @@ func TestFlowGraphSettledHistoryYieldsActuals(t *testing.T) {
 		t.Errorf("edge sums = %+v, want inflow %v outflow %v transfer %v", summed, wantInflow, wantOutflow, wantTransfer)
 	}
 
-	// Void, disabled, and zero rows never reach an edge; the pending row
-	// counts exactly once alongside the posted rows.
+	// Disabled and zero rows never reach an edge; the pending and the
+	// enabled void rows each count exactly once alongside the posted rows.
 	seen := map[string]int{}
 	for _, edge := range graph.Edges {
 		for _, source := range edge.Sources {
@@ -383,13 +383,16 @@ func TestFlowGraphSettledHistoryYieldsActuals(t *testing.T) {
 			seen[source.TransactionID]++
 		}
 	}
-	for _, id := range []string{"void-hold", "disabled-groceries", "zero-fee"} {
+	for _, id := range []string{"disabled-groceries", "zero-fee"} {
 		if seen[id] != 0 {
 			t.Errorf("transaction %s appears in %d edge sources, want none", id, seen[id])
 		}
 	}
 	if seen["pending-fuel"] != 1 {
 		t.Errorf("pending transaction appears in %d edge sources, want exactly once", seen["pending-fuel"])
+	}
+	if seen["void-hold"] != 1 {
+		t.Errorf("enabled void transaction appears in %d edge sources, want exactly once under the execution rule", seen["void-hold"])
 	}
 
 	// Nodes describe the same money as the edges, and the reconciliation
@@ -406,7 +409,7 @@ func TestFlowGraphSettledHistoryYieldsActuals(t *testing.T) {
 	if !graph.Reconciliation.Reconciled {
 		t.Errorf("reconciliation = %+v, want reconciled", graph.Reconciliation)
 	}
-	const wantMovements = 7 + 7*80 + 1 + 1
+	const wantMovements = 7 + 7*80 + 1 + 1 + 1
 	if graph.Reconciliation.WindowEvents != wantMovements || graph.Reconciliation.ClassifiedEvents != wantMovements {
 		t.Errorf("reconciliation = %+v, want %d window and classified movements", graph.Reconciliation, wantMovements)
 	}

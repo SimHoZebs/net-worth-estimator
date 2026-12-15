@@ -47,3 +47,37 @@ func FundingRecordedParticipates(transaction types.Transaction) bool {
 func ClaimedActualParticipates(transaction types.Transaction) bool {
 	return transaction.Claim != nil && transaction.Enabled && !transaction.Void
 }
+
+// SettledParticipates is the settled-only rule for stored rows: neither
+// pending nor void. Enabled and source stay the caller's own gates where a
+// surface applies them (pattern occurrences check enabled separately, and
+// Safe Spending's posted-basis coverage sits inside evidence at a cut).
+// Analysis over bank facts uses AnalysisSettledParticipates instead.
+func SettledParticipates(transaction types.Transaction) bool {
+	return !transaction.Pending && !transaction.Void
+}
+
+// AnalysisSettledParticipates is the settled-only rule for analysis
+// snapshots: bank-evidence rows count only when neither pending nor void.
+// The snapshot carries source facts without the model row's enabled or
+// claim state, so a claimed pending hold forms no income, BNPL,
+// closing-day, transfer, or stream pattern until it settles.
+func AnalysisSettledParticipates(transaction types.AnalysisTransaction) bool {
+	return !transaction.Pending && !transaction.Void
+}
+
+// SharingFeedParticipates is the sharing-feed rule: a row is eligible for
+// sharing-policy coverage whenever it is not void. Pending and
+// owner-disabled rows qualify exactly like settled ones, because the
+// policy's account and date coverage decides visibility, not lifecycle
+// participation.
+func SharingFeedParticipates(transaction types.Transaction) bool {
+	return !transaction.Void
+}
+
+// UnclaimedPendingHoldParticipates selects the rows sync repricing touches
+// after apply: pending holds that are not void and carry no occurrence
+// claim. Claiming a hold (or its vanishing) takes it out of this set.
+func UnclaimedPendingHoldParticipates(transaction types.Transaction) bool {
+	return transaction.Pending && !transaction.Void && transaction.Claim == nil
+}

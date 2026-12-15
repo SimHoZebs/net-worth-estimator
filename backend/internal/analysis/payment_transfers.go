@@ -22,73 +22,75 @@ func paymentLegKeyFacts(facts types.TransactionFacts) (cents, day int64, outflow
 	return key.Cents, key.Day, key.Outflow, true
 }
 
-// Match the Transfer detector's USD opposite-leg rule. Index by amount and
-// day so unrelated transactions never enter the matching loop.
-func paymentTransferIDs(ctx context.Context, transactions []types.AnalysisTransaction) (map[string]bool, error) {
-	pairs, err := paymentTransferPairs(ctx, transactions)
+// paymentTransferSelection runs the shared domain candidate service over the
+// snapshot's settled legs, so payment exclusion, Transfer review, and the
+// incremental coupling below all read one candidate generation and
+// selection result.
+func paymentTransferSelection(ctx context.Context, transactions []types.AnalysisTransaction) (domain.TransferCandidateSelection, error) {
+	legs, err := domain.TransferCandidateLegs(ctx, transactions)
 	if err != nil {
-		return nil, err
+		return domain.TransferCandidateSelection{}, err
 	}
-	matched := map[string]bool{}
-	for id := range pairs {
-		matched[id] = true
-	}
-	return matched, nil
+	return domain.AnalyzeTransferCandidates(ctx, legs)
 }
 
-// paymentTransferPairs applies the same opposite-leg rule but keeps both
-// sides of every pair. The incremental path recomputes both sides of any
-// touched pair, since a new leg can change exclusion in the stream holding
-// the other leg.
-func paymentTransferPairs(ctx context.Context, transactions []types.AnalysisTransaction) (map[string]map[string]bool, error) {
-	type leg struct {
-		id  string
-		key domain.TransferLegFacts
+// paymentExclusionIDs is the full payment-exclusion set for one selection:
+// strong-pair legs plus both legs of every owner-confirmed transfer link.
+// A confirmed pair excludes even when review left it merely moderate,
+// because the owner already decided those two legs are one movement.
+func paymentExclusionIDs(selection domain.TransferCandidateSelection, links []types.TransferLink) map[string]bool {
+	ids := selection.StrongIDs()
+	for _, link := range links {
+		ids[link.LegA] = true
+		ids[link.LegB] = true
 	}
-	type key struct{ cents, day int64 }
-	inflows := map[key][]leg{}
-	var outflows []leg
-	for _, tx := range transactions {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if tx.Pending || tx.Void {
-			continue
-		}
-		cents, day, outflow, ok := paymentLegKeyFacts(tx.Facts)
-		if !ok {
-			continue
-		}
-		legKey := domain.TransferLegFacts{AccountID: tx.AccountID, Currency: tx.Facts.Currency, Cents: cents, Day: day, Outflow: outflow, Settled: true}
-		l := leg{id: tx.TransactionID, key: legKey}
-		if outflow {
-			outflows = append(outflows, l)
+	return ids
+}
+
+// addTransferAdjacency records one undirected candidate edge.
+func addTransferAdjacency(adjacency map[string]map[string]bool, first, second string) {
+	if adjacency[first] == nil {
+		adjacency[first] = map[string]bool{}
+	}
+	if adjacency[second] == nil {
+		adjacency[second] = map[string]bool{}
+	}
+	adjacency[first][second] = true
+	adjacency[second][first] = true
+}
+
+// cachedTransferAdjacency pairs the cached (previous-pass) legs against
+// each other with the same opposite-leg rule, bucketed by (cents, day) the
+// same way live generation probes. These edges name the candidate graph as
+// it stood when the cache was written, including partners a changed leg no
+// longer matches live — the edges that make a rival's strong status flip
+// visible to the incremental affected scope.
+func cachedTransferAdjacency(cachedLegs map[string]incrementalTransferLeg) map[string]map[string]bool {
+	type bucketKey struct{ cents, day int64 }
+	outflows := make([]string, 0, len(cachedLegs))
+	inflowsByBucket := map[bucketKey][]string{}
+	legKey := func(leg incrementalTransferLeg, account string) domain.TransferLegFacts {
+		return domain.TransferLegFacts{AccountID: account, Currency: "USD", Cents: leg.Cents, Day: leg.Day, Outflow: leg.Outflow, Settled: true}
+	}
+	keys := map[string]domain.TransferLegFacts{}
+	for id, leg := range cachedLegs {
+		keys[id] = legKey(leg, leg.Account)
+		if leg.Outflow {
+			outflows = append(outflows, id)
 		} else {
-			inflows[key{cents, day}] = append(inflows[key{cents, day}], l)
+			inflowsByBucket[bucketKey{cents: leg.Cents, day: leg.Day}] = append(inflowsByBucket[bucketKey{cents: leg.Cents, day: leg.Day}], id)
 		}
 	}
-	partners := map[string]map[string]bool{}
-	for _, o := range outflows {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		for day := o.key.Day - domain.TransferMatchWindowDays; day <= o.key.Day+domain.TransferMatchWindowDays; day++ {
-			for _, i := range inflows[key{o.key.Cents, day}] {
-				if err := ctx.Err(); err != nil {
-					return nil, err
+	adjacency := map[string]map[string]bool{}
+	for _, outflowID := range outflows {
+		outflow := cachedLegs[outflowID]
+		for day := outflow.Day - domain.TransferMatchWindowDays; day <= outflow.Day+domain.TransferMatchWindowDays; day++ {
+			for _, inflowID := range inflowsByBucket[bucketKey{cents: outflow.Cents, day: day}] {
+				if domain.TransferLegsMatch(keys[outflowID], keys[inflowID]) {
+					addTransferAdjacency(adjacency, outflowID, inflowID)
 				}
-				if !domain.TransferLegsMatch(o.key, i.key) {
-					continue
-				}
-				if partners[o.id] == nil {
-					partners[o.id] = map[string]bool{}
-				}
-				if partners[i.id] == nil {
-					partners[i.id] = map[string]bool{}
-				}
-				partners[o.id][i.id], partners[i.id][o.id] = true, true
 			}
 		}
 	}
-	return partners, nil
+	return adjacency
 }

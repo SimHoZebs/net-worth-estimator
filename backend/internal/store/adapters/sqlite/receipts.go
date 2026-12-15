@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -47,7 +48,7 @@ func (s *sqliteStore) CreateReceipt(ctx context.Context, transactionID, filename
 		if transaction.SourceAccountID == nil && len(transaction.Destinations) == 0 {
 			return store.ErrReceiptIneligible
 		}
-		if transaction.Pending || transaction.Void {
+		if !domain.SettledParticipates(transaction) {
 			return store.ErrReceiptIneligible
 		}
 		var existing string

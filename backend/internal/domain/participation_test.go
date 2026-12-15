@@ -231,3 +231,105 @@ func TestClaimedAverageParticipationMatrix(t *testing.T) {
 		t.Fatalf("claimed average = %v, want 35 (mean of 20 and 50)", got)
 	}
 }
+
+// Settled only (stored rows): pattern-occurrence guards, receipt
+// attachment, the settled posted-time requirement, and Safe Spending's
+// posted-basis coverage inside evidence count a row only when it is
+// neither pending nor void. Enabled is not part of this rule — surfaces
+// that need it gate on it separately (pattern occurrences do; receipt
+// attachment does not) — so the settled owner-disabled state still
+// satisfies this rule alone.
+func TestSettledOnlyParticipationMatrix(t *testing.T) {
+	want := []bool{false, false, false, false, true, true}
+	for index, state := range participationStates {
+		t.Run(state.name, func(t *testing.T) {
+			transaction := types.Transaction{
+				ID:      "matrix-tx",
+				Enabled: state.enabled,
+				Pending: state.pending,
+				Void:    state.void,
+				Claim:   participationClaim(state),
+			}
+			if got := SettledParticipates(transaction); got != want[index] {
+				t.Fatalf("SettledParticipates = %v, want %v", got, want[index])
+			}
+		})
+	}
+}
+
+// Settled only (analysis snapshots): income, BNPL, closing-day, transfer,
+// and stream detection read bank facts through
+// AnalysisSettledParticipates. The snapshot carries no enabled or claim
+// state, so the pending enabled claimed hold is excluded exactly like the
+// unclaimed pending row, and only the two settled states count.
+func TestAnalysisSettledOnlyParticipationMatrix(t *testing.T) {
+	want := []bool{false, false, false, false, true, true}
+	for index, state := range participationStates {
+		t.Run(state.name, func(t *testing.T) {
+			transaction := types.AnalysisTransaction{
+				TransactionID: "matrix-tx",
+				Pending:       state.pending,
+				Void:          state.void,
+			}
+			if got := AnalysisSettledParticipates(transaction); got != want[index] {
+				t.Fatalf("AnalysisSettledParticipates = %v, want %v", got, want[index])
+			}
+		})
+	}
+}
+
+// Sharing feed: sharing-policy coverage excludes void rows only. Pending
+// and owner-disabled rows qualify exactly like settled ones, because the
+// policy's account and date coverage decides visibility.
+func TestSharingFeedParticipationMatrix(t *testing.T) {
+	want := []bool{true, true, false, false, true, true}
+	for index, state := range participationStates {
+		t.Run(state.name, func(t *testing.T) {
+			transaction := types.Transaction{
+				ID:      "matrix-tx",
+				Enabled: state.enabled,
+				Pending: state.pending,
+				Void:    state.void,
+				Claim:   participationClaim(state),
+			}
+			if got := SharingFeedParticipates(transaction); got != want[index] {
+				t.Fatalf("SharingFeedParticipates = %v, want %v", got, want[index])
+			}
+		})
+	}
+}
+
+// Unclaimed pending hold: sync repricing selects only the pending,
+// non-void, unclaimed state, so exactly one of the six states qualifies.
+func TestUnclaimedPendingHoldParticipationMatrix(t *testing.T) {
+	want := []bool{true, false, false, false, false, false}
+	for index, state := range participationStates {
+		t.Run(state.name, func(t *testing.T) {
+			transaction := types.Transaction{
+				ID:      "matrix-tx",
+				Enabled: state.enabled,
+				Pending: state.pending,
+				Void:    state.void,
+				Claim:   participationClaim(state),
+			}
+			if got := UnclaimedPendingHoldParticipates(transaction); got != want[index] {
+				t.Fatalf("UnclaimedPendingHoldParticipates = %v, want %v", got, want[index])
+			}
+		})
+	}
+}
+
+// Evidence excludes projected rows even when enabled and settled: the
+// projected exclusion spending review previously re-derived by hand is
+// part of the evidence rule itself.
+func TestEvidenceParticipationExcludesProjected(t *testing.T) {
+	transaction := types.Transaction{
+		ID:              "projected-tx",
+		Enabled:         true,
+		Source:          "projected",
+		TransactionTime: mustMidnightUnix(t, "2026-03-01"),
+	}
+	if EvidenceParticipates(transaction) {
+		t.Fatal("projected settled enabled row counts as evidence, want excluded")
+	}
+}

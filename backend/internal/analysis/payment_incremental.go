@@ -190,13 +190,6 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 			cachedLegs[id] = leg
 		}
 	}
-	byID := map[string]types.AnalysisTransaction{}
-	for _, tx := range input.Transactions {
-		if err := ctx.Err(); err != nil {
-			return IncrementalPaymentOutcome{}, err
-		}
-		byID[tx.TransactionID] = tx
-	}
 	groups, err := paymentGroups(ctx, input.Transactions)
 	if err != nil {
 		return IncrementalPaymentOutcome{}, err
@@ -215,9 +208,23 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 			newAssign[item.transaction.TransactionID] = streamID
 		}
 	}
-	pairs, err := paymentTransferPairs(ctx, input.Transactions)
+	selection, err := paymentTransferSelection(ctx, input.Transactions)
 	if err != nil {
 		return IncrementalPaymentOutcome{}, err
+	}
+	// Affected scope for the candidate graph: live candidate adjacency
+	// union cached-leg adjacency (the pairs as the cache last saw them).
+	// Strong status is a global greedy property — a same-direction rival
+	// never edges to the dirty leg directly, it shares a connected
+	// component through their common partners, live or cached — so a dirty
+	// fact touching the graph marks every leg in its component. Exclusion
+	// below uses strong pairs plus confirmed links, exactly as full
+	// detection does.
+	graph := selection.CandidateAdjacency()
+	for first, partners := range cachedTransferAdjacency(cachedLegs) {
+		for second := range partners {
+			addTransferAdjacency(graph, first, second)
+		}
 	}
 	affected := map[string]bool{}
 	for _, fact := range dirty {
@@ -227,25 +234,15 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 		if fact.Revision <= since {
 			continue
 		}
-		if streamID := newAssign[fact.TransactionID]; streamID != "" {
-			affected[streamID] = true
-		}
-		if streamID := oldAssign[fact.TransactionID]; streamID != "" {
-			affected[streamID] = true
-		}
-		// Opposite-leg coupling: a new leg changes exclusion in the stream
-		// holding the other leg, so recompute both sides of the pair. Live
-		// pairs cover current legs; cached legs also cover partners a
-		// changed fact used to pair with.
-		for partner := range pairs[fact.TransactionID] {
-			if streamID := newAssign[partner]; streamID != "" {
-				affected[streamID] = true
-			}
-		}
+		seeds := []string{fact.TransactionID}
+		// Partners the dirty fact's cached leg used to match among current
+		// legs seed their own components: a changed leg can leave a partner
+		// with no live edge to it, and cached legs cover partners a changed
+		// fact used to pair with.
 		if leg, ok := cachedLegs[fact.TransactionID]; ok {
 			cachedKey := domain.TransferLegFacts{AccountID: leg.Account, Currency: "USD", Cents: leg.Cents, Day: leg.Day, Outflow: leg.Outflow, Settled: true}
 			for _, tx := range input.Transactions {
-				if tx.Pending || tx.Void {
+				if !domain.AnalysisSettledParticipates(tx) {
 					continue
 				}
 				cents, day, outflow, ok := paymentLegKeyFacts(tx.Facts)
@@ -256,9 +253,30 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 				if !domain.TransferLegsMatch(cachedKey, currentKey) {
 					continue
 				}
-				if streamID := newAssign[tx.TransactionID]; streamID != "" {
-					affected[streamID] = true
+				seeds = append(seeds, tx.TransactionID)
+			}
+		}
+		visited := map[string]bool{}
+		queue := append([]string(nil), seeds...)
+		for len(queue) > 0 {
+			id := queue[len(queue)-1]
+			queue = queue[:len(queue)-1]
+			if visited[id] {
+				continue
+			}
+			visited[id] = true
+			for partner := range graph[id] {
+				if !visited[partner] {
+					queue = append(queue, partner)
 				}
+			}
+		}
+		for id := range visited {
+			if streamID := newAssign[id]; streamID != "" {
+				affected[streamID] = true
+			}
+			if streamID := oldAssign[id]; streamID != "" {
+				affected[streamID] = true
 			}
 		}
 	}
@@ -286,10 +304,7 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 		sortPaymentFindings(findings)
 		return IncrementalPaymentOutcome{Findings: findings}, incrementalJudgmentError(judge, preparationErr, findings)
 	}
-	matched := map[string]bool{}
-	for id := range pairs {
-		matched[id] = true
-	}
+	matched := paymentExclusionIDs(selection, input.TransferLinks)
 	latest := latestPaymentDay(input.Transactions)
 	streams := make([]*paymentStream, 0, len(affected))
 	for streamID := range affected {

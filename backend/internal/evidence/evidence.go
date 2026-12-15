@@ -20,9 +20,10 @@ func Fact(t types.Transaction) bool {
 	return domain.EvidenceParticipates(t)
 }
 
-// Posted reports whether a stored movement is posted evidence at the cut.
+// Posted reports whether a stored movement is posted evidence at the cut:
+// evidence on the settled side, posted at or before the cut.
 func Posted(t types.Transaction, cut int64) bool {
-	return Fact(t) && !t.Pending && t.PostedTime > 0 && t.PostedTime <= cut && domain.TransactionInstant(&t) <= cut
+	return Fact(t) && domain.SettledParticipates(t) && t.PostedTime > 0 && t.PostedTime <= cut && domain.TransactionInstant(&t) <= cut
 }
 
 // RecordedByCut reports whether a movement is evidence at the cut. Pending
@@ -33,7 +34,8 @@ func Posted(t types.Transaction, cut int64) bool {
 // Unscheduled spending needs no claim, so it shares this predicate with, but
 // does not require, the claim-based helper.
 func RecordedByCut(t types.Transaction, cut int64) bool {
-	return Posted(t, cut) || (Fact(t) && t.Pending && OccurredInstant(&t) <= cut)
+	// Within Fact, void rows are already out, so not settled means pending.
+	return Posted(t, cut) || (Fact(t) && !domain.SettledParticipates(t) && OccurredInstant(&t) <= cut)
 }
 
 // OccurredInstant is the stable occurred time of a movement. Unlike

@@ -130,7 +130,7 @@ func resolvePatternOccurrences(anchor types.AnalysisFinding, occurrenceIDs []str
 	occurrences := make([]recurringOccurrence, 0, len(occurrenceIDs))
 	for _, id := range occurrenceIDs {
 		transaction, ok := byID[id]
-		if !ok || transaction.Pending || transaction.Void {
+		if !ok || !domain.SettledParticipates(transaction) {
 			return nil, nil, fmt.Errorf("%w: a recorded movement changed", ErrPatternStale)
 		}
 		if policy.requireEnabled && !transaction.Enabled {

@@ -123,7 +123,7 @@ func mergeRejection(hold, posted *types.Transaction) string {
 	if simplefin.ClassifySettleHold(*hold) == simplefin.SettleHoldNotHold {
 		return "Only a pending or vanished bank hold can merge into its posted charge."
 	}
-	if posted.Source != store.SourceBankSync || posted.Pending || posted.Void {
+	if posted.Source != store.SourceBankSync || !domain.SettledParticipates(*posted) {
 		return "A hold can only merge into its settled posted charge."
 	}
 	return ""

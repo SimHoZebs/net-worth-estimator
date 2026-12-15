@@ -37,13 +37,24 @@ Recorded-history application order is owned in
   pending or void bank row is recorded bank evidence with its own label,
   never an exclusion. Settled bank rows participate like manual actuals
   once imported.
-- Participation has three named rules. **Execution**: enabled alone
+- Participation has named rules. **Execution**: enabled alone
   decides whether a recorded row moves current and projected balances,
   and sync stores pending and void rows disabled. **Evidence**: Safe
   Spending and card statements count a row that is enabled or pending
   and not void. **Confirmed payment**: a statement payment counts only
   when it is enabled, not pending, and not void, so a pending credit is
-  not confirmed. Funding-gap recorded entries and the claimed-average
+  not confirmed. **Settled only** also names the analysis rule: bank-evidence
+  rows count for income, BNPL, closing-day, transfer, and stream detection
+  only when neither pending nor void, and the analysis snapshot carries no
+  enabled or claim state, so a claimed pending hold forms no pattern until
+  it settles. The same settled side gates posted-basis checkpoint coverage
+  and posted statement evidence inside Safe Spending, receipt attachment,
+  and the requirement that a settled row carry a posted time. **Sharing
+  feed**: a row is eligible for sharing-policy coverage whenever it is not
+  void, so pending and owner-disabled rows qualify like settled ones.
+  **Unclaimed pending hold**: sync repricing selects pending, non-void rows
+  carrying no occurrence claim. Funding-gap
+  recorded entries and the claimed-average
   baseline follow execution for claimed rows, so a claimed pending hold
   that already executed counts there as well. The six-state application
   is the participation matrix in

@@ -5,7 +5,8 @@
 // from the Safe Spending summary, per-card open-statement starts falling
 // back to periodStart, disabled non-pending rows excluded, schedule
 // occurrences absent (only recorded transactions are input), pending
-// included, void excluded, structural transfers detected through declared
+// included, void and projected rows excluded through the evidence rule,
+// structural transfers detected through declared
 // account pairs and confirmed transfer links, refunds kept as credits, and
 // an unknown amount leaving dependent totals unknown. Two deliberate
 // differences from the old frontend filter are documented in
@@ -202,7 +203,7 @@ func selectWindow(rows []normRow, cardIDs, cashIDs []string, w window, linkByID 
 			if sel.start != "" && r.day < sel.start {
 				continue
 			}
-			if tx.Void || (!tx.Enabled && !tx.Pending) {
+			if !evidence.Fact(tx) {
 				continue
 			}
 			link, linked := linkByID[tx.ID]

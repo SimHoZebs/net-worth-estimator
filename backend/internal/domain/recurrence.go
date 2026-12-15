@@ -552,7 +552,7 @@ func claimsByRule(transactions []types.Transaction) map[string]map[string]bool {
 	claims := map[string]map[string]bool{}
 	for index := range transactions {
 		transaction := &transactions[index]
-		if !ExecutionParticipates(*transaction) || transaction.Void || transaction.Claim == nil {
+		if !ClaimedActualParticipates(*transaction) {
 			continue
 		}
 		dates, ok := claims[transaction.Claim.ScheduleID]

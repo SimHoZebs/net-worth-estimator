@@ -92,7 +92,35 @@ func loadAnalysisSnapshot(tx *userTx, revision int64) (types.AnalysisSnapshot, e
 		return result, err
 	}
 	result.Accounts = accounts
+	links, err := loadAnalysisTransferLinks(tx)
+	if err != nil {
+		return result, err
+	}
+	result.TransferLinks = links
 	return result, nil
+}
+
+// loadAnalysisTransferLinks reads the owner's confirmed transfer pairs for
+// the snapshot, in leg order, so payment detection can exclude confirmed
+// legs alongside strong pairs.
+func loadAnalysisTransferLinks(tx *userTx) ([]types.TransferLink, error) {
+	rows, err := tx.Query(`SELECT leg_a, leg_b, finding_id, actor, created_at FROM analysis_transfer_links WHERE user_id = ? ORDER BY leg_a, leg_b`, tx.userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	links := []types.TransferLink{}
+	for rows.Next() {
+		link, err := scanTransferLink(rows)
+		if err != nil {
+			return nil, err
+		}
+		links = append(links, link)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return links, nil
 }
 
 // loadAnalysisAccounts collects account-level evidence for the bridge accounts

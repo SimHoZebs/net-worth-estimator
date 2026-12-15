@@ -14,7 +14,12 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-const PaymentPatternsVersion = "payments-v3"
+// PaymentPatternsVersion versions payment-stream detection. payments-v4
+// ships strong-set payment exclusion (plus owner-confirmed transfer links):
+// streamed findings and the durable stream cache produced under v3 excluded
+// legs on any candidate, so the version change forces one full rebuild on
+// the next pass instead of carrying v3 exclusions forward incrementally.
+const PaymentPatternsVersion = "payments-v4"
 
 // PaymentPatterns extracts streams once and batches applicable classifications.
 // Definitions contain domain policy; evaluators own how judgments are produced.

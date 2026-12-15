@@ -181,6 +181,20 @@ func TestMatchAutoClaimAllowsPendingBankRow(t *testing.T) {
 	}
 }
 
+func TestMatchAutoClaimRejectsProjected(t *testing.T) {
+	account := "checking"
+	schedules := []types.Schedule{{
+		ID: "rent", Name: "Rent", SourceAccountID: &account,
+		Amount: autoClaimTestAmount("1000"), Recurrence: monthlyTestRecurrence(),
+		StartDate: "2026-01-01", Enabled: true,
+	}}
+	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-01", "1000", &account)
+	transaction.Source = "projected"
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil); match != nil {
+		t.Fatalf("match = %+v, want nil for projected row", match)
+	}
+}
+
 func TestMatchAutoClaimRejectsDisabledSchedule(t *testing.T) {
 	account := "checking"
 	schedules := []types.Schedule{{

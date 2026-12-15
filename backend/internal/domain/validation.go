@@ -389,7 +389,7 @@ func validateTransactionRoutes(issues *[]types.ModelValidationIssue, transaction
 		}
 		// Pending seeds and void holds carry no posted date: the bridge
 		// reports Posted == 0 until a charge posts.
-		if transaction.PostedTime <= 0 && !transaction.Pending && !transaction.Void {
+		if transaction.PostedTime <= 0 && SettledParticipates(*transaction) {
 			addIssue(issues, types.SeverityError, "transaction.postedTime.invalid",
 				fmt.Sprintf("Transaction '%s' posted time must be positive Unix seconds.", transaction.ID),
 				pathWithField([]any{"transactions", index}, "postedTime")...)
@@ -538,7 +538,7 @@ func validateTransactionClaims(issues *[]types.ModelValidationIssue, model *type
 		}
 		// Claims on void or disabled rows do not count: a vanished or
 		// disabled hold releases its occurrence. Match recurrence.claimsByRule.
-		if transaction.Void || !transaction.Enabled {
+		if !ClaimedActualParticipates(*transaction) {
 			continue
 		}
 		base := []any{"transactions", index, "claim"}
