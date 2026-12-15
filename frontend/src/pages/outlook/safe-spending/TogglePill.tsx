@@ -1,6 +1,4 @@
 import { Toggle } from "@/components/ui/toggle.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
-import { cn } from "@/lib/utils.ts";
 
 function TogglePillLabel({ name, detail }: { name: string; detail: string }) {
 	return (
@@ -31,20 +29,12 @@ export function TogglePill({
 			pressed={checked}
 			onPressedChange={() => onToggle()}
 			disabled={disabled}
+			dirty={dirty}
 			variant="outline"
 			size="lg"
-			className={cn(
-				"h-auto justify-start px-3 py-2 text-left text-xs",
-				dirty &&
-					"border-warning-border bg-warning-bg hover:bg-warning-bg data-[state=on]:bg-warning-bg",
-			)}
+			className="h-auto justify-start px-3 py-2 text-left text-xs"
 		>
 			<TogglePillLabel name={name} detail={detail} />
-			{dirty && (
-				<Badge variant="warning" className="ml-auto self-start mt-0.5">
-					Unsaved
-				</Badge>
-			)}
 		</Toggle>
 	);
 }

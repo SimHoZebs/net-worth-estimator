@@ -75,7 +75,7 @@ export function WorkspaceEvidence({
 				<Suspense
 					fallback={
 						<div aria-busy="true">
-							<p className="m-0 text-sm text-muted-foreground">
+							<p role="status" className="m-0 text-sm text-muted-foreground">
 								Loading evidence…
 							</p>
 						</div>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Field,
 	FieldLabel,
@@ -191,20 +191,13 @@ export function TransactionSharing({
 
 	if (grantsQuery.isError || groupsQuery.isError) {
 		return (
-			<Alert variant="destructive">
-				<AlertTitle>Sharing could not be loaded.</AlertTitle>
-				<AlertDescription className="flex flex-wrap items-center gap-2 pt-2">
-					<Button
-						variant="link"
-						onClick={() => {
-							void grantsQuery.refetch();
-							void groupsQuery.refetch();
-						}}
-					>
-						Retry
-					</Button>
-				</AlertDescription>
-			</Alert>
+			<RetryAlert
+				message="Sharing could not be loaded."
+				onRetry={() => {
+					void grantsQuery.refetch();
+					void groupsQuery.refetch();
+				}}
+			/>
 		);
 	}
 

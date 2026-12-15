@@ -36,12 +36,14 @@ import {
 	SelectValue,
 } from "@/components/ui/select.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
-import {
-	purchaseReasonLabel,
-	maxPositiveLeft,
-	BEYOND_LEDGER_SECOND_LINE_PREFIX,
-} from "./purchaseReasons.ts";
 import { blockedByName } from "./blockedBy.ts";
+import {
+	PurchaseStatus,
+	purchasePlacementTone,
+	purchaseStatusTone,
+	type PurchaseStatusTone,
+} from "./PurchaseStatus.tsx";
+import type { PurchaseViewItem } from "./purchase.types.ts";
 import { FUNDING_MODE_LABELS } from "./purchase.terms.ts";
 
 type FundingMode = "buy" | "save";
@@ -61,26 +63,33 @@ export function amountPerPaycheckValid(
 	return amountPerPaycheck <= cost;
 }
 
-/** One sentence under the form describing the previewed outcome. */
+/** Preview-only sentence and its tone for one placement. Placed and
+ * saving keep their preview sentences; every other outcome returns no
+ * sentence, because the editor renders PurchaseStatus for it instead of
+ * deriving the same status line twice. The tone comes from the placement
+ * through the same helper PurchaseStatus uses, never from the text. */
 export function previewSentence(
 	summary: SafeSpendingSummary,
 	purchaseId: string,
 	setAsidePerPaycheck: number | null,
-	nameById?: Map<string, string>,
-): string {
+): { text: string; tone: PurchaseStatusTone } {
 	const paychecks = summary.paychecks ?? [];
 	const placement = (summary.plannedPurchases ?? []).find(
 		(entry) => entry.purchaseId === purchaseId,
 	);
-	if (!placement) return "";
+	const tone = purchasePlacementTone(placement ?? null);
+	if (!placement) return { text: "", tone };
 	const paycheck = placement.paycheckDate
 		? paychecks.find((entry) => entry.date === placement.paycheckDate)
 		: undefined;
 	const left = paycheck?.left;
 	if (placement.status === "placed") {
-		return `Lands on the ${placement.paycheckDate ? monthDay(placement.paycheckDate) : ""} paycheck and leaves ${
-			left != null ? exactMoney(left) : "…"
-		} for card spending.`;
+		return {
+			text: `Lands on the ${placement.paycheckDate ? monthDay(placement.paycheckDate) : ""} paycheck and leaves ${
+				left != null ? exactMoney(left) : "…"
+			} for card spending.`,
+			tone,
+		};
 	}
 	if (placement.status === "saving") {
 		const setAsides = paychecks.flatMap((entry) =>
@@ -91,99 +100,74 @@ export function previewSentence(
 		const total = setAsides.length;
 		const amount =
 			setAsidePerPaycheck ?? (total ? (setAsides[0]?.amount ?? 0) : 0);
-		return `Sets aside ${money(amount)} from ${total} ${
-			total === 1 ? "paycheck" : "paychecks"
-		}; covered by the ${
-			placement.paycheckDate ? monthDay(placement.paycheckDate) : ""
-		} paycheck, which then leaves ${left != null ? exactMoney(left) : "…"}.`;
+		return {
+			text: `Sets aside ${money(amount)} from ${total} ${
+				total === 1 ? "paycheck" : "paychecks"
+			}; covered by the ${
+				placement.paycheckDate ? monthDay(placement.paycheckDate) : ""
+			} paycheck, which then leaves ${left != null ? exactMoney(left) : "…"}.`,
+			tone,
+		};
 	}
-	if (placement.status === "unplaced") {
-		let label = purchaseReasonLabel(
-			placement.reason,
-			blockedByName(
-				placement,
-				summary.plannedPurchases ?? [],
-				nameById ?? new Map(),
-			),
-		);
-		if (placement.reason === "beyond-ledger" && setAsidePerPaycheck == null) {
-			const largest = maxPositiveLeft(paychecks);
-			if (largest != null)
-				label += `\n${BEYOND_LEDGER_SECOND_LINE_PREFIX} ${money(largest)}`;
-		}
-		return label;
-	}
-	return "";
+	return { text: "", tone };
 }
+
+export type PreviewCalloutState = "pending" | "error" | "ready";
 
 /**
  * Prominent live-preview callout directly above the footer actions.
  * Pending and error keep the same footprint so the dialog does not jump.
+ * The caller decides the state explicitly; this component never infers
+ * pending or tone from the message text.
  */
 function PreviewCallout({
 	state,
-	text,
+	message,
+	tone = "muted",
 	enabled,
+	statusNode,
 }: {
-	state: { isPending: boolean; isError: boolean; isFetching: boolean };
-	text: string | null;
+	state: PreviewCalloutState;
+	message?: string | null;
+	tone?: PurchaseStatusTone;
 	enabled: boolean;
+	statusNode?: React.ReactNode;
 }) {
 	if (!enabled) return null;
-	const pending = state.isPending || text === PURCHASE_PREVIEW_PENDING;
-	const error = !pending && state.isError;
-	const empty = !pending && !error && (text == null || text === "");
-	let tone = "border-border bg-muted/50 text-foreground";
-	let message = text ?? "";
-	if (pending) {
-		tone = "border-border bg-muted/50 text-muted-foreground";
-		message = PURCHASE_PREVIEW_PENDING;
-	} else if (error) {
-		tone = "border-danger-border bg-danger-bg text-danger-text";
-		message = text ?? "Could not check your paychecks.";
-	} else if (empty) {
-		tone = "border-border bg-muted/50 text-muted-foreground";
-		message = PURCHASE_PREVIEW_PENDING;
-	} else {
-		// warning/danger tone for negative or unplaced outcomes
-		const lower = (text ?? "").toLowerCase();
-		const negative =
-			lower.startsWith("doesn't fit") ||
-			lower.startsWith("blocked by") ||
-			lower.startsWith("cash is already short") ||
-			lower.startsWith("unavailable") ||
-			lower.startsWith("set-aside") ||
-			lower.startsWith("funding account") ||
-			lower.includes("−") ||
-			/over by|short by/.test(lower);
-		tone = negative
-			? "border-warning-border bg-warning-bg text-warning-text"
-			: "border-success-border bg-success-bg text-success-text";
-	}
+	const pending = state === "pending";
+	const error = state === "error";
+	const toneClass = pending
+		? "border-border bg-muted/50 text-muted-foreground"
+		: error
+			? "border-danger-border bg-danger-bg text-danger-text"
+			: tone === "success"
+				? "border-success-border bg-success-bg text-success-text"
+				: tone === "warning"
+					? "border-warning-border bg-warning-bg text-warning-text"
+					: "border-border bg-muted/50 text-muted-foreground";
 	return (
 		<div
 			role="status"
 			aria-live="polite"
 			aria-atomic="true"
-			className={`min-h-[3.25rem] rounded-lg border px-3 py-2.5 text-sm ${tone}`}
-			data-preview-state={pending ? "pending" : error ? "error" : "ready"}
+			className={`min-h-[3.25rem] rounded-lg border px-3 py-2.5 text-sm ${toneClass}`}
+			data-preview-state={state}
 		>
-			<PreviewMessage text={message} pending={pending} error={error} />
+			{pending ? (
+				<span>{PURCHASE_PREVIEW_PENDING}</span>
+			) : error ? (
+				<span>{message ?? "Could not check your paychecks."}</span>
+			) : message ? (
+				<PreviewMessage text={message} />
+			) : (
+				statusNode
+			)}
 		</div>
 	);
 }
 
 /** Emphasize paycheck date and amount-left within the callout. */
-function PreviewMessage({
-	text,
-	pending,
-	error,
-}: {
-	text: string;
-	pending: boolean;
-	error: boolean;
-}) {
-	if (pending || error) return <span>{text}</span>;
+function PreviewMessage({ text }: { text: string }) {
 	// Emphasize dollar amounts and paycheck dates; render the two-line variant.
 	const lines = text.split("\n");
 	return (
@@ -353,29 +337,79 @@ export function PlannedPurchaseEditor({
 		serverQueryClient(),
 	);
 
-	const previewText = (() => {
-		if (!previewEnabled) return null;
-		// Pending whenever: still fetching, no result, OR the current draft
-		// differs from the draft the visible result was computed for, OR a
-		// background refetch is in flight. Never show a stale preview as current.
-		const pending =
-			preview.isPending || preview.isFetching || currentDraftKey !== previewKey;
-		// error only for the current key and not during a refetch
-		if (preview.isError && !pending) {
-			return preview.error instanceof Error
+	// The preview state is decided here, explicitly: pending whenever the
+	// current draft differs from the draft the visible result was computed
+	// for, a fetch is in flight, or no result exists yet. A stale preview is
+	// never shown as current. Error only counts for the current key.
+	const previewBusy =
+		preview.isPending || preview.isFetching || currentDraftKey !== previewKey;
+	const previewState: PreviewCalloutState = previewBusy
+		? "pending"
+		: preview.isError
+			? "error"
+			: !preview.data
+				? "pending"
+				: "ready";
+	const previewErrorMessage =
+		previewState === "error"
+			? preview.error instanceof Error
 				? `Could not check your paychecks. ${preview.error.message}`
-				: "Could not check your paychecks.";
-		}
-		if (pending || !preview.data) return PURCHASE_PREVIEW_PENDING;
-		// Build the sentence only from the draft that produced this result.
-		const resultDraft = debouncedPurchase;
-		return previewSentence(
-			preview.data,
-			resultDraft?.id ?? previewId,
-			resultDraft?.setAsidePerPaycheck ?? null,
-			nameById,
-		);
-	})();
+				: "Could not check your paychecks."
+			: null;
+	// Ready content is built only from the draft that produced this result:
+	// the preview-only sentence for placed and saving placements, and the
+	// shared PurchaseStatus row for every other outcome, so the editor and
+	// the list row show the same placement wording and tone.
+	const previewReady =
+		previewState === "ready" && preview.data && debouncedPurchase
+			? (() => {
+					const summary = preview.data;
+					const resultDraft = debouncedPurchase;
+					const purchaseId = resultDraft.id ?? previewId;
+					const sentence = previewSentence(
+						summary,
+						purchaseId,
+						resultDraft.setAsidePerPaycheck ?? null,
+					);
+					const paychecks = summary.paychecks ?? [];
+					const placement =
+						(summary.plannedPurchases ?? []).find(
+							(entry) => entry.purchaseId === purchaseId,
+						) ?? null;
+					const draftPurchase: PlannedPurchase = {
+						id: purchaseId,
+						name: resultDraft.name,
+						amount: resultDraft.cost,
+						fromId: resultDraft.fundingAccountId,
+						startDate: resultDraft.earliestDate,
+						enabled: resultDraft.enabled,
+						readOnly: false,
+						setAsidePerPaycheck: resultDraft.setAsidePerPaycheck ?? null,
+					};
+					const previewItem: PurchaseViewItem = {
+						purchase: draftPurchase,
+						priority: resultDraft.priority ?? priority,
+						accountName:
+							fundable.find(
+								(account) => account.id === resultDraft.fundingAccountId,
+							)?.name ?? "Funding account unavailable",
+						placement,
+						lastPaycheckDate: paychecks[paychecks.length - 1]?.date ?? null,
+						blockerName: blockedByName(
+							placement,
+							summary.plannedPurchases ?? [],
+							nameById,
+						),
+					};
+					return {
+						message: sentence.text || null,
+						tone: purchaseStatusTone(previewItem),
+						statusNode: sentence.text ? undefined : (
+							<PurchaseStatus item={previewItem} paychecks={paychecks} />
+						),
+					};
+				})()
+			: null;
 
 	// ---- Save ----
 	const form = useSaveForm({
@@ -437,8 +471,14 @@ export function PlannedPurchaseEditor({
 			}}
 			preview={
 				<PreviewCallout
-					state={preview}
-					text={previewText}
+					state={previewState}
+					message={
+						previewState === "error"
+							? previewErrorMessage
+							: previewReady?.message
+					}
+					tone={previewReady?.tone ?? "muted"}
+					statusNode={previewReady?.statusNode}
 					enabled={previewEnabled}
 				/>
 			}

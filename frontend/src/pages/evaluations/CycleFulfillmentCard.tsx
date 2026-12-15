@@ -93,11 +93,13 @@ export function CycleFulfillmentCard({
 			<CardFooter className="mt-auto flex-col items-stretch gap-4">
 				<div>
 					<Badge
-						variant={tone === "neutral" ? "secondary" : "default"}
-						className={cn(
-							tone === "success" && "bg-success-bg text-success-text",
-							tone === "warning" && "bg-warning-bg text-warning-text",
-						)}
+						variant={
+							tone === "success"
+								? "success"
+								: tone === "warning"
+									? "warning"
+									: "secondary"
+						}
 					>
 						{!evaluation.enabled
 							? "Excluded from evaluation"

@@ -9,6 +9,7 @@ import {
 	ExistingScheduleDialog,
 	ExistingScheduleLink,
 	FORECAST_SCHEDULE_LINK_HEADING,
+	NewScheduleDialog,
 } from "./RecurringPatterns.tsx";
 
 const previewState = vi.hoisted(() => ({
@@ -16,6 +17,9 @@ const previewState = vi.hoisted(() => ({
 	patternPreview: null as PatternToNewSchedulePreview | null,
 	existingPending: false,
 	existingError: false,
+	newError: false,
+	existingRefetch: vi.fn(async () => undefined),
+	newRefetch: vi.fn(async () => undefined),
 	catalogItems: [
 		{ kind: "schedule", id: "sched-1", name: "Phone Payments" },
 	] as { kind: string; id: string; name: string }[],
@@ -40,27 +44,48 @@ vi.mock("@/state/analyses.ts", () => ({
 		scheduleId?: string,
 	) => {
 		if (!scheduleId) {
-			return { data: undefined, isPending: false, isError: false };
+			return {
+				data: undefined,
+				isPending: false,
+				isError: false,
+				refetch: previewState.existingRefetch,
+			};
 		}
 		if (previewState.existingPending) {
-			return { data: undefined, isPending: true, isError: false };
+			return {
+				data: undefined,
+				isPending: true,
+				isError: false,
+				refetch: previewState.existingRefetch,
+			};
 		}
 		if (previewState.existingError) {
-			return { data: undefined, isPending: false, isError: true };
+			return {
+				data: undefined,
+				isPending: false,
+				isError: true,
+				refetch: previewState.existingRefetch,
+			};
 		}
 		return {
 			data: previewState.preview,
 			isPending: false,
 			isError: false,
+			refetch: previewState.existingRefetch,
 		};
 	},
 	usePatternToNewSchedulePreview: () => ({
 		data: previewState.patternPreview,
 		isPending: false,
-		isError: false,
+		isError: previewState.newError,
+		refetch: previewState.newRefetch,
 	}),
 	useAddPatternToExistingSchedule: () => ({
 		mutate: previewState.addMutate,
+		isPending: false,
+	}),
+	useCreatePatternToNewSchedule: () => ({
+		mutate: vi.fn(),
 		isPending: false,
 	}),
 }));
@@ -122,6 +147,9 @@ beforeEach(() => {
 	previewState.patternPreview = null;
 	previewState.existingPending = false;
 	previewState.existingError = false;
+	previewState.newError = false;
+	previewState.existingRefetch.mockReset();
+	previewState.newRefetch.mockReset();
 	previewState.catalogItems = [
 		{ kind: "schedule", id: "sched-1", name: "Phone Payments" },
 	];
@@ -204,6 +232,45 @@ describe("ExistingScheduleDialog", () => {
 		expect(rows[1]!.textContent).toContain("Fallback Payment");
 		expect(rows[1]!.textContent).toContain("Oct 3, 2026");
 		expect(rows[1]!.textContent).toContain("−$86.50");
+	});
+});
+
+describe("forecast preview failures offer a working retry", () => {
+	it("new schedule dialog refetches its preview", async () => {
+		const user = userEvent.setup();
+		previewState.newError = true;
+		render(
+			<NewScheduleDialog
+				findingId="finding-1"
+				title="Zelle"
+				readOnly={false}
+				onClose={() => {}}
+			/>,
+		);
+		expect(
+			screen.getByText(/The forecast plan could not be loaded\. Try again\./),
+		).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: "Retry" }));
+		expect(previewState.newRefetch).toHaveBeenCalledOnce();
+	});
+
+	it("existing schedule dialog refetches its preview", async () => {
+		const user = userEvent.setup();
+		previewState.existingError = true;
+		render(
+			<ExistingScheduleDialog
+				findingId="finding-1"
+				title="Zelle"
+				names={new Map()}
+				readOnly={false}
+				onClose={() => {}}
+			/>,
+		);
+		expect(
+			screen.getByText(/The link preview could not be loaded\. Try again\./),
+		).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: "Retry" }));
+		expect(previewState.existingRefetch).toHaveBeenCalledOnce();
 	});
 });
 

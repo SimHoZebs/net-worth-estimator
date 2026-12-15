@@ -86,7 +86,9 @@ export function AnalysisFindings() {
 					</Alert>
 				) : null}
 				{complete.isPending ? (
-					<p className="text-sm text-muted-foreground">Loading findings…</p>
+					<p role="status" className="text-sm text-muted-foreground">
+						Loading findings…
+					</p>
 				) : findings.length ? (
 					<Table
 						className="w-full border-collapse text-left text-sm"
@@ -202,7 +204,7 @@ export function AnalysisFindings() {
 					onRetry={() => void complete.refetch()}
 				/>
 			) : complete.isPending ? (
-				<p className="text-sm text-muted-foreground">
+				<p role="status" className="text-sm text-muted-foreground">
 					Loading payment findings…
 				</p>
 			) : (

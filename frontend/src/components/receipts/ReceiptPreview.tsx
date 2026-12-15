@@ -43,7 +43,7 @@ export function ReceiptPreview({
 				) : image.error ? (
 					<RetryAlert
 						message={
-							<p className="my-1 whitespace-pre-line">{image.error.message}</p>
+							<span className="whitespace-pre-line">{image.error.message}</span>
 						}
 						onRetry={() => void image.refetch()}
 						retryLabel="Retry image"

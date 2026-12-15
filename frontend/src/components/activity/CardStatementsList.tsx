@@ -33,7 +33,9 @@ export function CardStatementsList({ accountId }: { accountId: string }) {
 					onRetry={() => void query.refetch()}
 				/>
 			) : state === "pending" ? (
-				<p className="text-sm text-muted-foreground">Loading statements…</p>
+				<p role="status" className="text-sm text-muted-foreground">
+					Loading statements…
+				</p>
 			) : statements.length === 0 ? (
 				<p className="text-sm text-muted-foreground">No recorded statements.</p>
 			) : (

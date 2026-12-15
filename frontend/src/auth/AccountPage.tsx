@@ -6,7 +6,7 @@ import {
 	notifySuccess,
 } from "../state/notifications.ts";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { Field } from "@/components/ui/field.tsx";
 import {
 	Item,
@@ -177,17 +177,12 @@ export function AccountPage() {
 			</div>
 
 			{detailsError && (
-				<Alert variant="destructive">
-					<AlertDescription>{detailsError}</AlertDescription>
-					<Button
-						variant="link"
-						onClick={() => {
-							void resources.details.refetch();
-						}}
-					>
-						Retry
-					</Button>
-				</Alert>
+				<RetryAlert
+					message={detailsError}
+					onRetry={() => {
+						void resources.details.refetch();
+					}}
+				/>
 			)}
 
 			<form onSubmit={onSaveProfile} className="grid gap-3">
@@ -229,20 +224,17 @@ export function AccountPage() {
 						Loading your profile…
 					</p>
 				) : financialProfile.query.isError ? (
-					<Alert variant="destructive">
-						<AlertDescription>
-							Your profile could not be loaded.{" "}
-							{financialProfile.query.error?.message ?? ""}
-						</AlertDescription>
-						<Button
-							variant="link"
-							onClick={() => {
-								void financialProfile.query.refetch();
-							}}
-						>
-							Retry
-						</Button>
-					</Alert>
+					<RetryAlert
+						message={
+							<>
+								Your profile could not be loaded.{" "}
+								{financialProfile.query.error?.message ?? ""}
+							</>
+						}
+						onRetry={() => {
+							void financialProfile.query.refetch();
+						}}
+					/>
 				) : financialProfile.query.data ? (
 					<FinancialProfileForm
 						view={financialProfile.query.data}
@@ -289,7 +281,9 @@ export function AccountPage() {
 			<div className="grid gap-3">
 				<h3 className="m-0 text-base">Sessions</h3>
 				{loading ? (
-					<p className="m-0 text-sm text-muted-foreground">Loading sessions…</p>
+					<p role="status" className="m-0 text-sm text-muted-foreground">
+						Loading sessions…
+					</p>
 				) : detailsError ? (
 					<p className="m-0 text-sm text-muted-foreground">
 						The session list is unavailable.

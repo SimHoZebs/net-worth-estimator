@@ -1,7 +1,7 @@
 import { ImageUp, Trash2 } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -110,11 +110,7 @@ export function ReceiptImageActions({
 								: "This deletes the image and all extracted, draft, and confirmed receipt content."}{" "}
 							The transaction stays unchanged.
 						</AlertDialogDescription>
-						{error && (
-							<Alert variant="destructive">
-								<AlertDescription>{error}</AlertDescription>
-							</Alert>
-						)}
+						{error && <RetryAlert message={error} />}
 						<AlertDialogFooter>
 							<AlertDialogCancel disabled={busy}>
 								Keep receipt

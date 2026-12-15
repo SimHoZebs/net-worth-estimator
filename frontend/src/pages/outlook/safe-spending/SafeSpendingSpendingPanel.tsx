@@ -86,7 +86,7 @@ function SpendingRow({
 				aria-expanded={expanded}
 				aria-controls={panelId}
 				onClick={onToggle}
-				className="flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+				className="flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50"
 			>
 				{renderRowIcon(row, iconKey)}
 				<span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -321,7 +321,7 @@ export function SafeSpendingSpendingPanel({
 											aria-label={`View ${charge.name} on ${dateLabel(charge.date, true)}`}
 											disabled={!accountRow}
 											onClick={() => accountRow && inspect(accountRow)}
-											className="flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+											className="flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
 										>
 											<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 												<span

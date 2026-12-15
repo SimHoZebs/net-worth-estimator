@@ -103,7 +103,9 @@ describe("card statements list", () => {
 	it("keeps loading, empty, and error states distinct", () => {
 		cardStatementsMock.mockReturnValue(query([], { isPending: true }));
 		const { rerender } = render(<CardStatementsList accountId="card-a" />);
-		expect(screen.getByText("Loading statements…")).toBeTruthy();
+		expect(screen.getByRole("status").textContent).toContain(
+			"Loading statements…",
+		);
 		expect(screen.queryByText("No recorded statements.")).toBeNull();
 		cardStatementsMock.mockReturnValue(query());
 		rerender(<CardStatementsList accountId="card-a" />);

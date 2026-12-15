@@ -104,7 +104,7 @@ func diagnoseFulfillmentConfigTimeline(timeline *types.EvaluationTimeline, confi
 			diagnostics = append(diagnostics, types.EvaluationDiagnostic{
 				Code:                  "transaction-fulfillment.transaction.missing",
 				Severity:              "warning",
-				Message:               "Transaction '" + transactionID + "' does not exist.",
+				Message:               "A selected transaction no longer exists.",
 				RelatedTransactionIDs: []string{transactionID},
 			})
 		}

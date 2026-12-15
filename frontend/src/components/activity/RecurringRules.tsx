@@ -407,7 +407,6 @@ export function RecurringRules({
 										variant="ghost"
 										size="icon-sm"
 										aria-label={`Move ${transaction.name} up`}
-										title={`Move ${transaction.name} up`}
 										disabled={index === 0}
 										onClick={() => moveBy(transaction.id, -1)}
 										className={reorderTouchButtonClassName}
@@ -419,7 +418,6 @@ export function RecurringRules({
 										variant="ghost"
 										size="icon-sm"
 										aria-label={`Move ${transaction.name} down`}
-										title={`Move ${transaction.name} down`}
 										disabled={index === orderedRules.length - 1}
 										onClick={() => moveBy(transaction.id, 1)}
 										className={reorderTouchButtonClassName}

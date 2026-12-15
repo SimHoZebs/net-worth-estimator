@@ -11,6 +11,7 @@ import { DiscardConfirm, useDiscardGuard } from "../editors/EditorDialog.tsx";
 import { useSaveForm } from "../editors/useSaveForm.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Field,
 	FieldLabel,
@@ -91,18 +92,14 @@ export function ReceiptReviewDialog({
 		>
 			<WideDialogContent title="Receipt details">
 				{query.error ? (
-					<Alert variant="destructive">
-						<AlertDescription className="min-w-0 break-words">
-							<p className="my-1 whitespace-pre-line">{query.error.message}</p>
-							<Button
-								variant="link"
-								className="mt-2 px-0 py-0.5 text-xs font-semibold"
-								onClick={() => void query.refetch()}
-							>
-								Retry receipt
-							</Button>
-						</AlertDescription>
-					</Alert>
+					<RetryAlert
+						message={
+							<span className="whitespace-pre-line">{query.error.message}</span>
+						}
+						retryLabel="Retry receipt"
+						retryClassName="px-0 py-0.5 text-xs font-semibold"
+						onRetry={() => void query.refetch()}
+					/>
 				) : (
 					<p role="status" className="text-sm text-muted-foreground">
 						Loading private receipt…
@@ -221,9 +218,7 @@ function ReceiptEditor({
 			<WideDialogContent title="Receipt details">
 				{receipt.problem && (
 					<Alert variant="warning" role="status">
-						<AlertDescription>
-							<p>{receipt.problem.message}</p>
-						</AlertDescription>
+						<AlertDescription>{receipt.problem.message}</AlertDescription>
 					</Alert>
 				)}
 				{readOnly && extracting && (
@@ -234,30 +229,24 @@ function ReceiptEditor({
 				{receipt.status === "interrupted" && (
 					<Alert variant="warning" role="status">
 						<AlertDescription>
-							<p>
-								The previous extraction was interrupted. Retry extraction or
-								enter the details manually.
-							</p>
+							The previous extraction was interrupted. Retry extraction or enter
+							the details manually.
 						</AlertDescription>
 					</Alert>
 				)}
 				{(conflict || mutationError) && (
-					<Alert variant="destructive">
-						<AlertDescription className="min-w-0 break-words">
-							<p className="my-1 whitespace-pre-line">
+					<RetryAlert
+						message={
+							<span className="whitespace-pre-line">
 								{conflict
 									? "This receipt changed during your edit."
 									: mutationError}
-							</p>
-							<Button
-								variant="link"
-								className="mt-2 px-0 py-0.5 text-xs font-semibold"
-								onClick={conflict ? () => setEdit(null) : reload}
-							>
-								{conflict ? "Discard edits" : "Reload receipt"}
-							</Button>
-						</AlertDescription>
-					</Alert>
+							</span>
+						}
+						retryLabel={conflict ? "Discard edits" : "Reload receipt"}
+						retryClassName="px-0 py-0.5 text-xs font-semibold"
+						onRetry={conflict ? () => setEdit(null) : reload}
+					/>
 				)}
 				<div className="grid gap-6 md:grid-cols-2">
 					<ReceiptPreview

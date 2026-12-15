@@ -115,7 +115,6 @@ export function WorkspaceSidebar({ page }: { page: Page | null }) {
 						variant="ghost"
 						size="icon-sm"
 						aria-label="Close navigation"
-						title="Close navigation"
 						className="md:hidden"
 						onClick={() => setOpenMobile(false)}
 					>

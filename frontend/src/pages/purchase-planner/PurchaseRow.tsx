@@ -71,7 +71,6 @@ export function PurchaseRow({
 						type="button"
 						variant="ghost"
 						size="icon"
-						title={`Move ${item.purchase.name} up`}
 						aria-label={`Move ${item.purchase.name} up`}
 						disabled={disabledMove || !reorder.canMoveUp}
 						onClick={() => reorder.onMove(item.purchase, -1)}
@@ -83,7 +82,6 @@ export function PurchaseRow({
 						type="button"
 						variant="ghost"
 						size="icon"
-						title={`Move ${item.purchase.name} down`}
 						aria-label={`Move ${item.purchase.name} down`}
 						disabled={disabledMove || !reorder.canMoveDown}
 						onClick={() => reorder.onMove(item.purchase, 1)}

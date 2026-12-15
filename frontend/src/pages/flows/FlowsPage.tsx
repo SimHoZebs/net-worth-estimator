@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { AlertCircle, ArrowUpRight, Waves } from "lucide-react";
+import { Waves } from "lucide-react";
 import type { FlowGraph } from "../../api/flows.ts";
 import { flowNodeName } from "../../api/flows.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
-import { Button } from "@/components/ui/button.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Empty,
 	EmptyDescription,
@@ -188,25 +188,16 @@ export function FlowsPage() {
 				</Empty>
 			)}
 			{query.isError && (
-				<Alert variant="destructive" className="mb-5 p-5 text-sm">
-					<AlertCircle
-						size={20}
-						className="mt-0.5 shrink-0"
-						aria-hidden="true"
-					/>
-					<div className="min-w-0 break-words">
-						<AlertDescription className="my-1 whitespace-pre-line">
+				<RetryAlert
+					icon
+					className="mb-5 p-5 text-sm"
+					message={
+						<span className="whitespace-pre-line">
 							{query.error?.message ?? "Money flows could not be loaded."}
-						</AlertDescription>
-						<Button
-							variant="link"
-							className="mt-2"
-							onClick={() => void query.refetch()}
-						>
-							Retry <ArrowUpRight size={15} />
-						</Button>
-					</div>
-				</Alert>
+						</span>
+					}
+					onRetry={() => void query.refetch()}
+				/>
 			)}
 			{graph && (
 				<>

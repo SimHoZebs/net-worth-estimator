@@ -13,6 +13,36 @@ import {
 	BEYOND_LEDGER_SECOND_LINE_PREFIX,
 } from "./purchaseReasons.ts";
 
+export type PurchaseStatusTone = "success" | "warning" | "muted";
+
+/** Tone for a placement alone: placed and saving succeed, every unplaced
+ * reason warns, excluded and any other served status stay muted, and a
+ * missing placement reads unavailable, so it warns. */
+export function purchasePlacementTone(
+	placement: PurchaseViewItem["placement"],
+	enabled = true,
+): PurchaseStatusTone {
+	if (!enabled || placement?.status === "excluded") return "muted";
+	if (placement?.status === "placed" || placement?.status === "saving")
+		return "success";
+	if (placement?.status === "unplaced") return "warning";
+	if (placement) return "muted";
+	return "warning";
+}
+
+/** Tone for the status row, including its excluded and set-aside overrides.
+ * The editor preview takes its callout tone from this helper so the row and
+ * the preview can never disagree. */
+export function purchaseStatusTone(
+	item: Pick<PurchaseViewItem, "purchase" | "placement">,
+	setAside?: { amount: number; index: number; total: number } | null,
+): PurchaseStatusTone {
+	if (!item.purchase.enabled || item.placement?.status === "excluded")
+		return "muted";
+	if (setAside) return "success";
+	return purchasePlacementTone(item.placement, item.purchase.enabled);
+}
+
 /** Placement status line for one purchase; the engine is authoritative. */
 export function PurchaseStatus({
 	item,
@@ -38,7 +68,6 @@ export function PurchaseStatus({
 	);
 	let label = "";
 	let secondLine = "";
-	let tone = "text-muted-foreground";
 
 	if (!item.purchase.enabled || placement?.status === "excluded") {
 		icon = <PauseCircle size={14} aria-hidden="true" />;
@@ -46,17 +75,14 @@ export function PurchaseStatus({
 	} else if (setAside) {
 		icon = <PiggyBank size={14} aria-hidden="true" />;
 		label = `Saving ${money(setAside.amount)} · ${setAside.index} of ${setAside.total}`;
-		tone = "text-success-text";
 	} else if (placement?.status === "saving") {
 		icon = <PiggyBank size={14} aria-hidden="true" />;
 		label = placement.paycheckDate
 			? `Saving · covered by the ${dateLabel(placement.paycheckDate, true)} paycheck`
 			: "Saving";
-		tone = "text-success-text";
 	} else if (placement?.status === "placed") {
 		icon = <CalendarDays size={14} aria-hidden="true" />;
 		label = placement.buyDate ? dateLabel(placement.buyDate, true) : "Placed";
-		tone = "text-success-text";
 	} else if (placement?.status === "unplaced") {
 		icon = <CircleHelp size={14} aria-hidden="true" />;
 		label = purchaseReasonLabel(placement.reason, item.blockerName ?? null);
@@ -78,18 +104,23 @@ export function PurchaseStatus({
 		) {
 			secondLine = `${BEYOND_LEDGER_SECOND_LINE_PREFIX} ${money(largest)}`;
 		}
-		tone = "text-warning-text";
 	} else if (placement) {
 		label = placement.status;
 	} else {
 		// no matching `plannedPurchases` entry in a loaded summary: Unplaced/Unavailable
 		label = purchaseReasonLabel("unknown");
-		tone = "text-warning-text";
 	}
 
+	const tone = purchaseStatusTone(item, setAside);
+	const toneClass =
+		tone === "success"
+			? "text-success-text"
+			: tone === "warning"
+				? "text-warning-text"
+				: "text-muted-foreground";
 	return (
 		<span
-			className={`inline-flex min-w-0 items-start gap-2 text-xs ${tone}`}
+			className={`inline-flex min-w-0 items-start gap-2 text-xs ${toneClass}`}
 			title={secondLine ? `${label}. ${secondLine}` : label}
 		>
 			{icon}

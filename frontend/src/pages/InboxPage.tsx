@@ -278,7 +278,7 @@ export function InboxPage() {
 					onRetry={() => void inboxQuery.refetch()}
 				/>
 			) : inboxQuery.isPending ? (
-				<p className="text-sm text-muted-foreground">
+				<p role="status" className="text-sm text-muted-foreground">
 					{archived ? "Loading archived shares…" : "Loading inbox…"}
 				</p>
 			) : items.length === 0 ? (

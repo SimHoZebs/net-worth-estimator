@@ -14,7 +14,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx";
-import { buttonVariants } from "@/components/ui/button.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import { FieldError } from "@/components/ui/field.tsx";
 
 export function AccountDeleteSection({
@@ -92,21 +92,17 @@ export function AccountDeleteSection({
 					{unavailableReason}
 				</p>
 			)}
-			<button
+			<Button
 				type="button"
-				data-slot="button"
-				className={buttonVariants({
-					variant: "destructive",
-					className:
-						"w-fit aria-disabled:pointer-events-none aria-disabled:opacity-50",
-				})}
-				disabled={blocked && !unavailableReason}
-				aria-disabled={unavailableReason ? true : undefined}
+				variant="destructive"
+				focusableWhenDisabled
+				className="w-fit"
+				disabled={blocked || unavailableReason !== null}
 				aria-describedby={unavailableReason ? reasonId : undefined}
 				onClick={requestDelete}
 			>
 				{loan ? "Delete loan" : "Delete account"}
-			</button>
+			</Button>
 			<AlertDialog
 				open={open}
 				onOpenChange={(next) => {

@@ -2,6 +2,7 @@ import { AlertCircle, CalendarDays, TriangleAlert } from "lucide-react";
 import { Fragment } from "react";
 import { SegmentedBar } from "../SegmentedBar.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import {
 	Item,
 	ItemContent,
@@ -168,23 +169,17 @@ export function FundingGapsModal({
 						</Fragment>
 					))}
 				</ItemGroup>
-				<div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-danger-border bg-danger-bg p-3">
-					<span className="flex items-center gap-3">
-						<TriangleAlert size={18} aria-hidden="true" />
-						<span>
-							<strong className="text-xs">{gap.name}</strong>
-							<br />
-							<small className="text-muted-foreground">
-								{dateLabel(gap.date, true)} · Not executed
-							</small>
-						</span>
-					</span>
-					<span className="text-right tabular-nums">
-						<strong>−{money(gap.requiredAmount)}</strong>
-						<br />
-						<small>{money(summary.shortfall)} gap</small>
-					</span>
-				</div>
+				<Alert variant="warning" className="mt-3">
+					<TriangleAlert size={18} aria-hidden="true" />
+					<AlertTitle className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+						<span>{gap.name}</span>
+						<span className="tabular-nums">−{money(gap.requiredAmount)}</span>
+					</AlertTitle>
+					<AlertDescription className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+						<span>{dateLabel(gap.date, true)} · Not executed</span>
+						<span className="tabular-nums">{money(summary.shortfall)} gap</span>
+					</AlertDescription>
+				</Alert>
 				<p className="pt-3 text-sm leading-relaxed text-muted-foreground">
 					<CalendarDays
 						size={13}

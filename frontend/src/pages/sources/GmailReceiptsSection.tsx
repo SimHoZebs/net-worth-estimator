@@ -179,19 +179,9 @@ function ReceiptRow({
 						{item.verdict === "refund" ? "Refund" : "Receipt"}
 					</Badge>
 					{needsReview ? (
-						<Badge
-							variant="default"
-							className="bg-warning-bg text-warning-text"
-						>
-							Needs review
-						</Badge>
+						<Badge variant="warning">Needs review</Badge>
 					) : (
-						<Badge
-							variant="default"
-							className="bg-success-bg text-success-text"
-						>
-							Reviewed
-						</Badge>
+						<Badge variant="success">Reviewed</Badge>
 					)}
 				</span>
 			</ItemHeader>

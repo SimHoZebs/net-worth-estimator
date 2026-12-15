@@ -999,7 +999,6 @@ export function TransactionDetail({
 												variant="ghost"
 												size="icon"
 												aria-label="More options"
-												title="More options"
 											>
 												<Ellipsis aria-hidden="true" />
 											</Button>

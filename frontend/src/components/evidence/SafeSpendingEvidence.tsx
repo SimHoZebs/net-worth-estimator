@@ -44,7 +44,9 @@ export function SafeSpendingEvidence({
 	if (!startDate || !window) {
 		return (
 			<div aria-busy="true">
-				<p className="m-0 text-sm text-muted-foreground">Loading saved data…</p>
+				<p role="status" className="m-0 text-sm text-muted-foreground">
+					Loading saved data…
+				</p>
 			</div>
 		);
 	}
@@ -90,14 +92,7 @@ export function SafeSpendingEvidence({
 							</TableCell>
 							<TableCell className="text-right">
 								{money(event.realized)}
-								{event.constraint && (
-									<Badge
-										variant="default"
-										className="bg-warning-bg text-warning-text"
-									>
-										Shortfall
-									</Badge>
-								)}
+								{event.constraint && <Badge variant="warning">Shortfall</Badge>}
 							</TableCell>
 						</TableRow>
 					))}

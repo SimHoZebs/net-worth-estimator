@@ -35,7 +35,6 @@
 			color-mix(in oklch, var(--chart-1) 55%, white),
 			color-mix(in oklch, var(--chart-1) 45%, black)
 		);
-		--chart-median: var(--muted-foreground);
 		/* Chart series tokens backing the texture tones in
 		   components/texture/texture.ts. Keep each light-dark pair
 		   distinguishable in both schemes; filled areas always pair
@@ -104,7 +103,6 @@
 	--color-guest: var(--guest);
 	--color-guest-foreground: var(--guest-foreground);
 	--color-chart-band: var(--chart-band);
-	--color-chart-median: var(--chart-median);
 	--color-chart-series-1: var(--chart-series-1);
 	--color-chart-series-2: var(--chart-series-2);
 	--color-chart-series-3: var(--chart-series-3);

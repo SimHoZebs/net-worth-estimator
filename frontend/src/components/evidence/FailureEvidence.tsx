@@ -43,7 +43,7 @@ export function FailureEvidence({ projection }: { projection: Projection }) {
 	if (!accounts || !transactions || !startDate) {
 		return (
 			<div aria-busy="true">
-				<p className="m-0 text-sm text-muted-foreground">
+				<p role="status" className="m-0 text-sm text-muted-foreground">
 					Loading saved transactions…
 				</p>
 			</div>

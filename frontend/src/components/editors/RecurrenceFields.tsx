@@ -212,11 +212,6 @@ export function RecurrenceFields({
 									aria-pressed={selected}
 									aria-label={WEEKDAY_FULL_NAMES[day]}
 									aria-describedby={repeatOnHintId}
-									title={
-										isStart && selected
-											? `${WEEKDAY_FULL_NAMES[day]} (first occurrence, always included)`
-											: WEEKDAY_FULL_NAMES[day]
-									}
 									disabled={disabled || (isStart && selected)}
 									onClick={() => toggleWeekday(day)}
 								>

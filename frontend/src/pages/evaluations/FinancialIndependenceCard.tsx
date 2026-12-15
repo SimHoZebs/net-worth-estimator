@@ -194,10 +194,7 @@ export function FinancialIndependenceCard({
 											{item.goal}
 										</p>
 									)}
-									<Badge
-										variant={reached ? "default" : "secondary"}
-										className={cn(reached && "bg-success-bg text-success-text")}
-									>
+									<Badge variant={reached ? "success" : "secondary"}>
 										{reached ? "Satisfied" : "Evidence unavailable"}
 									</Badge>
 								</>

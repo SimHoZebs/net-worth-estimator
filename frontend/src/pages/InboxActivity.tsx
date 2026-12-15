@@ -14,7 +14,6 @@ import {
 	ItemTitle,
 } from "@/components/ui/item.tsx";
 import { RetryAlert } from "@/components/ui/retry-alert.tsx";
-import { cn } from "@/lib/utils.ts";
 import { analysisIsActive, useWorkspaceActivity } from "../state/activity.ts";
 import { useAnalysisFindings } from "../state/analyses.ts";
 import { useTransactionCatalog } from "../state/workspaceResources.ts";
@@ -52,13 +51,14 @@ function StateBadge({ state }: { state: string }) {
 	return (
 		<Badge
 			variant={
-				state === "running"
-					? "default"
-					: state === "queued"
-						? "secondary"
-						: "outline"
+				state === "failed"
+					? "warning"
+					: state === "running"
+						? "default"
+						: state === "queued"
+							? "secondary"
+							: "outline"
 			}
-			className={cn(state === "failed" && "bg-warning-bg text-warning-text")}
 		>
 			{stateLabels[state] ?? state}
 		</Badge>
@@ -266,7 +266,7 @@ export function InboxActivity() {
 						onRetry={() => void activity.analyses.refetch()}
 					/>
 				) : activity.analyses.isPending ? (
-					<p className="text-sm text-muted-foreground">
+					<p role="status" className="text-sm text-muted-foreground">
 						Loading analysis status…
 					</p>
 				) : (

@@ -18,6 +18,8 @@ import {
 	type FinancialIndependenceRange,
 } from "@/domain/financialIndependence.ts";
 import type { EvaluationDisplay } from "@/domain/result.ts";
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { DiagnosticList } from "./EvaluationDiagnostics.tsx";
 import { IndependenceConfigure } from "./IndependenceConfigure.tsx";
 import { IndependenceDataTable } from "./IndependenceDataTable.tsx";
 import { IndependenceEvidence } from "./IndependenceEvidence.tsx";
@@ -100,11 +102,8 @@ export function FinancialIndependenceModal({
 						</TabsContent>
 					</Tabs>
 					{!!analysis.diagnostics.length && (
-						<details
-							className="rounded-xl border border-warning-border bg-warning-bg p-4 text-xs text-warning-text"
-							open
-						>
-							<summary className="cursor-pointer">
+						<details open>
+							<summary className="cursor-pointer text-xs font-semibold text-warning-text">
 								<TriangleAlert
 									size={14}
 									className="mr-1 inline"
@@ -113,21 +112,20 @@ export function FinancialIndependenceModal({
 								{analysis.diagnostics.length} source or configuration{" "}
 								{analysis.diagnostics.length === 1 ? "issue" : "issues"}
 							</summary>
-							<ul className="mb-0 mt-2 pl-4">
-								{analysis.diagnostics.map((diagnostic, index) => (
-									<li key={`${diagnostic.code}-${index}`}>
-										{diagnostic.code === "missing-financial-independence-source"
-											? "A selected funding source is unavailable and was excluded."
-											: diagnostic.message}
-										{diagnostic.relatedAccountIds
-											?.map((id) => ` ${analysis.accountNames[id] ?? id}`)
-											.join(", ")}
-										{diagnostic.relatedTransactionIds?.length
-											? ` Transactions: ${diagnostic.relatedTransactionIds.join(", ")}`
-											: ""}
-									</li>
-								))}
-							</ul>
+							<Alert variant="warning" className="mt-2">
+								<AlertDescription>
+									<DiagnosticList
+										diagnostics={analysis.diagnostics}
+										accountNames={analysis.accountNames}
+										messageFor={(diagnostic) =>
+											diagnostic.code ===
+											"missing-financial-independence-source"
+												? "A selected funding source is unavailable and was excluded."
+												: diagnostic.message
+										}
+									/>
+								</AlertDescription>
+							</Alert>
 						</details>
 					)}
 				</SheetBody>

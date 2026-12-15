@@ -1,7 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import { Fragment, useId, useState } from "react";
-import { AlertCircle } from "lucide-react";
 import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope, ownerResource } from "@/auth/resourceScope.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
@@ -14,7 +13,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { Field, FieldLabel } from "@/components/ui/field.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import {
@@ -280,15 +279,11 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 			</form>
 
 			{feedQuery.isError ? (
-				<Alert variant="destructive">
-					<AlertCircle size={16} aria-hidden="true" />
-					<AlertDescription>
-						Shared transactions could not be loaded.{" "}
-						<Button variant="link" onClick={() => void feedQuery.refetch()}>
-							Retry
-						</Button>
-					</AlertDescription>
-				</Alert>
+				<RetryAlert
+					icon
+					message="Shared transactions could not be loaded."
+					onRetry={() => void feedQuery.refetch()}
+				/>
 			) : null}
 
 			{!feedQuery.isError && items.length === 0 && !feedQuery.isPending && (

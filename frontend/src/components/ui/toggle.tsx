@@ -1,5 +1,6 @@
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Badge } from "@/components/ui/badge.tsx";
 import { cn } from "@/lib/utils.ts";
 
 const toggleVariants = cva(
@@ -28,14 +29,29 @@ function Toggle({
 	className,
 	variant = "default",
 	size = "default",
+	dirty = false,
+	children,
 	...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
+}: TogglePrimitive.Props &
+	VariantProps<typeof toggleVariants> & { dirty?: boolean }) {
 	return (
 		<TogglePrimitive
 			data-slot="toggle"
-			className={cn(toggleVariants({ variant, size, className }))}
+			className={cn(
+				toggleVariants({ variant, size }),
+				dirty &&
+					"border-warning-border bg-warning-bg hover:bg-warning-bg data-[state=on]:bg-warning-bg",
+				className,
+			)}
 			{...props}
-		/>
+		>
+			{children}
+			{dirty && (
+				<Badge variant="warning" className="ml-auto self-start mt-0.5">
+					Unsaved
+				</Badge>
+			)}
+		</TogglePrimitive>
 	);
 }
 

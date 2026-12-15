@@ -100,10 +100,7 @@ export function ConnectionCard({
 								className="flex items-center gap-2"
 							>
 								{name}
-								<Badge
-									variant="default"
-									className="bg-success-bg text-success-text"
-								>
+								<Badge variant="success">
 									<Check size={14} aria-hidden="true" />
 									Connected
 								</Badge>

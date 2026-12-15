@@ -121,7 +121,6 @@ export function EvaluationCard({
 							type="button"
 							variant="ghost"
 							size="icon-sm"
-							title={`Edit ${name}`}
 							aria-label={`Edit ${name}`}
 							onClick={onEdit}
 						>
@@ -133,7 +132,6 @@ export function EvaluationCard({
 							type="button"
 							variant="ghost"
 							size="icon-sm"
-							title={`Remove ${name}`}
 							aria-label={`Remove ${name}`}
 							onClick={onRemove}
 						>

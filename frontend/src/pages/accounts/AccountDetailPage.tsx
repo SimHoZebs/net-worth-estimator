@@ -4,7 +4,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useAccountEdit } from "../../components/activity/useAccountEdit.ts";
 import { AccountBalanceValue } from "../../components/activity/AccountBalanceValue.tsx";
 import { Input } from "@/components/ui/input.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { accountTransactions } from "../../domain/accountActivity.ts";
 import { isHistoricalTransaction, type Account } from "../../domain/model.ts";
@@ -432,11 +432,7 @@ function AccountDetailContent({
 					/>
 				)}
 			</Tabs>
-			{edit.error && (
-				<Alert variant="destructive">
-					<AlertDescription>{edit.error}</AlertDescription>
-				</Alert>
-			)}
+			{edit.error && <RetryAlert message={edit.error} />}
 			{edit.saving && (
 				<p role="status" className="text-xs text-muted-foreground">
 					Saving…

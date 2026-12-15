@@ -69,9 +69,10 @@ describe("amountPerPaycheckValid", () => {
 describe("previewSentence", () => {
 	it("placed purchase", () => {
 		const id = "p1";
-		expect(previewSentence(summaryWithPurchase(id), id, null)).toBe(
-			"Lands on the Dec 30 paycheck and leaves $6,179.65 for card spending.",
-		);
+		expect(previewSentence(summaryWithPurchase(id), id, null)).toEqual({
+			text: "Lands on the Dec 30 paycheck and leaves $6,179.65 for card spending.",
+			tone: "success",
+		});
 	});
 
 	it("save over time", () => {
@@ -118,12 +119,13 @@ describe("previewSentence", () => {
 				},
 			],
 		});
-		expect(previewSentence(summary, id, 800)).toBe(
-			"Sets aside $800.00 from 2 paychecks; covered by the Jan 30 paycheck, which then leaves $100.00.",
-		);
+		expect(previewSentence(summary, id, 800)).toEqual({
+			text: "Sets aside $800.00 from 2 paychecks; covered by the Jan 30 paycheck, which then leaves $100.00.",
+			tone: "success",
+		});
 	});
 
-	it("otherwise the unplaced reason label", () => {
+	it("otherwise no sentence, because PurchaseStatus renders the outcome", () => {
 		const id = "p1";
 		const summary = summaryWithPurchase(id, {
 			plannedPurchases: [
@@ -137,9 +139,58 @@ describe("previewSentence", () => {
 				},
 			],
 		});
-		expect(previewSentence(summary, id, null)).toBe(
-			"Blocked by a higher priority purchase",
-		);
+		expect(previewSentence(summary, id, null)).toEqual({
+			text: "",
+			tone: "warning",
+		});
+	});
+
+	it("tone follows the placement for every outcome, never the text", () => {
+		const id = "p1";
+		const reasons = [
+			"blocked",
+			"funding-account-outside-safe-spending",
+			"unknown",
+			"beyond-ledger",
+			"set-aside-too-large",
+			"cash-short",
+		];
+		for (const reason of reasons) {
+			const summary = summaryWithPurchase(id, {
+				plannedPurchases: [
+					{
+						purchaseId: id,
+						status: "unplaced",
+						buyDate: null,
+						paycheckDate: null,
+						savedByHorizon: null,
+						reason,
+					},
+				],
+			});
+			expect(previewSentence(summary, id, null).tone).toBe("warning");
+		}
+		const excluded = summaryWithPurchase(id, {
+			plannedPurchases: [
+				{
+					purchaseId: id,
+					status: "excluded",
+					buyDate: null,
+					paycheckDate: null,
+					savedByHorizon: null,
+					reason: null,
+				},
+			],
+		});
+		expect(previewSentence(excluded, id, null)).toEqual({
+			text: "",
+			tone: "muted",
+		});
+		const missing = summaryWithPurchase(id, { plannedPurchases: [] });
+		expect(previewSentence(missing, id, null)).toEqual({
+			text: "",
+			tone: "warning",
+		});
 	});
 });
 
@@ -254,6 +305,53 @@ describe("PlannedPurchaseEditor live preview", () => {
 			},
 			{ timeout: 3000 },
 		);
+	});
+
+	it("unplaced beyond-ledger renders PurchaseStatus with warning tone", async () => {
+		const fetcher = vi.fn(async (_url: unknown, init?: { body?: string }) => {
+			const body = JSON.parse(init?.body ?? "{}") as {
+				purchase?: { id?: string };
+			};
+			const id = body.purchase?.id ?? "";
+			const summary = summaryWithPurchase(id, {
+				plannedPurchases: [
+					{
+						purchaseId: id,
+						status: "unplaced",
+						buyDate: null,
+						paycheckDate: null,
+						savedByHorizon: null,
+						reason: "beyond-ledger",
+					},
+				],
+			});
+			return new Response(JSON.stringify(summary), {
+				status: 200,
+				headers: {
+					"Content-Type": "application/json",
+					"Waypoint-Resource": "users/test",
+				},
+			});
+		}) as unknown as typeof fetch;
+		renderEditor(fetcher);
+		fireEvent.change(screen.getByLabelText("Purchase name"), {
+			target: { value: "Headphones" },
+		});
+		fireEvent.change(screen.getByLabelText("Cost (USD)"), {
+			target: { value: "99999" },
+		});
+		await pickFundingAccount();
+		await waitFor(() => {
+			const status = screen.getByRole("status");
+			expect(status.getAttribute("data-preview-state")).toBe("ready");
+			expect(status.textContent ?? "").toContain(
+				"Doesn't fit in the next 12 months",
+			);
+			expect(status.textContent ?? "").toContain(
+				"The most any paycheck can take is $6,179.65",
+			);
+			expect(status.className).toContain("border-warning-border");
+		});
 	});
 
 	it("draft change shows pending until the new result arrives", async () => {
@@ -447,8 +545,10 @@ describe("PlannedPurchaseEditor live preview", () => {
 			],
 		});
 		// called with the result-draft setAsidePerPaycheck, not a live one
-		expect(previewSentence(summary, id, 800)).toContain("Sets aside $800.00");
-		expect(previewSentence(summary, id, 800)).not.toContain(
+		expect(previewSentence(summary, id, 800).text).toContain(
+			"Sets aside $800.00",
+		);
+		expect(previewSentence(summary, id, 800).text).not.toContain(
 			"Sets aside $200.00",
 		);
 	});

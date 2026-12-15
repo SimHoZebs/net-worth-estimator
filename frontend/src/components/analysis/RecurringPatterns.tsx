@@ -16,7 +16,7 @@ import { notifySuccess } from "@/state/notifications.ts";
 import { useSavedAccounts, useSavedTransactions } from "@/state/savedState.ts";
 import { useTransactionCatalog } from "@/state/workspaceResources.ts";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { Field } from "@/components/ui/field.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import {
@@ -218,15 +218,14 @@ export function NewScheduleDialog({
 					<DialogTitle>{`Forecast plan for ${title}`}</DialogTitle>
 				</DialogHeader>
 				{preview.isPending ? (
-					<p className="text-sm text-muted-foreground">
+					<p role="status" className="text-sm text-muted-foreground">
 						Loading the forecast plan…
 					</p>
 				) : preview.isError || !plan ? (
-					<Alert variant="destructive">
-						<AlertDescription>
-							The forecast plan could not be loaded. Try again.
-						</AlertDescription>
-					</Alert>
+					<RetryAlert
+						message="The forecast plan could not be loaded. Try again."
+						onRetry={() => void preview.refetch()}
+					/>
 				) : (
 					<div className="space-y-4">
 						<ForecastRows plan={plan} title={title} accountName={accountName} />
@@ -498,15 +497,14 @@ export function ExistingScheduleLink({
 						Forecast schedule for these recorded payments.
 					</p>
 				) : preview.isPending ? (
-					<p className="text-sm text-muted-foreground">
+					<p role="status" className="text-sm text-muted-foreground">
 						Checking the forecast schedule…
 					</p>
 				) : preview.isError || !plan ? (
-					<Alert variant="destructive">
-						<AlertDescription>
-							The link preview could not be loaded. Try again.
-						</AlertDescription>
-					</Alert>
+					<RetryAlert
+						message="The link preview could not be loaded. Try again."
+						onRetry={() => void preview.refetch()}
+					/>
 				) : added !== null ? (
 					<div className="space-y-3">
 						<p className="m-0 text-sm">

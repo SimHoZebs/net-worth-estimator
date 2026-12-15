@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
 import { activeBNPLFinding } from "@/domain/analysisFindings.ts";
 import { useAnalysisFindings } from "@/state/analyses.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { BNPLConfirmation } from "./BNPLConfirmation.tsx";
 
 export const AnalysisFindingsContext = createContext<AnalysisFinding[]>([]);
@@ -56,11 +56,7 @@ export function TransactionAnalysisPanel({
 			aria-label="Transaction analysis"
 		>
 			{query.isError && (
-				<Alert variant="destructive">
-					<AlertDescription>
-						Transaction findings could not be loaded.
-					</AlertDescription>
-				</Alert>
+				<RetryAlert message="Transaction findings could not be loaded." />
 			)}
 			{visible.map((finding) => (
 				<BNPLConfirmation

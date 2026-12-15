@@ -132,9 +132,9 @@ export function ReceiptPanel({
 				{collection.error?.message && (
 					<RetryAlert
 						message={
-							<p className="my-1 whitespace-pre-line">
+							<span className="whitespace-pre-line">
 								{collection.error.message}
-							</p>
+							</span>
 						}
 						onRetry={() => void collection.refetch()}
 						retryLabel="Retry receipts"

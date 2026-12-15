@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronRight, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Empty,
 	EmptyDescription,
@@ -75,14 +75,11 @@ export function SafeSpendingPreview({
 
 	if (settingsState.error)
 		return (
-			<Alert variant="destructive" aria-label={labels.settings}>
-				<AlertDescription>
-					{labels.settings} could not be loaded.
-				</AlertDescription>
-				<Button variant="link" onClick={settingsState.retry}>
-					Retry
-				</Button>
-			</Alert>
+			<RetryAlert
+				alertLabel={labels.settings}
+				message={`${labels.settings} could not be loaded.`}
+				onRetry={settingsState.retry}
+			/>
 		);
 
 	return (
@@ -103,14 +100,12 @@ export function SafeSpendingPreview({
 				/>
 				<CardContent className="grid content-start gap-4">
 					{summary.isError && !summary.data ? (
-						<Alert variant="destructive" aria-label="Safe spending evidence">
-							<AlertDescription>
-								Safe spending evidence could not be loaded.
-							</AlertDescription>
-							<Button variant="link" onClick={() => void summary.refetch()}>
-								Retry evidence
-							</Button>
-						</Alert>
+						<RetryAlert
+							alertLabel="Safe spending evidence"
+							message="Safe spending evidence could not be loaded."
+							retryLabel="Retry evidence"
+							onRetry={() => void summary.refetch()}
+						/>
 					) : !summary.data || summary.isPending || settingsState.pending ? (
 						<div aria-busy="true">
 							<Skeleton

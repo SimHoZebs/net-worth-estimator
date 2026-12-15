@@ -1,6 +1,5 @@
 import { Ellipsis, Landmark, Link2 } from "lucide-react";
 import { useState } from "react";
-import { AlertCircle } from "lucide-react";
 import { AccountIcon } from "../../components/AccountIcon.tsx";
 import {
 	DropdownMenu,
@@ -24,7 +23,7 @@ import {
 	ItemMedia,
 	ItemTitle,
 } from "@/components/ui/item.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import type { Account } from "../../domain/model.ts";
@@ -67,34 +66,22 @@ export function SyncConnectedAccounts({
 		<>
 			<h3 className="mb-4">Synced accounts</h3>
 			{balancesQuery.isError ? (
-				<Alert variant="destructive">
-					<AlertCircle size={16} aria-hidden="true" />
-					<AlertDescription>
-						The manual accounts could not be loaded.{" "}
-						<Button
-							variant="link"
-							onClick={() => void refreshAccounts().catch(() => {})}
-						>
-							Reload
-						</Button>
-					</AlertDescription>
-				</Alert>
+				<RetryAlert
+					icon
+					message="The manual accounts could not be loaded."
+					retryLabel="Reload"
+					onRetry={() => void refreshAccounts().catch(() => {})}
+				/>
 			) : null}
 			{links.isPending ? (
 				<Skeleton className="h-16 w-full" label="Loading synced accounts…" />
 			) : links.isError ? (
-				<Alert variant="destructive">
-					<AlertCircle size={16} aria-hidden="true" />
-					<AlertDescription>
-						The synced accounts could not be loaded.{" "}
-						<Button
-							variant="link"
-							onClick={() => void refreshSyncSettings(true)}
-						>
-							Reload
-						</Button>
-					</AlertDescription>
-				</Alert>
+				<RetryAlert
+					icon
+					message="The synced accounts could not be loaded."
+					retryLabel="Reload"
+					onRetry={() => void refreshSyncSettings(true)}
+				/>
 			) : links.data.length > 0 ? (
 				<ItemGroup role="list" aria-label="Synced accounts" className="gap-3">
 					{links.data.map((link) => {

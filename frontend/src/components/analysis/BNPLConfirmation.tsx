@@ -90,14 +90,7 @@ export function BNPLConfirmation({
 			) : (
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge variant="secondary">{findingLabel(finding)}</Badge>
-					{finding.stale && (
-						<Badge
-							variant="default"
-							className="bg-warning-bg text-warning-text"
-						>
-							Awaiting analysis
-						</Badge>
-					)}
+					{finding.stale && <Badge variant="warning">Awaiting analysis</Badge>}
 					<span className="text-sm">
 						{provider}
 						{duration
