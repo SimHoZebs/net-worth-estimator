@@ -864,6 +864,54 @@ export function stubTestServer(
 				) as typeof current.transactions;
 			}, body);
 		}
+		const mergeMatch = path.match(/^\/v1\/transactions\/([^/]+)\/merge$/);
+		if (mergeMatch && method === "POST") {
+			const [, holdId] = mergeMatch;
+			const postedId =
+				(body as { postedTransactionId?: string }).postedTransactionId ?? "";
+			const rows = current.transactions as unknown as Array<
+				Record<string, unknown>
+			>;
+			const hold = rows.find((row) => row.id === holdId);
+			const posted = rows.find((row) => row.id === postedId);
+			if (!hold || !posted) throw new Error("Transaction not found.");
+			const holdClaim = hold.claim as
+				| { scheduleId: string; occurrenceDate: string }
+				| undefined;
+			const postedClaim = posted.claim as
+				| { scheduleId: string; occurrenceDate: string }
+				| undefined;
+			if (
+				holdClaim &&
+				postedClaim &&
+				(holdClaim.scheduleId !== postedClaim.scheduleId ||
+					holdClaim.occurrenceDate !== postedClaim.occurrenceDate)
+			) {
+				return ok({
+					value: structuredClone(posted),
+					issues: [
+						{
+							severity: "error",
+							code: "transaction.merge.claim.conflict",
+							message:
+								"This hold and the posted charge record different occurrences. Release one claim before merging.",
+						},
+					],
+					saved: false,
+					revision: revisionValue,
+				});
+			}
+			if (holdClaim && !postedClaim) posted.claim = structuredClone(holdClaim);
+			current.transactions = rows.filter(
+				(row) => row.id !== holdId,
+			) as unknown as typeof current.transactions;
+			return ok({
+				value: structuredClone(posted),
+				issues: [],
+				saved: true,
+				revision: revisionValue,
+			});
+		}
 		const amendTransactionMatch = path.match(
 			/^\/v1\/transactions\/([^/]+)\/amend$/,
 		);

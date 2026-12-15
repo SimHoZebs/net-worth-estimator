@@ -497,7 +497,6 @@ func TestBankVoidFlipsOnceAndIgnoresMissing(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
 	transaction := bankSeedTransaction("Pending", "prime_card", "10", true)
-	transaction.Enabled = true
 	applyDirectives(t, database, []BankDirective{{Upsert: &BankUpsert{
 		Transaction: transaction,
 		Keys:        bankKeys(ProviderSimpleFIN, "bridge-prime", "pend1"),
@@ -506,10 +505,25 @@ func TestBankVoidFlipsOnceAndIgnoresMissing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	id := loaded.Transactions[0].ID
+	// A pending bank row is enabled only while claimed; claim it so the
+	// void transition starts from an enabled transaction.
+	if _, err := database.CreateSchedule(testRuleFixture("rent")); err != nil {
+		t.Fatalf("rule = %v", err)
+	}
+	if _, err := database.SetTransactionClaims([]types.TransactionClaimUpdate{{
+		TransactionID: id,
+		Claim:         types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-08-02"},
+	}}); err != nil {
+		t.Fatalf("claim = %v", err)
+	}
+	loaded, err = database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !loaded.Transactions[0].Enabled {
 		t.Fatal("void transition must start with an enabled transaction")
 	}
-	id := loaded.Transactions[0].ID
 	first := applyDirectives(t, database, []BankDirective{{Void: id}})
 	if first.PendingVoided != 1 {
 		t.Fatalf("void = %+v", first)

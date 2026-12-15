@@ -65,6 +65,7 @@ import type {
 	ListTransferLinksResponse,
 	LoanTerms,
 	LogoutResponse,
+	MergeHoldBody,
 	MoveAmountPresetRequest,
 	MoveAmountPresetResponse,
 	MoveScheduleRequest,
@@ -483,6 +484,11 @@ export const routes = {
 		path: "/v1/transactions/{id}/settle-candidates",
 		method: "GET",
 	},
+	mergeHold: {
+		path: "/v1/transactions/{id}/merge",
+		method: "POST",
+		json: true,
+	},
 	listTransactionStatementPaymentSuggestions: {
 		path: "/v1/transactions/{id}/statement-payment-suggestions",
 		method: "GET",
@@ -873,6 +879,7 @@ export type listSettleCandidatesResponseSuccess = Envelope<
 	SettleCandidatesOutputBody,
 	200
 >;
+export type mergeHoldResponseSuccess = Envelope<WriteResultTransaction, 200>;
 export type listTransactionStatementPaymentSuggestionsResponseSuccess =
 	Envelope<StatementPaymentSuggestionsOutputBody, 200>;
 export type listTransferLinksResponseSuccess = Envelope<
@@ -1575,6 +1582,15 @@ export const listSettleCandidates = (id: string, options?: Options) =>
 		options,
 		{ args: [id] },
 	);
+export const mergeHold = (
+	id: string,
+	mergeHoldBody: NonReadonly<MergeHoldBody>,
+	options?: Options,
+) =>
+	request<mergeHoldResponseSuccess>("mergeHold", options, {
+		args: [id],
+		body: JSON.stringify(mergeHoldBody),
+	});
 export const listTransactionStatementPaymentSuggestions = (
 	id: string,
 	options?: Options,

@@ -90,6 +90,12 @@ type ModelStore interface {
 	// lifecycle and enablement of a pending bank row, which stays pending, so
 	// concurrent name or amount edits never lose data.
 	SetTransactionClaims(claims []types.TransactionClaimUpdate) ([]types.Transaction, error)
+	// MergeHoldIntoTransaction moves a hold's occurrence claim (when the
+	// posted charge records none) to the posted charge and deletes the
+	// hold in one transaction, keeping the delete's bank-key suppression.
+	// When both sides claim different occurrences it fails with
+	// ErrHoldMergeConflict and changes nothing.
+	MergeHoldIntoTransaction(holdID, postedTransactionID string) error
 	DeleteTransaction(id string) error
 	MoveTransaction(id, beforeID string) error
 	CreatePlannedPurchase(purchase types.PlannedPurchase) (types.PlannedPurchase, error)

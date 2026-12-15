@@ -113,7 +113,7 @@ it("surfaces the server issue code alongside its message", async () => {
 				saved: false,
 				issues: [
 					{
-						code: "schedule.recurrence.weekdays",
+						code: "schedule.recurrence.weekdays.invalid",
 						severity: "error",
 						message:
 							"The repeat days must include the first occurrence weekday.",
@@ -128,7 +128,7 @@ it("surfaces the server issue code alongside its message", async () => {
 	});
 	expect(result).toBe(false);
 	expect(onRejected).toHaveBeenCalledWith(
-		"The repeat days must include the first occurrence weekday. (schedule.recurrence.weekdays)",
+		"The repeat days must include the first occurrence weekday. (schedule.recurrence.weekdays.invalid)",
 	);
 	expect(published()).not.toContainEqual(
 		expect.objectContaining({ type: "success" }),

@@ -366,8 +366,8 @@ func supersedeRules(tx *userTx, model *types.FinancialModel, manualID, syncedID 
 }
 
 func deleteRuleTx(tx *userTx, ruleID string) error {
-	if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = ?`, ruleID); err != nil {
-		return fmt.Errorf("delete claims for rule %s: %w", ruleID, err)
+	if err := deleteClaimsForRuleTx(tx, ruleID); err != nil {
+		return err
 	}
 	result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, ruleID)
 	if err != nil {

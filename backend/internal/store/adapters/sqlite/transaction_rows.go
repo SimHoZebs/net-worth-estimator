@@ -131,6 +131,12 @@ func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
 			transaction.Pending = false
 			transaction.Void = false
 			transaction.Enabled = true
+		} else if transaction.Pending && transaction.Claim == nil {
+			// A pending bank row is enabled exactly when it carries a
+			// claim. An owner write that leaves it pending without one
+			// (releasing the claim, or enabling it bare) disables it, so
+			// execution never moves an unclaimed hold.
+			transaction.Enabled = false
 		} else if claiming {
 			// Claiming a pending hold keeps it pending with no fabricated
 			// posted time; enable only so it participates. An explicit
@@ -172,12 +178,10 @@ func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
 		return err
 	}
 	if transaction.Claim != nil {
-		if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)
-			ON CONFLICT(user_id, transaction_id) DO UPDATE SET fulfills_rule_id = excluded.fulfills_rule_id, fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
-			transaction.ID, transaction.Claim.ScheduleID, transaction.Claim.OccurrenceDate); err != nil {
+		if err := insertClaimTx(tx, types.TransactionClaimUpdate{TransactionID: transaction.ID, Claim: *transaction.Claim}); err != nil {
 			return err
 		}
-	} else if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE transaction_id = ? AND user_id = ?`, transaction.ID); err != nil {
+	} else if err := deleteClaimTx(tx, transaction.ID); err != nil {
 		return err
 	}
 	// Owner edits reshape automatic visibility in the same write:

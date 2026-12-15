@@ -10,8 +10,8 @@ import (
 )
 
 // CreateScheduleClaimingTransaction creates a schedule and records an existing
-// transaction as its first occurrence in one transaction. The transaction is
-// not modified.
+// transaction as its first occurrence in one transaction. The transaction's
+// values are not modified; claiming a pending hold enables it like any claim.
 func (s *sqliteStore) CreateScheduleClaimingTransaction(schedule types.Schedule, transactionID, occurrenceDate string) (types.Schedule, error) {
 	if schedule.ID == "" {
 		id, err := newRowID()
@@ -38,14 +38,10 @@ func (s *sqliteStore) CreateScheduleClaimingTransaction(schedule types.Schedule,
 		if err := insertRule(tx, position, &schedule); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(
-			`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id)
-			 VALUES (?,?,?, ?)
-			 ON CONFLICT(user_id, transaction_id) DO UPDATE SET
-			   fulfills_rule_id = excluded.fulfills_rule_id,
-			   fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
-			transactionID, schedule.ID, occurrenceDate,
-		); err != nil {
+		if err := insertClaimTx(tx, types.TransactionClaimUpdate{
+			TransactionID: transactionID,
+			Claim:         types.TransactionClaim{ScheduleID: schedule.ID, OccurrenceDate: occurrenceDate},
+		}); err != nil {
 			return fmt.Errorf("claim transaction %s for schedule %s: %w", transactionID, schedule.ID, err)
 		}
 		return markProjectionDirtyTx(tx)
@@ -70,11 +66,8 @@ func (s *sqliteStore) DeleteScheduleCreatingTransaction(scheduleID string, trans
 	}
 	transaction.Source = store.SourceUser
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if _, err := tx.Exec(
-			`DELETE FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = ?`,
-			scheduleID,
-		); err != nil {
-			return fmt.Errorf("release claims for schedule %s: %w", scheduleID, err)
+		if err := deleteClaimsForRuleTx(tx, scheduleID); err != nil {
+			return err
 		}
 		result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, scheduleID)
 		if err != nil {

@@ -92,9 +92,10 @@ func (s *sqliteStore) CreatePatternSchedule(findingID, patternKey, merchantKey, 
 			return err
 		}
 		for _, item := range assignments {
-			if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)
-				ON CONFLICT(user_id, transaction_id) DO UPDATE SET fulfills_rule_id = excluded.fulfills_rule_id, fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
-				item.TransactionID, schedule.ID, item.Date); err != nil {
+			if err := insertClaimTx(tx, types.TransactionClaimUpdate{
+				TransactionID: item.TransactionID,
+				Claim:         types.TransactionClaim{ScheduleID: schedule.ID, OccurrenceDate: item.Date},
+			}); err != nil {
 				return fmt.Errorf("claim transaction %s for schedule %s: %w", item.TransactionID, schedule.ID, err)
 			}
 		}

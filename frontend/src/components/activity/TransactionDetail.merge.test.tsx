@@ -11,11 +11,11 @@ import {
 } from "../../mocks/testScope.tsx";
 import { TransactionDetail } from "./TransactionDetail.tsx";
 
-// End-to-end merge coverage through the real detail panel: the production
-// merge core in TransactionDetail (claim move, then hold removal) runs
-// against the mock server, whose settle-candidate endpoint is seeded from
-// the test. The claimed void hold and the competing-claim case both enter
-// through the same panel a user clicks.
+// Merge coverage through the real detail panel, limited to what the mock
+// server can honestly support: the merge button's state, the single merge
+// call it makes, closing on success, and the error shown when the mock
+// rejects a competing claim. Whether the claim moved and the hold's keys
+// were suppressed is pinned in Go handler tests against the real gate.
 
 const HOLD_ID = "hold-1";
 const POSTED_ID = "posted-1";
@@ -171,8 +171,16 @@ afterEach(() => {
 	teardownQueryScope();
 });
 
+function mergeCalls(server: ReturnType<typeof stubTestServer>) {
+	return server.calls.filter(
+		(call) =>
+			call.method === "POST" &&
+			call.url === `/v1/transactions/${HOLD_ID}/merge`,
+	);
+}
+
 describe("real detail panel merge", () => {
-	it("moves a claimed vanished hold's claim to the posted charge and removes the hold", async () => {
+	it("merges a claimed vanished hold through one server call and closes", async () => {
 		const server = stubTestServer(
 			undefined,
 			wireModel({ pending: false, void: true, enabled: false }),
@@ -192,15 +200,13 @@ describe("real detail panel merge", () => {
 		fireEvent.click(merge);
 
 		await waitFor(() => expect(onClose).toHaveBeenCalled());
-		const transactions = server.model.transactions as unknown as Array<
-			Record<string, unknown>
-		>;
-		expect(transactions.some((row) => row.id === HOLD_ID)).toBe(false);
-		const posted = transactions.find((row) => row.id === POSTED_ID);
-		expect(posted?.claim).toEqual(CLAIM);
+		expect(mergeCalls(server)).toHaveLength(1);
+		expect(mergeCalls(server)[0]?.body).toEqual({
+			postedTransactionId: POSTED_ID,
+		});
 	});
 
-	it("moves a claimed pending hold's claim and removes the hold", async () => {
+	it("merges a claimed pending hold through one server call and closes", async () => {
 		const server = stubTestServer(
 			undefined,
 			wireModel({ pending: true, void: false, enabled: true }),
@@ -221,15 +227,10 @@ describe("real detail panel merge", () => {
 		fireEvent.click(merge);
 
 		await waitFor(() => expect(onClose).toHaveBeenCalled());
-		const transactions = server.model.transactions as unknown as Array<
-			Record<string, unknown>
-		>;
-		expect(transactions.some((row) => row.id === HOLD_ID)).toBe(false);
-		const posted = transactions.find((row) => row.id === POSTED_ID);
-		expect(posted?.claim).toEqual(CLAIM);
+		expect(mergeCalls(server)).toHaveLength(1);
 	});
 
-	it("keeps merge disabled when the posted charge records a different occurrence", async () => {
+	it("shows the merge error and stays open when the posted charge records a different occurrence", async () => {
 		const otherClaim = {
 			scheduleId: "rent",
 			occurrenceDate: "2026-10-22",
@@ -253,10 +254,16 @@ describe("real detail panel merge", () => {
 				claimOccurrenceDate: otherClaim.occurrenceDate,
 			},
 		]);
-		renderHoldDetail(displayHold());
+		const { onClose } = renderHoldDetail(displayHold());
 
 		const merge = await openSuggestions();
-		expect((merge as HTMLButtonElement).disabled).toBe(true);
-		expect(screen.getByText(/release one claim before merging/i)).toBeTruthy();
+		expect((merge as HTMLButtonElement).disabled).toBe(false);
+		fireEvent.click(merge);
+
+		expect(
+			await screen.findByText(/the hold could not be merged/i),
+		).toBeTruthy();
+		expect(onClose).not.toHaveBeenCalled();
+		expect(mergeCalls(server)).toHaveLength(1);
 	});
 });

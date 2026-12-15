@@ -196,7 +196,10 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 }
 
 // insertClaimTx upserts one occurrence claim, enabling a claimed pending hold,
-// inside an open transaction.
+// inside an open transaction. It is the one claim-write helper: every path
+// that records a new claim (manual claim, owner update, schedule-from-
+// transaction, pattern promotion) routes through it, so a pending bank row
+// is enabled exactly when it carries a claim.
 func insertClaimTx(tx *userTx, item types.TransactionClaimUpdate) error {
 	if item.TransactionID == "" {
 		return store.InvalidID(item.TransactionID)
@@ -204,24 +207,141 @@ func insertClaimTx(tx *userTx, item types.TransactionClaimUpdate) error {
 	if item.Claim.ScheduleID == "" || item.Claim.OccurrenceDate == "" {
 		return fmt.Errorf("%w: transaction claim requires a rule and date", store.ErrPatternToExistingScheduleInvalid)
 	}
-	lifecycle, err := transactionLifecycleOf(tx, item.TransactionID)
+	return upsertClaimTx(tx, item.TransactionID, item.Claim)
+}
+
+// upsertClaimTx writes one claim row exactly as carried, enabling a pending
+// bank row that now carries it. Unlike insertClaimTx it does not require a
+// non-empty rule and date: insertTransaction uses it to restore carried
+// claims verbatim (seed import and fresh-row inserts), where the enabled
+// side effect still keeps a claimed pending row enabled.
+func upsertClaimTx(tx *userTx, transactionID string, claim types.TransactionClaim) error {
+	lifecycle, err := transactionLifecycleOf(tx, transactionID)
 	if err != nil {
 		return err
 	}
-	claiming := lifecycle.source != SourceUser && lifecycle.pending
-	if claiming {
+	if lifecycle.source != SourceUser && lifecycle.pending {
 		// A claimed pending hold stays pending with no fabricated posted
 		// time. Enabling alone lets it participate in projections and
 		// Safe Spending; the normal same-key settlement fills the real
 		// posted time.
-		if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 1 WHERE transaction_id = ? AND user_id = ?`, item.TransactionID); err != nil {
-			return fmt.Errorf("enable claim %s: %w", item.TransactionID, err)
+		if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 1 WHERE transaction_id = ? AND user_id = ?`, transactionID); err != nil {
+			return fmt.Errorf("enable claim %s: %w", transactionID, err)
 		}
 	}
 	if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)
 		ON CONFLICT(user_id, transaction_id) DO UPDATE SET fulfills_rule_id = excluded.fulfills_rule_id, fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
-		item.TransactionID, item.Claim.ScheduleID, item.Claim.OccurrenceDate); err != nil {
-		return fmt.Errorf("set transaction claim %s: %w", item.TransactionID, err)
+		transactionID, claim.ScheduleID, claim.OccurrenceDate); err != nil {
+		return fmt.Errorf("set transaction claim %s: %w", transactionID, err)
 	}
-	return refreshVisibilityForTransactionTx(tx, item.TransactionID)
+	return refreshVisibilityForTransactionTx(tx, transactionID)
+}
+
+// deleteClaimTx releases one transaction's claim, the counterpart of
+// insertClaimTx: a pending bank row that loses its claim is disabled, so it
+// never executes unclaimed while the bank still reports the hold.
+func deleteClaimTx(tx *userTx, transactionID string) error {
+	lifecycle, err := transactionLifecycleOf(tx, transactionID)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE transaction_id = ? AND user_id = ?`, transactionID); err != nil {
+		return fmt.Errorf("release transaction claim %s: %w", transactionID, err)
+	}
+	if lifecycle.source != SourceUser && lifecycle.pending {
+		if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 0 WHERE transaction_id = ? AND user_id = ?`, transactionID); err != nil {
+			return fmt.Errorf("disable released claim %s: %w", transactionID, err)
+		}
+	}
+	return refreshVisibilityForTransactionTx(tx, transactionID)
+}
+
+// deleteClaimsForRuleTx releases every claim on one rule, disabling each
+// pending bank row that carried one.
+func deleteClaimsForRuleTx(tx *userTx, ruleID string) error {
+	rows, err := tx.Query(`SELECT c.transaction_id FROM transaction_claims c
+		JOIN transactions t ON t.id = c.transaction_id AND t.user_id = c.user_id
+		WHERE c.fulfills_rule_id = ? AND t.pending = 1 AND t.source != ? AND c.user_id = ?`, ruleID, SourceUser)
+	if err != nil {
+		return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+	}
+	var pendingIDs []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+		}
+		pendingIDs = append(pendingIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+	}
+	if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = ?`, ruleID); err != nil {
+		return fmt.Errorf("release claims for schedule %s: %w", ruleID, err)
+	}
+	for _, id := range pendingIDs {
+		if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 0 WHERE transaction_id = ? AND user_id = ?`, id); err != nil {
+			return fmt.Errorf("disable released claim %s: %w", id, err)
+		}
+		if err := refreshVisibilityForTransactionTx(tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// claimOfTx reads one transaction's claim inside an open transaction.
+func claimOfTx(tx *userTx, transactionID string) (types.TransactionClaim, bool, error) {
+	if _, err := transactionLifecycleOf(tx, transactionID); err != nil {
+		return types.TransactionClaim{}, false, err
+	}
+	var claim types.TransactionClaim
+	err := tx.QueryRow(`SELECT fulfills_rule_id, fulfills_occurrence_date FROM transaction_claims WHERE transaction_id = ? AND user_id = ?`, transactionID).Scan(&claim.ScheduleID, &claim.OccurrenceDate)
+	if err == sql.ErrNoRows {
+		return types.TransactionClaim{}, false, nil
+	}
+	if err != nil {
+		return types.TransactionClaim{}, false, fmt.Errorf("read transaction claim %s: %w", transactionID, err)
+	}
+	return claim, true, nil
+}
+
+// MergeHoldIntoTransaction merges a hold into its posted charge in one
+// transaction: the hold's claim moves to the charge when the charge records
+// none, then the hold is deleted through the ordinary delete path (so its
+// bank keys stay suppressed on later feeds). When both sides claim
+// different occurrences it reports ErrHoldMergeConflict and changes
+// nothing; the API gate checks the same condition on its candidate model
+// before this runs.
+func (s *sqliteStore) MergeHoldIntoTransaction(holdID, postedTransactionID string) error {
+	if holdID == postedTransactionID {
+		return fmt.Errorf("%w: a hold cannot merge into itself", store.ErrHoldMergeConflict)
+	}
+	return withRowTx(s.db, func(tx *userTx) error {
+		holdClaim, holdClaimed, err := claimOfTx(tx, holdID)
+		if err != nil {
+			return err
+		}
+		postedClaim, postedClaimed, err := claimOfTx(tx, postedTransactionID)
+		if err != nil {
+			return err
+		}
+		if holdClaimed && postedClaimed && holdClaim != postedClaim {
+			return fmt.Errorf("%w: This hold and the posted charge record different occurrences. Release one claim before merging.", store.ErrHoldMergeConflict)
+		}
+		if holdClaimed && !postedClaimed {
+			if err := upsertClaimTx(tx, postedTransactionID, holdClaim); err != nil {
+				return err
+			}
+		}
+		if err := deleteTransactionTx(tx, holdID); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
+	})
 }

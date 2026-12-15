@@ -6,7 +6,6 @@ import type { Transaction } from "@/domain/model.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import {
 	TransactionInsightsPanel,
-	voidMergeConflict,
 	type InsightSuggestion,
 } from "./TransactionInsights.tsx";
 
@@ -69,54 +68,8 @@ function renderHoldPanel(
 	);
 }
 
-describe("voidMergeConflict", () => {
-	it("flags a doubly-claimed pair with different occurrences", () => {
-		expect(
-			voidMergeConflict(
-				hold(),
-				candidate({
-					claimScheduleId: "rule",
-					claimOccurrenceDate: "2026-10-22",
-				}),
-			),
-		).toBe(true);
-		expect(
-			voidMergeConflict(
-				hold(),
-				candidate({
-					claimScheduleId: "other",
-					claimOccurrenceDate: "2026-10-15",
-				}),
-			),
-		).toBe(true);
-	});
-
-	it("keeps the move path for a shared occurrence or an unclaimed charge", () => {
-		expect(
-			voidMergeConflict(
-				hold(),
-				candidate({
-					claimScheduleId: "rule",
-					claimOccurrenceDate: "2026-10-15",
-				}),
-			),
-		).toBe(false);
-		expect(voidMergeConflict(hold(), candidate())).toBe(false);
-		expect(
-			voidMergeConflict(
-				hold({ claimScheduleId: null }),
-				candidate({
-					claimScheduleId: "rule",
-					claimOccurrenceDate: "2026-10-15",
-				}),
-			),
-		).toBe(false);
-		expect(voidMergeConflict(hold(), null)).toBe(false);
-	});
-});
-
 describe("merge and remove hold", () => {
-	it("disables the merge with an explanation when occurrences differ", () => {
+	it("keeps the merge available when occurrences differ; the server decides", () => {
 		renderHoldPanel(hold(), [
 			candidate({ claimScheduleId: "rule", claimOccurrenceDate: "2026-10-22" }),
 		]);
@@ -126,8 +79,8 @@ describe("merge and remove hold", () => {
 					name: /merge and remove hold/i,
 				}) as HTMLButtonElement
 			).disabled,
-		).toBe(true);
-		expect(screen.getByText(/release one claim before merging/i)).toBeTruthy();
+		).toBe(false);
+		expect(screen.queryByText(/release one claim before merging/i)).toBeNull();
 	});
 
 	it("keeps the merge when both sides record the same occurrence", () => {

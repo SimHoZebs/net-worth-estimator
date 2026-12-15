@@ -58,8 +58,8 @@ holds in profiles that never auto-convert, using the same merchant-profile
 matcher. Pending holds in auto-converting profiles receive an empty list:
 they convert on their own and need no picker. The closest candidate is
 preselected. Merging moves a lone hold claim to the posted charge when the
-charge records none; when both sides claim different occurrences the merge
-stays disabled until the owner releases one claim. Removing the hold record
+charge records none; when both sides claim different occurrences the server
+rejects the merge until the owner releases one claim. Removing the hold record
 leaves the posted charge unchanged.
 
 ### Pending claims on holds

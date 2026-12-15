@@ -104,6 +104,7 @@ import {
 	deleteSchedule,
 	deleteTransaction,
 	endScheduleWithTransaction,
+	mergeHold as mergeHoldRequest,
 	releaseOccurrence,
 	rescheduleSchedule,
 	scheduleFromTransaction,
@@ -135,7 +136,6 @@ import {
 	buildInsightSuggestions,
 	TransactionInsightsPanel,
 	TransactionInsightsTrigger,
-	voidMergeConflict,
 } from "./TransactionInsights.tsx";
 import { useAnalysisFindings } from "../../state/analyses.ts";
 import {
@@ -764,49 +764,33 @@ export function TransactionDetail({
 		if (ok) onClose();
 		else setEndScheduleError("The schedule could not be ended.");
 	};
-	// A hold's suggestion merges it into the posted charge. The posted
-	// charge keeps its amount and date; an occurrence recorded on the hold
-	// moves to it when the charge records none.
+	// A hold's suggestion merges it into the posted charge in one server
+	// save. The posted charge keeps its amount and date; an occurrence
+	// recorded on the hold moves to it when the charge records none, and
+	// a competing claim rejects the save with its reason here.
 	const mergeHold = async (candidateId: string): Promise<boolean> => {
 		if (deleting || readOnly) return false;
 		const candidate = settleCandidateRows.find(
 			(row) => row.transactionId === candidateId,
 		);
 		if (!candidate) return false;
-		if (voidMergeConflict(savedTransaction, candidate)) {
-			setDeleteError(
-				"This hold and the posted charge record different occurrences. Release one claim before merging.",
-			);
-			return false;
-		}
-		const claimScheduleId = savedTransaction.claimScheduleId;
-		const claimOccurrenceDate = savedTransaction.claimOccurrenceDate;
 		setDeleting(true);
 		setDeleteError(null);
-		if (claimScheduleId && claimOccurrenceDate && !candidate.claimScheduleId) {
-			const claimed = await performSave({
-				call: () =>
-					claimOccurrence(
-						candidateId,
-						claimUpdate(claimScheduleId, claimOccurrenceDate),
-					),
-				refresh: refreshTransactions,
-				failureMessage: "The posted charge could not record the occurrence.",
-			});
-			if (!claimed) {
-				setDeleting(false);
-				setDeleteError("The posted charge could not record the occurrence.");
-				return false;
-			}
-		}
+		let rejection: string | null = null;
 		const ok = await performSave({
-			call: () => deleteTransaction(savedTransaction.id),
+			call: () =>
+				mergeHoldRequest(savedTransaction.id, {
+					postedTransactionId: candidateId,
+				}),
 			refresh: refreshTransactions,
 			failureMessage: "The vanished hold could not be removed.",
+			onRejected: (message) => {
+				rejection = message;
+			},
 		});
 		setDeleting(false);
 		if (ok) onClose();
-		else setDeleteError("The vanished hold could not be removed.");
+		else setDeleteError(rejection ?? "The vanished hold could not be removed.");
 		return ok;
 	};
 	const fullAccounts = accounts as Account[];

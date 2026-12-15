@@ -211,6 +211,7 @@ export * from './listTransferLinksResponse.ts';
 export * from './loanTerms.ts';
 export * from './logoutResponse.ts';
 export * from './memberListOutputBody.ts';
+export * from './mergeHoldBody.ts';
 export * from './modelOverrides.ts';
 export * from './modelValidationIssue.ts';
 export * from './moveAmountPresetRequest.ts';

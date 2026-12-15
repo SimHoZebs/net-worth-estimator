@@ -76,6 +76,7 @@ func Register(api huma.API, st modelStore, receiptService *receipts.Service, rea
 	huma.Register(api, huma.Operation{OperationID: "move-schedule", Method: "POST", Path: "/schedules/{id}/move", Summary: "Move one schedule in same-day execution order"}, s.moveSchedule)
 	huma.Register(api, huma.Operation{OperationID: "end-schedule-with-transaction", Method: "POST", Path: "/schedules/{id}/end-with-transaction", Summary: "Record one transaction and remove its schedule"}, s.endScheduleWithTransaction)
 	huma.Register(api, huma.Operation{OperationID: "list-settle-candidates", Method: "GET", Path: "/transactions/{id}/settle-candidates", Summary: "List posted charges that could settle a vanished hold"}, s.listSettleCandidates)
+	huma.Register(api, huma.Operation{OperationID: "merge-hold", Method: "POST", Path: "/transactions/{id}/merge", Summary: "Merge a hold into its posted charge, moving its claim when the charge records none"}, s.mergeHold)
 	huma.Register(api, huma.Operation{OperationID: "list-transaction-catalog", Method: "GET", Path: "/transactions/catalog", Summary: "List transaction and schedule references"}, s.listTransactionCatalog)
 	huma.Register(api, huma.Operation{OperationID: "list-checkpoints", Method: "GET", Path: "/checkpoints", Summary: "List balance checkpoints for an account and window"}, s.listCheckpoints)
 	huma.Register(api, huma.Operation{OperationID: "list-evaluation-summary", Method: "GET", Path: "/evaluations/summary", Summary: "List evaluation identity and configs"}, s.listEvaluationSummary)

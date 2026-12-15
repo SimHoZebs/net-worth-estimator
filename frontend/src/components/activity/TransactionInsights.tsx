@@ -78,29 +78,6 @@ function isPendingBnpl(finding: AnalysisFinding): boolean {
 }
 
 /**
- * A merge that would silently drop a competing claim. When the hold and the
- * chosen posted charge claim different occurrences, merging must wait until
- * the owner releases one claim first. A shared occurrence or an unclaimed
- * posted charge keeps the current move path.
- */
-export function voidMergeConflict(
-	holdRow: Pick<Transaction, "claimScheduleId" | "claimOccurrenceDate">,
-	candidate:
-		| Pick<SettleCandidateRow, "claimScheduleId" | "claimOccurrenceDate">
-		| null
-		| undefined,
-): boolean {
-	return Boolean(
-		holdRow.claimScheduleId &&
-		holdRow.claimOccurrenceDate &&
-		candidate?.claimScheduleId &&
-		candidate?.claimOccurrenceDate &&
-		(candidate.claimScheduleId !== holdRow.claimScheduleId ||
-			candidate.claimOccurrenceDate !== holdRow.claimOccurrenceDate),
-	);
-}
-
-/**
  * A confirmed plan still missing its length stays in the queue: the
  * detail step collects it. Findings with a duration are facts and leave.
  */
@@ -526,8 +503,13 @@ export function TransactionInsightsPanel({
 		shown.holdRow.claimOccurrenceDate &&
 		!selectedHold?.claimScheduleId,
 	);
-	const holdConflict =
-		shown.kind === "hold" && voidMergeConflict(shown.holdRow, selectedHold);
+	const sharesHoldClaim = Boolean(
+		shown.kind === "hold" &&
+		shown.holdRow.claimScheduleId &&
+		shown.holdRow.claimOccurrenceDate &&
+		selectedHold?.claimScheduleId === shown.holdRow.claimScheduleId &&
+		selectedHold?.claimOccurrenceDate === shown.holdRow.claimOccurrenceDate,
+	);
 
 	const answer = (action: "confirm" | "reject") => {
 		if (busy || readOnly || isHold) return;
@@ -663,21 +645,12 @@ export function TransactionInsightsPanel({
 							{dateLabel(shown.holdRow.claimOccurrenceDate ?? "", true)}.
 						</p>
 					)}
-					{holdConflict && (
+					{!movesHoldClaim && sharesHoldClaim && (
 						<p className="m-0 text-xs leading-relaxed text-muted-foreground">
-							This hold and the posted charge record different occurrences.
-							Release one claim before merging so no claim is lost.
+							The posted charge already records an occurrence. Its claim stays;
+							this hold's claim is cleared with the hold.
 						</p>
 					)}
-					{!movesHoldClaim &&
-						!holdConflict &&
-						shown.holdRow.claimScheduleId &&
-						selectedHold?.claimScheduleId && (
-							<p className="m-0 text-xs leading-relaxed text-muted-foreground">
-								The posted charge already records an occurrence. Its claim
-								stays; this hold's claim is cleared with the hold.
-							</p>
-						)}
 					<p className="m-0 text-xs leading-relaxed text-muted-foreground">
 						The posted charge keeps its amount and date.{" "}
 						{shown.holdRow.pending
@@ -827,7 +800,7 @@ export function TransactionInsightsPanel({
 							type="button"
 							variant="default"
 							size="sm"
-							disabled={busy || readOnly || !selectedHold || holdConflict}
+							disabled={busy || readOnly || !selectedHold}
 							onClick={() => void mergeHold()}
 						>
 							{holdSaving ? "Merging…" : "Merge and remove hold"}

@@ -46,6 +46,11 @@ var ErrPatternToExistingScheduleInvalid = errors.New("recurring pattern cannot c
 // Handlers map it to 409 and may show its message.
 var ErrPatternToExistingScheduleConflict = errors.New("recurring pattern changed or already claimed")
 
+// ErrHoldMergeConflict reports a hold merge refused because the hold and
+// its posted charge claim different occurrences. Handlers map it to 422 and
+// may show its message; nothing changes when it fires.
+var ErrHoldMergeConflict = errors.New("hold and posted charge claim different occurrences")
+
 // ErrTransferLinkInvalid reports a transfer pair that cannot be confirmed:
 // a missing or ineligible finding, an unranked peer, or legs that fail the
 // settled single-sided opposite-leg rule. Handlers map it to 422 and may

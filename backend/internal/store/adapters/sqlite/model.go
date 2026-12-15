@@ -317,17 +317,27 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 	); err != nil {
 		return fmt.Errorf("insert transaction %s: %w", transaction.ID, err)
 	}
+	// A pending bank row is enabled exactly when it carries a claim:
+	// force an unclaimed pending bank row disabled here (mirroring
+	// upsertClaimTx below, which enables a claimed one), so the sim row
+	// never stores enabled-without-a-claim from a verbatim restore.
+	if source != SourceUser && transaction.Pending && transaction.Claim == nil {
+		transaction.Enabled = false
+	}
 	if _, err := tx.Exec(
 		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id) VALUES (?, ?, ?, ?, ?)`,
 		transaction.ID, position, boolToInt(transaction.Enabled), transaction.ExecutionOrder,
 	); err != nil {
 		return fmt.Errorf("insert transaction sim %s: %w", transaction.ID, err)
 	}
+	// The claim row is written verbatim with the row: insertTransaction is
+	// the fresh-row and restore inserter (sync insert, owner create, seed
+	// import re-merge), so it carries the claim exactly as supplied rather
+	// than requiring a validated assignment like insertClaimTx. Together
+	// with the force-disable above, the shared upsert keeps a pending bank
+	// row enabled exactly when claimed for restored holds too.
 	if transaction.Claim != nil {
-		if _, err := tx.Exec(
-			`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)`,
-			transaction.ID, transaction.Claim.ScheduleID, transaction.Claim.OccurrenceDate,
-		); err != nil {
+		if err := upsertClaimTx(tx, transaction.ID, *transaction.Claim); err != nil {
 			return fmt.Errorf("insert transaction claim %s: %w", transaction.ID, err)
 		}
 	}

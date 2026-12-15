@@ -4952,6 +4952,23 @@
 				"required": ["members"],
 				"type": "object"
 			},
+			"MergeHoldBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/MergeHoldBody.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"postedTransactionId": {
+						"type": "string"
+					}
+				},
+				"required": ["postedTransactionId"],
+				"type": "object"
+			},
 			"ModelOverrides": {
 				"additionalProperties": false,
 				"properties": {
@@ -15866,6 +15883,54 @@
 					}
 				},
 				"summary": "Record which schedule occurrence a transaction fulfils"
+			}
+		},
+		"/v1/transactions/{id}/merge": {
+			"post": {
+				"operationId": "merge-hold",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MergeHoldBody"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/WriteResultTransaction"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Merge a hold into its posted charge, moving its claim when the charge records none"
 			}
 		},
 		"/v1/transactions/{id}/receipts": {
