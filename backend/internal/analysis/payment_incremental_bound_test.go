@@ -93,8 +93,14 @@ func TestBoundedFallbackThreshold(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(seed.UpdatedStreams) != tc.cachedStreams {
-				t.Fatalf("seeded %d streams, want %d", len(seed.UpdatedStreams), tc.cachedStreams)
+			seededStreams := 0
+			for _, entry := range seed.UpdatedStreams {
+				if entry.StreamID != CandidateLegCacheStreamID {
+					seededStreams++
+				}
+			}
+			if seededStreams != tc.cachedStreams {
+				t.Fatalf("seeded %d streams, want %d", seededStreams, tc.cachedStreams)
 			}
 
 			updated := append([]types.AnalysisTransaction(nil), items...)

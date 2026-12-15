@@ -17,9 +17,11 @@ func paymentPatternID(owner, group, cadence string) string {
 }
 
 // PaymentStreamIdentityVersion versions the payment-stream identity logic
-// above. A cached stream whose identity version mismatches must mean full
-// rebuild: the incremental worker never reuses stats or membership across it.
-const PaymentStreamIdentityVersion = 1
+// above and the shape of the durable stream cache. A cached stream whose
+// identity version mismatches must mean full rebuild: the incremental
+// worker never reuses stats or membership across it. Version 2 adds the
+// reserved candidate-leg cache entry next to the stream entries.
+const PaymentStreamIdentityVersion = 2
 
 func (pat *classifiedPayment) judgmentInput() *types.AnalysisJudgmentInput {
 	// A bounded sample provides inspectable evidence for models or human queues.

@@ -149,6 +149,18 @@ func changedIncrStreams(t *testing.T, before, after []types.AnalysisDetection) [
 	return changed
 }
 
+// realPaymentStreamCount counts stream entries excluding the reserved
+// candidate-leg cache entry, which rides along in every publish.
+func realPaymentStreamCount(entries []store.AnalysisPaymentStream) int {
+	count := 0
+	for _, entry := range entries {
+		if entry.StreamID != analysis.CandidateLegCacheStreamID {
+			count++
+		}
+	}
+	return count
+}
+
 func seedIncrHistory(t *testing.T) ([]store.AnalysisPaymentStream, []types.AnalysisDetection) {
 	t.Helper()
 	judge := &incrCountingJudge{decide: incrReadyDecision}
@@ -220,8 +232,8 @@ func TestIncrementalJudgmentErrorPrecedenceWithCarriedFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seedJudge.requests != streamCount || len(seed.UpdatedStreams) != streamCount {
-		t.Fatalf("seed requests=%d streams=%d, want %d", seedJudge.requests, len(seed.UpdatedStreams), streamCount)
+	if seedJudge.requests != streamCount || realPaymentStreamCount(seed.UpdatedStreams) != streamCount {
+		t.Fatalf("seed requests=%d streams=%d, want %d", seedJudge.requests, realPaymentStreamCount(seed.UpdatedStreams), streamCount)
 	}
 
 	updated := cloneIncrHistory(items)
@@ -829,6 +841,140 @@ func TestIncrementalRivalOutflowBecomesStrong(t *testing.T) {
 	assertDetectionsEqual(t, full, outcome.Findings)
 }
 
+// Ungrouped winner mirror of the rival-outflow case: the winning outflows
+// carry only digit and short tokens, so their merchant key is empty and they
+// belong to no payment stream. They still win each inflow as a clear strong
+// pair (closer day and same provider as the inflow beat the rival's later
+// day and different provider), keeping the rival external. When one winner
+// leg departs, the rival becomes the unique strong partner and leaves the
+// external view — but only the cached candidate-leg set can reach the rival,
+// because the departed leg is absent from every stream's member legs.
+// Both the inflow stream and the rival stream must recompute (2 streams;
+// the winner has no stream of its own).
+func TestIncrementalUngroupedStrongLegDeparture(t *testing.T) {
+	build := func() []types.AnalysisTransaction {
+		items := []types.AnalysisTransaction{
+			incomeTx("i1", "PAYROLL RIVAL IN", "500.00", incomeDay(2026, 1, 5)),
+			incomeTx("i2", "PAYROLL RIVAL IN", "500.00", incomeDay(2026, 2, 5)),
+			incomeTx("i3", "PAYROLL RIVAL IN", "500.00", incomeDay(2026, 3, 5)),
+			incomeTx("u1", "12 34 AB", "-500.00", incomeDay(2026, 1, 6)),
+			incomeTx("u2", "12 34 AB", "-500.00", incomeDay(2026, 2, 6)),
+			incomeTx("u3", "12 34 AB", "-500.00", incomeDay(2026, 3, 6)),
+			incomeTx("b1", "RIVAL UTILITY", "-500.00", incomeDay(2026, 1, 8)),
+			incomeTx("b2", "RIVAL UTILITY", "-500.00", incomeDay(2026, 2, 8)),
+			incomeTx("b3", "RIVAL UTILITY", "-500.00", incomeDay(2026, 3, 8)),
+		}
+		for i := range items {
+			switch items[i].TransactionID[0] {
+			case 'u':
+				items[i].AccountID = "other"
+			case 'b':
+				items[i].AccountID = "other"
+				items[i].SourceProvider = "otherbank"
+			}
+		}
+		return items
+	}
+	seed := func() analysis.IncrementalPaymentOutcome {
+		t.Helper()
+		outcome, err := analysis.AnalyzeIncrementalPayments(context.Background(), nil, &incrCountingJudge{decide: incrReadyDecision}, nil,
+			types.AnalysisSnapshot{UserID: "u1", Revision: 1, Transactions: build()}, nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if countFindingKind(outcome.Findings, "utility") != 3 || countFindingKind(outcome.Findings, "income") != 0 {
+			t.Fatalf("seed findings=%+v, want rival utility external and inflows strong-excluded", outcome.Findings)
+		}
+		if hasFinding(outcome.Findings, "u1") {
+			t.Fatalf("ungrouped winner should have no stream findings: %+v", outcome.Findings)
+		}
+		return outcome
+	}
+	fullAt := func(items []types.AnalysisTransaction) []types.AnalysisDetection {
+		t.Helper()
+		full, err := (analysis.PaymentPatterns{Judge: &incrCountingJudge{decide: incrReadyDecision}}).Analyze(
+			context.Background(), types.AnalysisSnapshot{UserID: "u1", Revision: 2, Transactions: items})
+		if err != nil {
+			t.Fatalf("full: %v", err)
+		}
+		return full
+	}
+
+	seeded := seed()
+	// The cache must persist the ungrouped leg's candidate key even though
+	// it is a member of no stream.
+	found := false
+	for _, entry := range seeded.UpdatedStreams {
+		var stats struct {
+			Legs map[string]struct {
+				Cents   int64  `json:"cents"`
+				Day     int64  `json:"day"`
+				Account string `json:"account"`
+				Outflow bool   `json:"outflow"`
+			} `json:"legs"`
+		}
+		if err := json.Unmarshal([]byte(entry.StatsJSON), &stats); err != nil {
+			continue
+		}
+		if leg, ok := stats.Legs["u1"]; ok {
+			found = true
+			if leg.Cents != 50000 || !leg.Outflow || leg.Account != "other" {
+				t.Fatalf("cached u1 leg=%+v, want 50000-cent other-account outflow", leg)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("seed cache carries no candidate leg for the ungrouped winner u1")
+	}
+
+	t.Run("amount", func(t *testing.T) {
+		edited := build()
+		for i := range edited {
+			if edited[i].TransactionID == "u1" {
+				edited[i].Facts.Amount = "-501.00"
+			}
+		}
+		outcome, err := analysis.AnalyzeIncrementalPayments(context.Background(), nil, &incrCountingJudge{decide: incrReadyDecision}, nil,
+			types.AnalysisSnapshot{UserID: "u1", Revision: 2, Transactions: edited},
+			[]store.AnalysisDirtyFact{{TransactionID: "u1", Revision: 2, Kind: "amount-corrected"}},
+			seeded.UpdatedStreams, seeded.Findings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hasFinding(outcome.Findings, "b1") || countFindingKind(outcome.Findings, "utility") != 2 || countFindingKind(outcome.Findings, "income") != 0 {
+			t.Fatalf("rival B1 should become strong and leave utility: %+v", outcome.Findings)
+		}
+		if len(outcome.RecomputedStreamIDs) != 2 {
+			t.Fatalf("recomputed=%v, want inflow and rival-outflow streams", outcome.RecomputedStreamIDs)
+		}
+		assertDetectionsEqual(t, fullAt(edited), outcome.Findings)
+	})
+	t.Run("delete", func(t *testing.T) {
+		var items []types.AnalysisTransaction
+		var dirty []store.AnalysisDirtyFact
+		for _, item := range build() {
+			if item.TransactionID[0] == 'u' {
+				dirty = append(dirty, store.AnalysisDirtyFact{TransactionID: item.TransactionID, Revision: 2, Kind: "deleted"})
+				continue
+			}
+			items = append(items, item)
+		}
+		outcome, err := analysis.AnalyzeIncrementalPayments(context.Background(), nil, &incrCountingJudge{decide: incrReadyDecision}, nil,
+			types.AnalysisSnapshot{UserID: "u1", Revision: 2, Transactions: items}, dirty,
+			seeded.UpdatedStreams, seeded.Findings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if countFindingKind(outcome.Findings, "utility") != 0 || countFindingKind(outcome.Findings, "income") != 0 {
+			t.Fatalf("every rival should become strong once the winners depart: %+v", outcome.Findings)
+		}
+		if len(outcome.RecomputedStreamIDs) != 2 {
+			t.Fatalf("recomputed=%v, want inflow and rival-outflow streams", outcome.RecomputedStreamIDs)
+		}
+		assertDetectionsEqual(t, fullAt(items), outcome.Findings)
+	})
+}
+
 // Rival inflows mirror the outflow case: winner inflow W holds each outflow
 // as a clear strong pair while rival inflow R stays external (income
 // findings). Editing W1 away makes R1 the unique strong partner, so R1
@@ -1003,12 +1149,17 @@ func TestIncrementalRunnerEndToEnd(t *testing.T) {
 		t.Fatalf("opens=%d calls=%d requests=%d", provider.opens, judge.calls, judge.requests)
 	}
 	streams, err := scoped.ListAnalysisPaymentStreams()
-	if err != nil || len(streams) != 1 {
+	if err != nil || realPaymentStreamCount(streams) != 1 {
 		t.Fatalf("streams=%+v err=%v", streams, err)
 	}
 	_, revision, err := scoped.ListAnalysisRuns()
-	if err != nil || streams[0].ConsumedRevision != revision {
-		t.Fatalf("consumed=%d revision=%d err=%v", streams[0].ConsumedRevision, revision, err)
+	if err != nil {
+		t.Fatalf("streams=%+v err=%v", streams, err)
+	}
+	for _, entry := range streams {
+		if entry.ConsumedRevision != revision {
+			t.Fatalf("entry %s consumed=%d revision=%d", entry.StreamID, entry.ConsumedRevision, revision)
+		}
 	}
 	rows, err := scoped.LoadBankTransactions()
 	if err != nil || len(rows) != 3 {
@@ -1038,7 +1189,7 @@ func TestIncrementalRunnerEndToEnd(t *testing.T) {
 		t.Fatalf("churn calls=%d requests=%d, want 1 and 1", judge.calls, judge.requests)
 	}
 	streams, err = scoped.ListAnalysisPaymentStreams()
-	if err != nil || len(streams) != 1 {
+	if err != nil || realPaymentStreamCount(streams) != 1 {
 		t.Fatalf("streams=%+v err=%v", streams, err)
 	}
 	if provider.opens != 2 {
@@ -1257,12 +1408,13 @@ func applyTwoAccountBank(t *testing.T, scoped store.Store, extraUtility bool) {
 	}
 }
 
-// The payments-v4 bump forces one full rebuild over a cache and findings
-// recorded under payments-v3: the analyzer-version change alone (plus
-// unrelated utility churn) re-derives every stream under strong-only
-// exclusion, so ambiguous-rival inflows keep their income findings instead
-// of the v3 any-candidate exclusion, and the rebuild does not loop.
-func TestPaymentsV3CacheRebuildsUnderV4StrongExclusion(t *testing.T) {
+// An analyzer-version bump forces one full rebuild over a cache and
+// findings recorded under an older payments version: the version change
+// alone (plus unrelated utility churn) re-derives every stream under
+// strong-only exclusion, so ambiguous-rival inflows keep their income
+// findings instead of the older any-candidate exclusion, and the rebuild
+// does not loop.
+func TestPaymentsOldCacheRebuildsUnderCurrentStrongExclusion(t *testing.T) {
 	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "app.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -1321,7 +1473,7 @@ func TestPaymentsV3CacheRebuildsUnderV4StrongExclusion(t *testing.T) {
 	}
 	active = activePaymentFindings(t, scoped)
 	if countActiveKind(active, "income") != 3 || countActiveKind(active, "utility") != 4 {
-		t.Fatalf("v4 rebuild findings=%+v", active)
+		t.Fatalf("rebuild findings=%+v", active)
 	}
 	// The income stream holds exactly the three ambiguous-rival inflows, so
 	// three income findings after the rebuild prove every one of them kept
@@ -1336,7 +1488,7 @@ func TestPaymentsV3CacheRebuildsUnderV4StrongExclusion(t *testing.T) {
 	for _, past := range runs {
 		if past.Type == "payments" && past.State == "succeeded" {
 			if !strings.HasPrefix(past.Version, analysis.PaymentPatternsVersion) {
-				t.Fatalf("latest succeeded payments version=%q, want payments-v4 prefix", past.Version)
+				t.Fatalf("latest succeeded payments version=%q, want %s prefix", past.Version, analysis.PaymentPatternsVersion)
 			}
 			break
 		}

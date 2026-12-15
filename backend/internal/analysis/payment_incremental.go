@@ -67,10 +67,19 @@ func needsPaymentRebuild(definitions []PaymentClassification, cached []store.Ana
 	if len(cached) == 0 {
 		return true
 	}
+	hasCandidateLegCache := false
 	for _, entry := range cached {
 		if entry.IdentityVersion != PaymentStreamIdentityVersion {
 			return true
 		}
+		if entry.StreamID == CandidateLegCacheStreamID {
+			hasCandidateLegCache = true
+		}
+	}
+	if !hasCandidateLegCache {
+		// A cache without the candidate-leg entry cannot see a departed
+		// ungrouped leg, so it is not a usable incremental cache.
+		return true
 	}
 	known := map[string]bool{}
 	for _, definition := range definitions {
@@ -94,14 +103,24 @@ func incrementalDirtyStreamBound(cachedStreams int) int {
 // dirtyStreamsExceedBound reports whether the prepared dirty facts touch more
 // distinct cached streams than the bounded fallback allows. Stream identity
 // comes from the already-loaded cache membership, so no second store read is
-// needed at the prepare step.
+// needed at the prepare step. The reserved candidate-leg entry is not a
+// stream and never counts toward the bound.
 func dirtyStreamsExceedBound(dirty []store.AnalysisDirtyFact, cached []store.AnalysisPaymentStream) bool {
-	limit := incrementalDirtyStreamBound(len(cached))
+	streams := 0
+	for _, entry := range cached {
+		if entry.StreamID != CandidateLegCacheStreamID {
+			streams++
+		}
+	}
+	limit := incrementalDirtyStreamBound(streams)
 	if len(dirty) <= limit {
 		return false
 	}
 	txToStream := make(map[string]string)
 	for _, entry := range cached {
+		if entry.StreamID == CandidateLegCacheStreamID {
+			continue
+		}
 		for _, id := range entry.MemberTransactionIDs {
 			txToStream[id] = entry.StreamID
 		}
@@ -151,14 +170,22 @@ func rebuildPaymentStreams(ctx context.Context, definitions []PaymentClassificat
 		return IncrementalPaymentOutcome{}, err
 	}
 	current := map[string]bool{}
-	updated := make([]store.AnalysisPaymentStream, 0, len(streams))
+	updated := make([]store.AnalysisPaymentStream, 0, len(streams)+1)
 	for _, stream := range streams {
 		current[stream.streamID] = true
 		updated = append(updated, cachePaymentStream(stream, input.Revision))
 	}
+	candidateCache, err := cacheCandidateLegStream(ctx, input)
+	if err != nil {
+		return IncrementalPaymentOutcome{}, err
+	}
+	updated = append(updated, candidateCache)
 	sort.Slice(updated, func(i, j int) bool { return updated[i].StreamID < updated[j].StreamID })
 	outcome := IncrementalPaymentOutcome{Findings: findings, UpdatedStreams: updated, FullRebuild: true}
 	for _, entry := range cached {
+		if entry.StreamID == CandidateLegCacheStreamID {
+			continue
+		}
 		if !current[entry.StreamID] {
 			outcome.DeletedStreamIDs = append(outcome.DeletedStreamIDs, entry.StreamID)
 		}
@@ -214,6 +241,8 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 	}
 	// Affected scope for the candidate graph: live candidate adjacency
 	// union cached-leg adjacency (the pairs as the cache last saw them).
+	// Cached legs include the reserved candidate-leg entry, so a leg that
+	// belongs to no stream still has cached edges to its former partners.
 	// Strong status is a global greedy property — a same-direction rival
 	// never edges to the dirty leg directly, it shares a connected
 	// component through their common partners, live or cached — so a dirty
@@ -281,8 +310,12 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 		}
 	}
 	// Vanished streams always recompute so their stale findings withdraw.
+	// The candidate-leg entry is not a stream and never vanishes.
 	var vanished []string
 	for _, entry := range cached {
+		if entry.StreamID == CandidateLegCacheStreamID {
+			continue
+		}
 		if !current[entry.StreamID] {
 			vanished = append(vanished, entry.StreamID)
 			affected[entry.StreamID] = true
@@ -299,10 +332,17 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 			affected[finding.StreamID] = true
 		}
 	}
+	// The candidate-leg entry refreshes on every publish, even when no
+	// stream recomputes: a departed ungrouped leg with no grouped partner
+	// still leaves the cached graph here instead of lingering.
+	candidateCache, err := cacheCandidateLegStream(ctx, input)
+	if err != nil {
+		return IncrementalPaymentOutcome{}, err
+	}
 	if len(affected) == 0 {
 		findings := append([]types.AnalysisDetection{}, prior...)
 		sortPaymentFindings(findings)
-		return IncrementalPaymentOutcome{Findings: findings}, incrementalJudgmentError(judge, preparationErr, findings)
+		return IncrementalPaymentOutcome{Findings: findings, UpdatedStreams: []store.AnalysisPaymentStream{candidateCache}}, incrementalJudgmentError(judge, preparationErr, findings)
 	}
 	matched := paymentExclusionIDs(selection, input.TransferLinks)
 	latest := latestPaymentDay(input.Transactions)
@@ -328,6 +368,7 @@ func updatePaymentStreams(ctx context.Context, definitions []PaymentClassificati
 	for _, stream := range streams {
 		outcome.UpdatedStreams = append(outcome.UpdatedStreams, cachePaymentStream(stream, input.Revision))
 	}
+	outcome.UpdatedStreams = append(outcome.UpdatedStreams, candidateCache)
 	sort.Slice(outcome.UpdatedStreams, func(i, j int) bool { return outcome.UpdatedStreams[i].StreamID < outcome.UpdatedStreams[j].StreamID })
 	sort.Strings(outcome.DeletedStreamIDs)
 	for streamID := range affected {
@@ -595,7 +636,7 @@ func incrementalJudgmentError(evaluator judgment.Evaluator, preparationErr error
 }
 
 // incrementalTransferLeg is the durable opposite-leg matching key for one
-// member transaction, so a deleted leg still names the partners it paired
+// candidate transaction, so a deleted leg still names the partners it paired
 // with. Fields mirror paymentLegKeyFacts exactly.
 type incrementalTransferLeg struct {
 	Cents   int64  `json:"cents"`
@@ -638,6 +679,38 @@ func parseIncrementalStreamLegs(raw string) map[string]incrementalTransferLeg {
 		return nil
 	}
 	return stats.Legs
+}
+
+// CandidateLegCacheStreamID is the reserved payment-stream cache ID holding
+// the candidate-leg set next to the real stream entries. Real stream IDs are
+// 64-character hex hashes (paymentPatternID), so this ID can never collide
+// with a stream. The entry has no members and no findings; it is upserted on
+// every publish without ever appearing in recomputed or deleted stream IDs.
+const CandidateLegCacheStreamID = "candidate-legs"
+
+// cacheCandidateLegStream builds the reserved cache entry from every
+// transfer-eligible leg of the snapshot, using the same leg generation as
+// transfer candidate selection. Stream members already carry their legs in
+// their own stats; this entry additionally covers legs that belong to no
+// stream (an empty merchant key never groups), so the cached candidate
+// graph can still reach a departed ungrouped leg's former partners.
+func cacheCandidateLegStream(ctx context.Context, input types.AnalysisSnapshot) (store.AnalysisPaymentStream, error) {
+	legs, err := domain.TransferCandidateLegs(ctx, input.Transactions)
+	if err != nil {
+		return store.AnalysisPaymentStream{}, err
+	}
+	stats := incrementalStreamStats{Legs: make(map[string]incrementalTransferLeg, len(legs))}
+	for _, leg := range legs {
+		stats.Legs[leg.TransactionID] = incrementalTransferLeg{Cents: leg.Key.Cents, Day: leg.Key.Day, Account: leg.Key.AccountID, Outflow: leg.Key.Outflow}
+	}
+	data, _ := json.Marshal(stats)
+	return store.AnalysisPaymentStream{
+		StreamID:             CandidateLegCacheStreamID,
+		StatsJSON:            string(data),
+		MemberTransactionIDs: []string{},
+		ConsumedRevision:     input.Revision,
+		IdentityVersion:      PaymentStreamIdentityVersion,
+	}, nil
 }
 
 func cachePaymentStream(stream *paymentStream, revision int64) store.AnalysisPaymentStream {
@@ -752,8 +825,11 @@ func (d *paymentIncrementalDefinition) CompleteIncremental(run types.AnalysisRun
 }
 
 // incrementalCacheCurrent reports whether the durable stream cache already
-// consumed the current input revision. Two cheap reads replace the full
-// findings pagination on idle ticks; any load failure means prepare fully.
+// consumed the current input revision in the current cache shape. Two cheap
+// reads replace the full findings pagination on idle ticks; any load
+// failure means prepare fully. A cache without the candidate-leg entry or
+// under a stale identity version is never current, so the upgrade rebuild
+// still runs on an otherwise idle tick.
 func incrementalCacheCurrent(scoped store.AnalysisStore) bool {
 	revision, err := scoped.AnalysisInputRevision()
 	if err != nil {
@@ -763,12 +839,16 @@ func incrementalCacheCurrent(scoped store.AnalysisStore) bool {
 	if err != nil || len(cached) == 0 {
 		return false
 	}
+	hasCandidateLegCache := false
 	for _, entry := range cached {
-		if entry.ConsumedRevision < revision {
+		if entry.ConsumedRevision < revision || entry.IdentityVersion != PaymentStreamIdentityVersion {
 			return false
 		}
+		if entry.StreamID == CandidateLegCacheStreamID {
+			hasCandidateLegCache = true
+		}
 	}
-	return true
+	return hasCandidateLegCache
 }
 
 // prepareIncremental loads the dirty set, stream cache, and prior active
