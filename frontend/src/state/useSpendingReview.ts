@@ -1,5 +1,8 @@
 import { getSpendingReview } from "@/api/generated/endpoints.ts";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
+import {
+	normalizeSpendingReview,
+	type SafeSpendingSettings,
+} from "@/api/contracts.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import {
 	coherentSummaryOptions,
@@ -7,8 +10,9 @@ import {
 } from "./useSafeSpendingSummary.ts";
 
 async function fetchSpendingReview(signal: AbortSignal) {
-	return (await getSpendingReview(undefined, { signal, cache: "no-store" }))
-		.data;
+	return normalizeSpendingReview(
+		(await getSpendingReview(undefined, { signal, cache: "no-store" })).data,
+	);
 }
 
 /**

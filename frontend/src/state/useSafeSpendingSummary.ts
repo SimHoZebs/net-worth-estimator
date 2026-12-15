@@ -4,7 +4,10 @@ import {
 	useQuery,
 } from "@tanstack/react-query";
 import { getSafeSpendingSummary } from "@/api/generated/endpoints.ts";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
+import {
+	normalizeSafeSpendingSummary,
+	type SafeSpendingSettings,
+} from "@/api/contracts.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { nextUtcMidnight } from "@/domain/format.ts";
 import { useSafeSpendingSettings } from "./useSafeSpendingSettings.ts";
@@ -143,7 +146,9 @@ export function safeSpendingSummaryOptions(
 		settings,
 		scope,
 		fetch: async (signal) =>
-			(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
+			normalizeSafeSpendingSummary(
+				(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
+			),
 	});
 }
 
@@ -151,6 +156,8 @@ export function useSafeSpendingSummary() {
 	return useCoherentSettingsQuery({
 		kind: "safe-spending-summary",
 		fetch: async (signal) =>
-			(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
+			normalizeSafeSpendingSummary(
+				(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
+			),
 	});
 }

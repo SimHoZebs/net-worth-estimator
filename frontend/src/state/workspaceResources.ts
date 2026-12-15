@@ -39,6 +39,16 @@ import {
 	type EvaluationTables,
 	type ServerStatus,
 } from "@/api/index.ts";
+import {
+	normalizeAccountBalances,
+	normalizeCheckpointList,
+	normalizeEvaluationSummary,
+	normalizePaymentTermsList,
+	normalizePlannedPurchases,
+	normalizeScheduleList,
+	normalizeTransactionCatalog,
+	normalizeTransactionList,
+} from "@/api/contracts.ts";
 
 const USER_CHANGED = "The active user changed or the request was canceled.";
 
@@ -298,13 +308,13 @@ export function balancesOptions(scope = getUserScope(), asOf?: string) {
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<AccountBalances> => {
-				const result = (
-					await listAccountBalances({ asOf: currentDate }, { signal })
-				).data;
+				const result = normalizeAccountBalances(
+					(await listAccountBalances({ asOf: currentDate }, { signal })).data,
+				);
 				return {
 					accounts: result.accounts,
-					asOf: result.asOf ?? "",
-					revision: result.revision ?? null,
+					asOf: result.asOf,
+					revision: result.revision,
 				};
 			},
 		}),
@@ -323,14 +333,16 @@ export function transactionsOptions(
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<TransactionList> => {
-				const result = (
-					await listTransactions(accountId ? { accountId } : {}, {
-						signal,
-					})
-				).data;
+				const result = normalizeTransactionList(
+					(
+						await listTransactions(accountId ? { accountId } : {}, {
+							signal,
+						})
+					).data,
+				);
 				return {
 					transactions: result.transactions,
-					revision: result.revision ?? null,
+					revision: result.revision,
 				};
 			},
 		}),
@@ -349,12 +361,13 @@ export function schedulesOptions(
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<ScheduleList> => {
-				const result = (
-					await listSchedules(accountId ? { accountId } : {}, { signal })
-				).data;
+				const result = normalizeScheduleList(
+					(await listSchedules(accountId ? { accountId } : {}, { signal }))
+						.data,
+				);
 				return {
 					schedules: result.schedules,
-					revision: result.revision ?? null,
+					revision: result.revision,
 				};
 			},
 		}),
@@ -369,12 +382,12 @@ export function purchasesOptions(scope = getUserScope()) {
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<PurchaseList> => {
-				const result = (await listPlannedPurchases({ signal })).data;
+				const result = normalizePlannedPurchases(
+					(await listPlannedPurchases({ signal })).data,
+				);
 				return {
-					plannedPurchases: (result.plannedPurchases ?? []).map(
-						normalizePurchase,
-					),
-					revision: result.revision ?? null,
+					plannedPurchases: result.plannedPurchases.map(normalizePurchase),
+					revision: result.revision,
 				};
 			},
 		}),
@@ -389,10 +402,12 @@ export function catalogOptions(scope = getUserScope()) {
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<TransactionCatalog> => {
-				const result = (await listTransactionCatalog({ signal })).data;
+				const result = normalizeTransactionCatalog(
+					(await listTransactionCatalog({ signal })).data,
+				);
 				return {
 					items: result.items,
-					revision: result.revision ?? null,
+					revision: result.revision,
 				};
 			},
 		}),
@@ -413,7 +428,9 @@ export function paymentTermsOptions(scope = getUserScope()) {
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<PaymentTermsList> => {
-				const result = (await listPaymentTerms({ signal })).data;
+				const result = normalizePaymentTermsList(
+					(await listPaymentTerms({ signal })).data,
+				);
 				return {
 					paymentTerms: result.paymentTerms,
 					revision: result.revision ?? null,
@@ -577,19 +594,21 @@ export function checkpointsOptions(
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<CheckpointList> => {
-				const result = (
-					await listCheckpoints(
-						{
-							...(accountId ? { accountId } : {}),
-							...(since ? { since } : {}),
-							...(until ? { until } : {}),
-						},
-						{ signal },
-					)
-				).data;
+				const result = normalizeCheckpointList(
+					(
+						await listCheckpoints(
+							{
+								...(accountId ? { accountId } : {}),
+								...(since ? { since } : {}),
+								...(until ? { until } : {}),
+							},
+							{ signal },
+						)
+					).data,
+				);
 				return {
 					checkpoints: result.checkpoints,
-					revision: result.revision ?? null,
+					revision: result.revision,
 				};
 			},
 		}),
@@ -604,10 +623,11 @@ export function evalSummaryOptions(scope = getUserScope()) {
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<EvaluationSummary> => {
-				const result = (await listEvaluationSummary({ signal })).data;
+				const result = normalizeEvaluationSummary(
+					(await listEvaluationSummary({ signal })).data,
+				);
 				const tables = result.evaluations;
-				// Generated per-kind instances pass through; a null table
-				// means no rows of that kind.
+				// Generated per-kind instances pass through.
 				const evaluations = {} as EvaluationTables;
 				const out = evaluations as unknown as Record<string, unknown>;
 				for (const kind of EVALUATION_KINDS) {
@@ -615,7 +635,7 @@ export function evalSummaryOptions(scope = getUserScope()) {
 				}
 				return {
 					evaluations,
-					revision: result.revision ?? null,
+					revision: result.revision,
 				};
 			},
 		}),

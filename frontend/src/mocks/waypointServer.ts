@@ -152,13 +152,13 @@ function balanceRowsForModel(
 				name: account.name,
 				kind: account.kind,
 				enabled: account.enabled,
-				minBalance: account.minBalance,
-				maxBalance: account.maxBalance,
+				minBalance: account.minBalance ?? row.minBalance ?? null,
+				maxBalance: account.maxBalance ?? row.maxBalance ?? null,
 				color: account.color ?? row.color,
 				display: account.display ?? row.display,
 				displayBasis: account.displayBasis ?? row.displayBasis,
 				statementClosingDay:
-					account.statementClosingDay ?? row.statementClosingDay,
+					account.statementClosingDay ?? row.statementClosingDay ?? null,
 				statementClosingDaySource:
 					account.statementClosingDaySource ?? row.statementClosingDaySource,
 				kindSource: account.kindSource ?? row.kindSource,
@@ -347,8 +347,8 @@ export function stubTestServer(
 					? body.archived
 					: (existing?.archived ?? false),
 			balance: appliesToCurrent ? suppliedBalance : (existing?.balance ?? 0),
-			minBalance: account.minBalance,
-			maxBalance: account.maxBalance,
+			minBalance: account.minBalance ?? null,
+			maxBalance: account.maxBalance ?? null,
 			color: account.color ?? undefined,
 			display: account.display,
 			displayBasis: account.displayBasis,
@@ -364,7 +364,7 @@ export function stubTestServer(
 				typeof body.availableBalance === "number"
 					? body.availableBalance
 					: existing?.availableBalance,
-			statementClosingDay: account.statementClosingDay,
+			statementClosingDay: account.statementClosingDay ?? null,
 			statementClosingDaySource: account.statementClosingDaySource ?? null,
 			kindSource: account.kindSource ?? null,
 			readOnly:
@@ -592,7 +592,16 @@ export function stubTestServer(
 			};
 			const schedules = (
 				current.schedules as unknown as Record<string, unknown>[]
-			).filter((rule) => touches(rule.sourceAccountId, rule.destinations));
+			)
+				.filter((rule) => touches(rule.sourceAccountId, rule.destinations))
+				.map((rule) => ({
+					annualCap: null,
+					annualIncreasePercent: 0,
+					destinations: null,
+					endDate: null,
+					sourceAccountId: null,
+					...rule,
+				}));
 			return ok({ schedules, revision: narrowRevision });
 		}
 		if (route === "/v1/transactions/catalog" && method === "GET") {
@@ -974,7 +983,10 @@ export function stubTestServer(
 				return held;
 			}
 			return ok({
-				plannedPurchases: structuredClone(current.plannedPurchases ?? []),
+				plannedPurchases: (current.plannedPurchases ?? []).map((row) => ({
+					...structuredClone(row),
+					setAsidePerPaycheck: row.setAsidePerPaycheck ?? null,
+				})),
 				revision: revisionValue,
 			});
 		}

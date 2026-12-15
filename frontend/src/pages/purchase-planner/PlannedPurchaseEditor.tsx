@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { PlannedPurchaseBody } from "@/api/generated/model/plannedPurchaseBody.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { previewSafeSpendingSummary } from "@/api/generated/endpoints.ts";
+import { normalizeSafeSpendingSummary } from "@/api/contracts.ts";
 import type { Account, PlannedPurchase } from "../../domain/model.ts";
 import { visibleAccounts } from "../../domain/model.ts";
 import { money, monthDay } from "../../domain/format.ts";
@@ -320,12 +321,14 @@ export function PlannedPurchaseEditor({
 			],
 			queryFn: async ({ signal }) => {
 				if (!debouncedPurchase) throw new Error("No preview draft.");
-				return (
-					await previewSafeSpendingSummary(
-						{ purchase: debouncedPurchase },
-						{ signal },
-					)
-				).data;
+				return normalizeSafeSpendingSummary(
+					(
+						await previewSafeSpendingSummary(
+							{ purchase: debouncedPurchase },
+							{ signal },
+						)
+					).data,
+				);
 			},
 			enabled: previewEnabled,
 			staleTime: 0,

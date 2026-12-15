@@ -18,8 +18,18 @@ import {
 	type FinancialModel,
 	type FinancialModelResponse,
 	type NetWorthThresholdConfig,
+	normalizeAccountBalances,
+	normalizeCheckpointList,
 	normalizeEvaluationResultTables,
+	normalizeEvaluationSummary,
+	normalizePaymentTermsList,
+	normalizePlannedPurchases,
 	normalizeProjectionResult,
+	normalizeSafeSpendingSummary,
+	normalizeScheduleList,
+	normalizeSpendingReview,
+	normalizeTransactionCatalog,
+	normalizeTransactionList,
 	type ProjectionResult,
 	type ProjectionRuntimeSettings,
 	type SafeSpendingSettings,
@@ -437,6 +447,465 @@ describe("backend API contracts", () => {
 				totals: { ...golden.totals, externalInflowAmount: "1" },
 			}),
 		).toThrow("invalid projection result");
+	});
+
+	it("rejects malformed saved-model row lists at normalization", () => {
+		const amount = {
+			resolver: "expression",
+			config: { expression: "1" },
+			inputs: {},
+		};
+		const recurrence = { unit: "month", interval: 1, monthlyMode: "byDate" };
+		const balances = {
+			accounts: [
+				{
+					id: "checking",
+					name: "Checking",
+					kind: "cash",
+					displayBasis: "available",
+					enabled: true,
+					archived: false,
+					hasCheckpoint: true,
+					syncOwned: false,
+					readOnly: false,
+					balance: 10,
+					observedOn: "2026-01-01",
+					minBalance: null,
+					maxBalance: null,
+					kindSource: null,
+					statementClosingDay: null,
+					statementClosingDaySource: null,
+				},
+			],
+			asOf: "2026-01-01",
+			revision: "r1",
+		};
+		expect(normalizeAccountBalances(balances).accounts[0]?.kind).toBe("cash");
+		expect(() =>
+			normalizeAccountBalances({
+				...balances,
+				accounts: [{ ...balances.accounts[0], kind: "mystery" }],
+			}),
+		).toThrow("invalid account kind");
+		expect(() =>
+			normalizeAccountBalances({ ...balances, accounts: null }),
+		).toThrow("invalid saved model");
+
+		const transactions = {
+			transactions: [
+				{
+					id: "tx",
+					name: "Paycheck",
+					sourceAccountId: null,
+					destinations: ["checking"],
+					amount,
+					startDate: "2026-01-01",
+					endDate: null,
+					enabled: true,
+					syncOwned: false,
+					annualIncreasePercent: 0,
+				},
+			],
+			revision: "r1",
+		};
+		expect(normalizeTransactionList(transactions).transactions).toHaveLength(1);
+		expect(() =>
+			normalizeTransactionList({
+				...transactions,
+				transactions: [
+					{ ...transactions.transactions[0], destinations: "checking" },
+				],
+			}),
+		).toThrow("invalid saved model");
+		expect(() =>
+			normalizeTransactionList({
+				...transactions,
+				transactions: [
+					{ ...transactions.transactions[0], category: "MYSTERY" },
+				],
+			}),
+		).toThrow("invalid transaction category");
+		// Transaction-row categorySource has no wire enum and stays plain.
+		expect(
+			normalizeTransactionList({
+				...transactions,
+				transactions: [
+					{
+						...transactions.transactions[0],
+						category: "INCOME",
+						categorySource: "anything",
+					},
+				],
+			}).transactions[0]?.categorySource,
+		).toBe("anything");
+
+		const schedules = {
+			schedules: [
+				{
+					id: "salary",
+					name: "Salary",
+					sourceAccountId: null,
+					destinations: ["checking"],
+					amount,
+					recurrence,
+					startDate: "2026-01-01",
+					endDate: null,
+					annualCap: null,
+					priority: 1,
+					enabled: true,
+					annualIncreasePercent: 0,
+				},
+			],
+			revision: "r1",
+		};
+		expect(normalizeScheduleList(schedules).schedules).toHaveLength(1);
+		expect(() =>
+			normalizeScheduleList({
+				...schedules,
+				schedules: [
+					{
+						...schedules.schedules[0],
+						recurrence: { ...recurrence, unit: "fortnight" },
+					},
+				],
+			}),
+		).toThrow("invalid recurrence unit");
+
+		const purchases = {
+			plannedPurchases: [
+				{
+					id: "bike",
+					name: "Bike",
+					cost: 100,
+					earliestDate: "2026-02-01",
+					enabled: true,
+					priority: 0,
+					setAsidePerPaycheck: null,
+				},
+			],
+			revision: "r1",
+		};
+		expect(normalizePlannedPurchases(purchases).plannedPurchases).toHaveLength(
+			1,
+		);
+		expect(() =>
+			normalizePlannedPurchases({
+				...purchases,
+				plannedPurchases: [{ ...purchases.plannedPurchases[0], cost: "100" }],
+			}),
+		).toThrow("invalid saved model");
+
+		const catalog = {
+			items: [{ id: "tx", kind: "transaction", name: "Paycheck" }],
+			revision: "r1",
+		};
+		expect(normalizeTransactionCatalog(catalog).items).toHaveLength(1);
+		expect(() =>
+			normalizeTransactionCatalog({ items: [{ id: "tx" }], revision: "r1" }),
+		).toThrow("invalid saved model");
+
+		const terms = {
+			paymentTerms: [{ accountId: "card", dueDay: 15, minimumFixed: 25 }],
+			revision: "r1",
+		};
+		expect(normalizePaymentTermsList(terms).paymentTerms).toHaveLength(1);
+		expect(() =>
+			normalizePaymentTermsList({
+				paymentTerms: [{ accountId: "card", dueDay: "15" }],
+			}),
+		).toThrow("invalid saved model");
+
+		const checkpoints = {
+			checkpoints: [
+				{ AccountId: "checking", Balance: 10, observedAt: 1_700_000_000 },
+			],
+			revision: "r1",
+		};
+		expect(normalizeCheckpointList(checkpoints).checkpoints).toHaveLength(1);
+		expect(() =>
+			normalizeCheckpointList({
+				...checkpoints,
+				checkpoints: [{ AccountId: "checking", Balance: 10 }],
+			}),
+		).toThrow("invalid saved model");
+
+		const summary = {
+			evaluations: {
+				financialIndependence: [
+					{
+						instanceId: "fi",
+						name: "FI",
+						enabled: true,
+						config: { target: 1 },
+					},
+				],
+				netWorthThreshold: [],
+				accountBalance: [],
+				transactionFulfillment: [],
+				cycleFulfillment: [],
+			},
+			revision: "r1",
+		};
+		expect(
+			normalizeEvaluationSummary(summary).evaluations.financialIndependence,
+		).toHaveLength(1);
+		expect(() =>
+			normalizeEvaluationSummary({
+				...summary,
+				evaluations: {
+					...summary.evaluations,
+					financialIndependence: [{ instanceId: "fi", enabled: true }],
+				},
+			}),
+		).toThrow("invalid saved model");
+	});
+
+	it("rejects malformed Safe Spending summary and activity at normalization", () => {
+		const activityRow = {
+			transactionId: "tx",
+			date: "2026-01-02",
+			sortDate: "2026-01-02",
+			name: "Groceries",
+			direction: "out",
+			flow: "expense",
+			amount: 10,
+			spendingAmount: -10,
+			spendingAmountUnknown: false,
+			amountKnown: true,
+			pending: false,
+			sourceAccountId: "checking",
+			destinations: [] as string[],
+		};
+		const summary = {
+			candidateBillScheduleIds: [],
+			candidateCardAccountIds: [],
+			candidateCashAccountIds: [],
+			candidateIncomeScheduleIds: [],
+			cash: {
+				available: 100,
+				dueBeforeNextPaycheck: null,
+				dueItems: [],
+				paycheckToday: null,
+				spare: 90,
+			},
+			cashAsOf: "2026-01-02",
+			effectiveBillScheduleIds: [],
+			effectiveCardAccountIds: [],
+			effectiveCashAccountIds: ["checking"],
+			effectiveIncomeScheduleIds: [],
+			forecastCashRoom: 90,
+			nextPaycheck: null,
+			paychecks: [],
+			periodStart: "2026-01-01",
+			plannedPurchases: [],
+			reasons: [],
+			shownPaychecks: [],
+		};
+		expect(normalizeSafeSpendingSummary(summary).cashAsOf).toBe("2026-01-02");
+		expect(() =>
+			normalizeSafeSpendingSummary({
+				...summary,
+				effectiveCashAccountIds: "checking",
+			}),
+		).toThrow("invalid Safe Spending summary");
+		expect(() =>
+			normalizeSafeSpendingSummary({ ...summary, paychecks: [{ date: 1 }] }),
+		).toThrow("invalid Safe Spending summary");
+
+		const activity = {
+			byCard: [],
+			cashPayments: [],
+			cashPaymentsTotal: null,
+			count: 1,
+			spending: [activityRow],
+			total: 10,
+		};
+		const review = {
+			activity,
+			anchor: "2026-01-02",
+			anchoredActivity: [activityRow],
+			cashAsOf: "2026-01-02",
+			count: 1,
+			groups: [],
+			merchants: [],
+			periodEnd: "2026-01-31",
+			periodKind: "calendarMonth",
+			periodStart: "2026-01-01",
+			recurring: [],
+			revision: "r1",
+			through: "2026-01-02",
+			total: 10,
+			uncategorized: {
+				average: null,
+				count: 0,
+				total: null,
+				transactionIds: [],
+				typical: null,
+			},
+		};
+		expect(normalizeSpendingReview(review).activity.spending).toHaveLength(1);
+		expect(() =>
+			normalizeSpendingReview({
+				...review,
+				activity: {
+					...activity,
+					spending: [{ ...activityRow, direction: "sideways" }],
+				},
+			}),
+		).toThrow("invalid activity direction");
+		expect(() =>
+			normalizeSpendingReview({
+				...review,
+				anchoredActivity: [{ ...activityRow, amount: "10" }],
+			}),
+		).toThrow("invalid spending review");
+
+		const paycheck = {
+			amount: null,
+			bills: [
+				{
+					amount: null,
+					date: "2026-01-01",
+					id: "bill",
+					name: "Rent",
+					scheduleId: null,
+					status: "paid",
+					transactionId: null,
+				},
+			],
+			billsPaid: null,
+			billsScheduled: null,
+			cashLow: null,
+			date: "2026-01-01",
+			left: null,
+			purchases: [{ amount: 10, kind: "buy", purchaseId: "bike" }],
+			purchasesTotal: null,
+			received: true,
+			savingsGoal: 0,
+			statements: [
+				{
+					amount: null,
+					cardAccountId: "card",
+					close: "2026-01-31",
+					kind: "closed",
+					outstanding: null,
+					start: "2026-01-01",
+				},
+			],
+		};
+		expect(
+			normalizeSafeSpendingSummary({ ...summary, paychecks: [paycheck] })
+				.paychecks,
+		).toHaveLength(1);
+		expect(() =>
+			normalizeSafeSpendingSummary({
+				...summary,
+				cash: {
+					...summary.cash,
+					dueItems: [{ amount: null, date: "2026-01-01", kind: "mystery" }],
+				},
+			}),
+		).toThrow("invalid due item kind");
+		expect(() =>
+			normalizeSafeSpendingSummary({
+				...summary,
+				paychecks: [
+					{
+						...paycheck,
+						bills: [{ ...paycheck.bills[0], status: "mystery" }],
+					},
+				],
+			}),
+		).toThrow("invalid paycheck bill status");
+		expect(() =>
+			normalizeSafeSpendingSummary({
+				...summary,
+				paychecks: [
+					{
+						...paycheck,
+						purchases: [{ ...paycheck.purchases[0], kind: "mystery" }],
+					},
+				],
+			}),
+		).toThrow("invalid planned purchase draw kind");
+		expect(() =>
+			normalizeSafeSpendingSummary({
+				...summary,
+				paychecks: [
+					{
+						...paycheck,
+						statements: [{ ...paycheck.statements[0], kind: "mystery" }],
+					},
+				],
+			}),
+		).toThrow("invalid paycheck statement kind");
+
+		expect(() =>
+			normalizeSpendingReview({
+				...review,
+				activity: {
+					...activity,
+					spending: [{ ...activityRow, category: "MYSTERY" }],
+				},
+			}),
+		).toThrow("invalid activity category");
+		expect(() =>
+			normalizeSpendingReview({
+				...review,
+				activity: {
+					...activity,
+					spending: [{ ...activityRow, categorySource: "mystery" }],
+				},
+			}),
+		).toThrow("invalid activity category source");
+		expect(() =>
+			normalizeSpendingReview({
+				...review,
+				groups: [
+					{
+						average: null,
+						categories: [
+							{
+								average: null,
+								category: "MYSTERY",
+								count: 1,
+								total: null,
+								transactionIds: [],
+								typical: null,
+							},
+						],
+						count: 1,
+						group: "INCOME",
+						needsCategoryCount: 0,
+						needsCategoryTotal: null,
+						needsCategoryTransactionIds: [],
+						total: null,
+						transactionIds: [],
+						typical: null,
+					},
+				],
+			}),
+		).toThrow("invalid spending category");
+		const recurringCharge = {
+			date: "2026-01-01",
+			name: "Rent",
+			scheduleId: "rent",
+			scheduleName: "Rent",
+			spendingAmount: -1200,
+			transactionId: "tx",
+		};
+		expect(() =>
+			normalizeSpendingReview({
+				...review,
+				recurring: [{ ...recurringCharge, category: "MYSTERY" }],
+			}),
+		).toThrow("invalid recurring charge category");
+		expect(() =>
+			normalizeSpendingReview({
+				...review,
+				recurring: [{ ...recurringCharge, categorySource: "mystery" }],
+			}),
+		).toThrow("invalid recurring charge category source");
 	});
 });
 

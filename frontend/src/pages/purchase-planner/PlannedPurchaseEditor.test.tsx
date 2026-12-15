@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { acceptTestResource } from "@/mocks/resource.ts";
+import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { account } from "@/mocks/safeSpendingTestBuilders.ts";
 import {
 	resetServerQueryCache,
@@ -24,6 +25,7 @@ function summaryWithPurchase(
 	patch: Partial<SafeSpendingSummary> = {},
 ): SafeSpendingSummary {
 	return {
+		...summaryFixture(),
 		paychecks: [
 			{
 				date: "2026-12-30",

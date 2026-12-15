@@ -30,9 +30,35 @@
  */
 
 import { isRecord } from "../domain/guards.ts";
-import { EvaluationDiagnosticSeverity } from "./generated/model/index.ts";
+import {
+	AccountBalanceRowDisplayBasis,
+	AccountBalanceRowKind,
+	EvaluationDiagnosticSeverity,
+	PlannedPurchaseDrawKind,
+	PlannedPurchaseSummaryStatus,
+	RecurrenceMonthlyMode as RecurrenceMonthlyModeValues,
+	RecurrenceUnit as RecurrenceUnitValues,
+	SafeSpendingBillStatus,
+	SafeSpendingDueItemKind,
+	SafeSpendingPaycheckStatementKind,
+	ServedLoanTermsInterestFrequency,
+	ServedLoanTermsPaymentFrequency,
+	SpendingActivityRowCategory,
+	SpendingActivityRowCategorySource,
+	SpendingActivityRowDirection,
+	SpendingActivityRowFlow,
+	SpendingCategoryCategory,
+	SpendingGroupGroup,
+	SpendingRecurringChargeCategory,
+	SpendingRecurringChargeCategorySource,
+	SpendingReviewPeriodKind,
+	TransactionRowCategory,
+} from "./generated/model/index.ts";
 import type {
 	Account as GeneratedAccount,
+	AccountBalanceRow as GeneratedAccountBalanceRow,
+	AccountBalancesOutputBody as GeneratedAccountBalancesOutputBody,
+	AccountDisplay as GeneratedAccountDisplay,
 	AccountDisplayBasis as GeneratedAccountDisplayBasis,
 	AccountKind as GeneratedAccountKind,
 	AccountSnapshotWire as GeneratedAccountSnapshot,
@@ -40,6 +66,7 @@ import type {
 	AmountInputBinding as GeneratedAmountInputBinding,
 	AmountPreset as GeneratedAmountPreset,
 	Checkpoint as GeneratedCheckpoint,
+	CheckpointListOutputBody as GeneratedCheckpointListOutputBody,
 	CitySearchResult as GeneratedCitySearchResult,
 	CurrentPosition as GeneratedCurrentPosition,
 	DeterministicOutputBody as GeneratedDeterministicOutputBody,
@@ -50,6 +77,7 @@ import type {
 	EvaluationResultTablesFinancialIndependenceItemStatus as GeneratedEvaluationResultStatus,
 	EvaluationResultTablesNetWorthThresholdItem as GeneratedNetWorthThresholdResult,
 	EvaluationResultTablesTransactionFulfillmentItem as GeneratedTransactionFulfillmentResult,
+	EvaluationSummaryOutputBody as GeneratedEvaluationSummaryOutputBody,
 	EvaluationTables as GeneratedEvaluationTables,
 	EvaluationTablesAccountBalanceItem as GeneratedAccountBalanceEvaluation,
 	EvaluationTablesAccountBalanceItemConfig as GeneratedAccountBalanceConfig,
@@ -83,10 +111,13 @@ import type {
 	FundingGapLedgerEntry as GeneratedFundingGapLedgerEntry,
 	FundingGapLedgerEntryIconKind as GeneratedFundingGapLedgerEntryIconKind,
 	TransactionAccountDeltaWire as GeneratedTransactionAccountDelta,
+	Item as GeneratedCatalogItem,
 	LikelyIncome as GeneratedLikelyIncome,
+	ListPlannedPurchasesResponse as GeneratedListPlannedPurchasesResponse,
 	LoanTermsInterestFrequency as GeneratedLoanTermsInterestFrequency,
 	ModelValidationIssue as GeneratedModelValidationIssue,
 	PaymentTerms as GeneratedPaymentTerms,
+	PaymentTermsList as GeneratedPaymentTermsList,
 	PlannedPurchase as GeneratedPlannedPurchase,
 	ProfileCity as GeneratedProfileCity,
 	PositionRequestBody as GeneratedPositionRequestBody,
@@ -103,12 +134,22 @@ import type {
 	RecurrenceMonthlyMode as GeneratedRecurrenceMonthlyMode,
 	RecurrenceUnit as GeneratedRecurrenceUnit,
 	SafeSpendingBody as GeneratedSafeSpendingBody,
+	SafeSpendingSummary as GeneratedSafeSpendingSummary,
 	SafeSpendingSettings as GeneratedSafeSpendingSettings,
 	Schedule as GeneratedSchedule,
+	ScheduleListOutputBody as GeneratedScheduleListOutputBody,
+	ScheduleRow as GeneratedScheduleRow,
+	ServedLoanTerms as GeneratedServedLoanTerms,
 	StatusOutputBody as GeneratedStatusOutputBody,
 	StochasticConfig as GeneratedStochasticConfig,
 	SyncError as GeneratedSyncError,
+	SpendingActivity as GeneratedSpendingActivity,
+	SpendingActivityRow as GeneratedSpendingActivityRow,
+	SpendingReview as GeneratedSpendingReview,
 	Transaction as GeneratedTransaction,
+	TransactionCatalogOutputBody as GeneratedTransactionCatalogOutputBody,
+	TransactionListOutputBody as GeneratedTransactionListOutputBody,
+	TransactionRow as GeneratedTransactionRow,
 	TransactionAmountResolution as GeneratedTransactionAmountResolution,
 	TransactionAmountResolutionConfig as GeneratedTransactionAmountResolutionConfig,
 	TransactionAmountResolutionInputs as GeneratedTransactionAmountResolutionInputs,
@@ -1001,6 +1042,792 @@ export function normalizeCurrentPosition(
 	};
 }
 
+// Saved-model row lists and Safe Spending reads, validated at the same
+// boundary as the projection, evaluation-table, profile, city, and
+// position normalizers above. A renamed wire field fails here with the
+// read's own error instead of surfacing as undefined deep in domain code.
+
+const SAVED_MODEL_ERROR = "The server returned an invalid saved model.";
+const SAFE_SPENDING_ERROR =
+	"The server returned an invalid Safe Spending summary.";
+const SPENDING_REVIEW_ERROR = "The server returned an invalid spending review.";
+
+/** Typed readers over unknown payloads; every mismatch throws the read's
+ * boundary error. */
+function makeReaders(error: string) {
+	const fail = (): never => {
+		throw new Error(error);
+	};
+	const record = (value: unknown): Record<string, unknown> =>
+		isRecord(value) ? value : fail();
+	const array = (value: unknown): unknown[] =>
+		Array.isArray(value) ? value : fail();
+	const string = (value: unknown): string =>
+		typeof value === "string" ? value : fail();
+	const finiteNumber = (value: unknown): number =>
+		typeof value === "number" && Number.isFinite(value) ? value : fail();
+	const boolean = (value: unknown): boolean =>
+		typeof value === "boolean" ? value : fail();
+	const nullableString = (value: unknown): string | null =>
+		value === null || typeof value === "string" ? value : fail();
+	const nullableNumber = (value: unknown): number | null =>
+		value === null
+			? null
+			: typeof value === "number" && Number.isFinite(value)
+				? value
+				: fail();
+	const stringArray = (value: unknown): string[] => {
+		const items = array(value);
+		for (const item of items) if (typeof item !== "string") fail();
+		return [...(items as string[])];
+	};
+	const nullableStringArray = (value: unknown): string[] | null =>
+		value === null ? null : stringArray(value);
+	const optionalString = (value: unknown): string | undefined =>
+		value === undefined ? undefined : string(value);
+	const optionalFiniteNumber = (value: unknown): number | undefined =>
+		value === undefined ? undefined : finiteNumber(value);
+	const optionalBoolean = (value: unknown): boolean | undefined =>
+		value === undefined ? undefined : boolean(value);
+	const optionalStringArray = (value: unknown): string[] | undefined =>
+		value === undefined ? undefined : stringArray(value);
+	const numberArray = (value: unknown): number[] => {
+		const items = array(value);
+		for (const item of items) finiteNumber(item);
+		return [...(items as number[])];
+	};
+	return {
+		record,
+		array,
+		string,
+		finiteNumber,
+		boolean,
+		nullableString,
+		nullableNumber,
+		stringArray,
+		nullableStringArray,
+		optionalString,
+		optionalFiniteNumber,
+		optionalBoolean,
+		optionalStringArray,
+		numberArray,
+	};
+}
+
+type Readers = ReturnType<typeof makeReaders>;
+
+function normalizeAmountResolution(
+	rd: Readers,
+	value: unknown,
+): GeneratedTransactionAmountResolution {
+	const amount = rd.record(value);
+	const inputs = amount.inputs;
+	return {
+		resolver: rd.string(amount.resolver),
+		config: rd.record(amount.config),
+		inputs:
+			inputs === undefined || inputs === null
+				? {}
+				: (rd.record(inputs) as GeneratedTransactionAmountResolution["inputs"]),
+	};
+}
+
+function normalizeRecurrence(rd: Readers, value: unknown): GeneratedRecurrence {
+	const recurrence = rd.record(value);
+	return {
+		unit: generatedEnum(
+			recurrence.unit,
+			RecurrenceUnitValues,
+			"recurrence unit",
+		),
+		interval: rd.finiteNumber(recurrence.interval),
+		weekdays:
+			recurrence.weekdays === undefined
+				? undefined
+				: rd.numberArray(recurrence.weekdays),
+		monthlyMode:
+			recurrence.monthlyMode === undefined
+				? undefined
+				: generatedEnum(
+						recurrence.monthlyMode,
+						RecurrenceMonthlyModeValues,
+						"recurrence monthly mode",
+					),
+	};
+}
+
+function normalizeAccountDisplay(
+	rd: Readers,
+	value: unknown,
+): GeneratedAccountDisplay {
+	const display = rd.record(value);
+	return {
+		name: rd.string(display.name),
+		components: rd.array(display.components).map((component) => {
+			const entry = rd.record(component);
+			return {
+				accountId: rd.string(entry.accountId),
+				role: rd.string(entry.role),
+			};
+		}),
+		interestScheduleId: rd.string(display.interestScheduleId),
+		paymentScheduleId: rd.string(display.paymentScheduleId),
+	};
+}
+
+function normalizeServedLoanTerms(
+	rd: Readers,
+	value: unknown,
+): GeneratedServedLoanTerms {
+	const terms = rd.record(value);
+	return {
+		annualRate: rd.finiteNumber(terms.annualRate),
+		payment: rd.finiteNumber(terms.payment),
+		interestFrequency:
+			terms.interestFrequency === undefined
+				? undefined
+				: generatedEnum(
+						terms.interestFrequency,
+						ServedLoanTermsInterestFrequency,
+						"loan interest frequency",
+					),
+		interestStartDate: rd.string(terms.interestStartDate),
+		paymentFrequency:
+			terms.paymentFrequency === undefined
+				? undefined
+				: generatedEnum(
+						terms.paymentFrequency,
+						ServedLoanTermsPaymentFrequency,
+						"loan payment frequency",
+					),
+		paymentStartDate: rd.string(terms.paymentStartDate),
+		fundingAccountId: rd.string(terms.fundingAccountId),
+	};
+}
+
+function normalizeBalanceRow(
+	rd: Readers,
+	value: unknown,
+): GeneratedAccountBalanceRow {
+	const row = rd.record(value);
+	return {
+		archived: rd.boolean(row.archived),
+		availableBalance: rd.optionalFiniteNumber(row.availableBalance),
+		balance: rd.finiteNumber(row.balance),
+		color: rd.optionalString(row.color),
+		componentBalance: rd.optionalFiniteNumber(row.componentBalance),
+		currency: rd.optionalString(row.currency),
+		display:
+			row.display === undefined
+				? undefined
+				: normalizeAccountDisplay(rd, row.display),
+		displayBasis:
+			row.displayBasis === undefined
+				? undefined
+				: generatedEnum(
+						row.displayBasis,
+						AccountBalanceRowDisplayBasis,
+						"account display basis",
+					),
+		enabled: rd.boolean(row.enabled),
+		hasCheckpoint: rd.boolean(row.hasCheckpoint),
+		id: rd.string(row.id),
+		institution: rd.optionalString(row.institution),
+		kind: generatedEnum(row.kind, AccountBalanceRowKind, "account kind"),
+		kindSource: rd.nullableString(row.kindSource),
+		loanTerms:
+			row.loanTerms === undefined
+				? undefined
+				: normalizeServedLoanTerms(rd, row.loanTerms),
+		maxBalance: rd.nullableNumber(row.maxBalance),
+		minBalance: rd.nullableNumber(row.minBalance),
+		name: rd.string(row.name),
+		observedAt: rd.optionalFiniteNumber(row.observedAt),
+		observedBalance: rd.optionalFiniteNumber(row.observedBalance),
+		observedOn: rd.string(row.observedOn),
+		readOnly: rd.boolean(row.readOnly),
+		recognizedBusinessKey: rd.optionalString(row.recognizedBusinessKey),
+		statementClosingDay: rd.nullableNumber(row.statementClosingDay),
+		statementClosingDaySource: rd.nullableString(row.statementClosingDaySource),
+		syncOwned: rd.boolean(row.syncOwned),
+		syncedName: rd.optionalString(row.syncedName),
+	};
+}
+
+function normalizeTransactionRow(
+	rd: Readers,
+	value: unknown,
+): GeneratedTransactionRow {
+	const row = rd.record(value);
+	return {
+		amount: normalizeAmountResolution(rd, row.amount),
+		annualIncreasePercent: rd.finiteNumber(row.annualIncreasePercent),
+		category: optionalGeneratedEnum(
+			row.category,
+			TransactionRowCategory,
+			"transaction category",
+		),
+		categorySource: rd.optionalString(row.categorySource),
+		claim:
+			row.claim === undefined
+				? undefined
+				: (() => {
+						const claim = rd.record(row.claim);
+						return {
+							scheduleId: rd.string(claim.scheduleId),
+							occurrenceDate: rd.string(claim.occurrenceDate),
+						};
+					})(),
+		destinations: rd.nullableStringArray(row.destinations),
+		enabled: rd.boolean(row.enabled),
+		endDate: rd.nullableString(row.endDate),
+		fixedAmount: rd.optionalFiniteNumber(row.fixedAmount),
+		id: rd.string(row.id),
+		name: rd.string(row.name),
+		pending: rd.optionalBoolean(row.pending),
+		postedTime: rd.optionalFiniteNumber(row.postedTime),
+		priority: rd.optionalFiniteNumber(row.priority),
+		receiptIds: rd.optionalStringArray(row.receiptIds),
+		recognizedBusinessKey: rd.optionalString(row.recognizedBusinessKey),
+		sourceAccountId: rd.nullableString(row.sourceAccountId),
+		startDate: rd.string(row.startDate),
+		syncOwned: rd.boolean(row.syncOwned),
+		transactionTime: rd.optionalFiniteNumber(row.transactionTime),
+		void: rd.optionalBoolean(row.void),
+	};
+}
+
+function normalizeScheduleRow(
+	rd: Readers,
+	value: unknown,
+): GeneratedScheduleRow {
+	const row = rd.record(value);
+	return {
+		amount: normalizeAmountResolution(rd, row.amount),
+		annualCap: rd.nullableNumber(row.annualCap),
+		annualIncreasePercent: rd.finiteNumber(row.annualIncreasePercent),
+		destinations: rd.nullableStringArray(row.destinations),
+		enabled: rd.boolean(row.enabled),
+		endDate: rd.nullableString(row.endDate),
+		fixedAmount: rd.optionalFiniteNumber(row.fixedAmount),
+		id: rd.string(row.id),
+		name: rd.string(row.name),
+		priority: rd.finiteNumber(row.priority),
+		recurrence: normalizeRecurrence(rd, row.recurrence),
+		sourceAccountId: rd.nullableString(row.sourceAccountId),
+		startDate: rd.string(row.startDate),
+	};
+}
+
+function normalizePlannedPurchaseRow(
+	rd: Readers,
+	value: unknown,
+): GeneratedPlannedPurchase {
+	const row = rd.record(value);
+	return {
+		cost: rd.finiteNumber(row.cost),
+		earliestDate: rd.string(row.earliestDate),
+		enabled: rd.boolean(row.enabled),
+		fundingAccountId: rd.optionalString(row.fundingAccountId),
+		id: rd.string(row.id),
+		name: rd.string(row.name),
+		priority: rd.finiteNumber(row.priority),
+		setAsidePerPaycheck: rd.nullableNumber(row.setAsidePerPaycheck),
+	};
+}
+
+function normalizeCheckpointRow(
+	rd: Readers,
+	value: unknown,
+): GeneratedCheckpoint {
+	const row = rd.record(value);
+	return {
+		AccountId: rd.string(row.AccountId),
+		Balance: rd.finiteNumber(row.Balance),
+		availableBalance: rd.optionalFiniteNumber(row.availableBalance),
+		observedAt: rd.finiteNumber(row.observedAt),
+		source: rd.optionalString(row.source),
+	};
+}
+
+function normalizePaymentTermsRow(
+	rd: Readers,
+	value: unknown,
+): GeneratedPaymentTerms {
+	const row = rd.record(value);
+	return {
+		accountId: rd.string(row.accountId),
+		dueDay: rd.finiteNumber(row.dueDay),
+		minimumFixed: rd.finiteNumber(row.minimumFixed),
+		minimumPercent: rd.optionalFiniteNumber(row.minimumPercent),
+	};
+}
+
+/** The account balances read: every balance row checked before display. */
+export function normalizeAccountBalances(
+	value: unknown,
+): GeneratedAccountBalancesOutputBody {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	return {
+		accounts: rd
+			.array(body.accounts)
+			.map((row) => normalizeBalanceRow(rd, row)),
+		asOf: rd.string(body.asOf),
+		revision: rd.string(body.revision),
+	};
+}
+
+/** The transaction rows read. */
+export function normalizeTransactionList(
+	value: unknown,
+): GeneratedTransactionListOutputBody {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	return {
+		transactions: rd
+			.array(body.transactions)
+			.map((row) => normalizeTransactionRow(rd, row)),
+		revision: rd.string(body.revision),
+	};
+}
+
+/** The schedule rows read. */
+export function normalizeScheduleList(
+	value: unknown,
+): GeneratedScheduleListOutputBody {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	return {
+		schedules: rd
+			.array(body.schedules)
+			.map((row) => normalizeScheduleRow(rd, row)),
+		revision: rd.string(body.revision),
+	};
+}
+
+/** The planned-purchase rows read. */
+export function normalizePlannedPurchases(
+	value: unknown,
+): GeneratedListPlannedPurchasesResponse {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	return {
+		plannedPurchases: rd
+			.array(body.plannedPurchases)
+			.map((row) => normalizePlannedPurchaseRow(rd, row)),
+		revision: rd.string(body.revision),
+	};
+}
+
+/** The transaction catalog read. */
+export function normalizeTransactionCatalog(
+	value: unknown,
+): GeneratedTransactionCatalogOutputBody {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	return {
+		items: rd.array(body.items).map((item) => {
+			const entry = rd.record(item);
+			return {
+				id: rd.string(entry.id),
+				kind: rd.string(entry.kind),
+				name: rd.string(entry.name),
+			} satisfies GeneratedCatalogItem;
+		}),
+		revision: rd.string(body.revision),
+	};
+}
+
+/** The payment-terms read. */
+export function normalizePaymentTermsList(
+	value: unknown,
+): GeneratedPaymentTermsList {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	return {
+		paymentTerms: rd
+			.array(body.paymentTerms)
+			.map((row) => normalizePaymentTermsRow(rd, row)),
+		revision: rd.optionalString(body.revision),
+	};
+}
+
+/** The checkpoint rows read. */
+export function normalizeCheckpointList(
+	value: unknown,
+): GeneratedCheckpointListOutputBody {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	return {
+		checkpoints: rd
+			.array(body.checkpoints)
+			.map((row) => normalizeCheckpointRow(rd, row)),
+		revision: rd.string(body.revision),
+	};
+}
+
+/** The evaluation-summary read: kind tables of row identities and configs.
+ * Config payloads are checked as JSON; their per-kind semantics stay with
+ * the evaluation config parsers, as in the result-table normalizer. */
+export function normalizeEvaluationSummary(
+	value: unknown,
+): GeneratedEvaluationSummaryOutputBody {
+	const rd = makeReaders(SAVED_MODEL_ERROR);
+	const body = rd.record(value);
+	const tables = rd.record(body.evaluations);
+	const evaluations = {} as GeneratedEvaluationTables;
+	const out = evaluations as unknown as Record<string, unknown>;
+	for (const kind of EVALUATION_KINDS) {
+		const table = tables[kind];
+		out[kind] =
+			table === null || table === undefined
+				? []
+				: rd.array(table).map((item) => {
+						const entry = rd.record(item);
+						return {
+							instanceId: rd.string(entry.instanceId),
+							name: rd.string(entry.name),
+							enabled: rd.boolean(entry.enabled),
+							config: asJsonValue(entry.config, "evaluation config"),
+						};
+					});
+	}
+	return {
+		evaluations,
+		revision: rd.string(body.revision),
+	};
+}
+
+function normalizeSpendingByCard(
+	rd: Readers,
+	value: unknown,
+): GeneratedSpendingActivity["byCard"][number] {
+	const card = rd.record(value);
+	return {
+		amount: rd.nullableNumber(card.amount),
+		id: rd.string(card.id),
+		name: rd.string(card.name),
+	};
+}
+
+function normalizeSpendingActivityRow(
+	rd: Readers,
+	value: unknown,
+): GeneratedSpendingActivityRow {
+	const row = rd.record(value);
+	return {
+		amount: rd.finiteNumber(row.amount),
+		amountKnown: rd.boolean(row.amountKnown),
+		category: optionalGeneratedEnum(
+			row.category,
+			SpendingActivityRowCategory,
+			"activity category",
+		),
+		categorySource: optionalGeneratedEnum(
+			row.categorySource,
+			SpendingActivityRowCategorySource,
+			"activity category source",
+		),
+		claimOccurrenceDate: rd.optionalString(row.claimOccurrenceDate),
+		date: rd.string(row.date),
+		destinations: rd.stringArray(row.destinations),
+		direction: generatedEnum(
+			row.direction,
+			SpendingActivityRowDirection,
+			"activity direction",
+		),
+		flow: generatedEnum(row.flow, SpendingActivityRowFlow, "activity flow"),
+		merchantKey: rd.optionalString(row.merchantKey),
+		name: rd.string(row.name),
+		pending: rd.boolean(row.pending),
+		scheduleId: rd.optionalString(row.scheduleId),
+		sortDate: rd.string(row.sortDate),
+		sourceAccountId: rd.nullableString(row.sourceAccountId),
+		spendingAmount: rd.finiteNumber(row.spendingAmount),
+		spendingAmountUnknown: rd.boolean(row.spendingAmountUnknown),
+		transactionId: rd.string(row.transactionId),
+	};
+}
+
+function normalizeSpendingActivity(
+	rd: Readers,
+	value: unknown,
+): GeneratedSpendingActivity {
+	const activity = rd.record(value);
+	return {
+		byCard: rd
+			.array(activity.byCard)
+			.map((card) => normalizeSpendingByCard(rd, card)),
+		cashPayments: rd
+			.array(activity.cashPayments)
+			.map((row) => normalizeSpendingActivityRow(rd, row)),
+		cashPaymentsTotal: rd.nullableNumber(activity.cashPaymentsTotal),
+		count: rd.finiteNumber(activity.count),
+		spending: rd
+			.array(activity.spending)
+			.map((row) => normalizeSpendingActivityRow(rd, row)),
+		total: rd.nullableNumber(activity.total),
+	};
+}
+
+function normalizeSpendingAllocation(
+	rd: Readers,
+	value: unknown,
+): { amount: number; transactionId: string } {
+	const allocation = rd.record(value);
+	return {
+		amount: rd.finiteNumber(allocation.amount),
+		transactionId: rd.string(allocation.transactionId),
+	};
+}
+
+/** The spending-review read behind the Safe Spending activity panels:
+ * the server-selected activity rows are checked field by field, and the
+ * group, merchant, recurring, and uncategorized tables are checked at
+ * their row spines. */
+export function normalizeSpendingReview(
+	value: unknown,
+): GeneratedSpendingReview {
+	const rd = makeReaders(SPENDING_REVIEW_ERROR);
+	const review = rd.record(value);
+	const uncategorized = rd.record(review.uncategorized);
+	return {
+		activity: normalizeSpendingActivity(rd, review.activity),
+		anchoredActivity: rd
+			.array(review.anchoredActivity)
+			.map((row) => normalizeSpendingActivityRow(rd, row)),
+		anchor: rd.string(review.anchor),
+		cashAsOf: rd.string(review.cashAsOf),
+		count: rd.finiteNumber(review.count),
+		groups: rd.array(review.groups).map((item) => {
+			const group = rd.record(item);
+			return {
+				average: rd.nullableNumber(group.average),
+				categories: rd.array(group.categories).map((entry) => {
+					const category = rd.record(entry);
+					return {
+						allocations:
+							category.allocations === undefined
+								? undefined
+								: rd
+										.array(category.allocations)
+										.map((allocation) =>
+											normalizeSpendingAllocation(rd, allocation),
+										),
+						average: rd.nullableNumber(category.average),
+						category: generatedEnum(
+							category.category,
+							SpendingCategoryCategory,
+							"spending category",
+						),
+						count: rd.finiteNumber(category.count),
+						total: rd.nullableNumber(category.total),
+						transactionIds: rd.stringArray(category.transactionIds),
+						typical: rd.nullableNumber(category.typical),
+					};
+				}),
+				count: rd.finiteNumber(group.count),
+				group: generatedEnum(group.group, SpendingGroupGroup, "spending group"),
+				needsCategoryAllocations:
+					group.needsCategoryAllocations === undefined
+						? undefined
+						: rd
+								.array(group.needsCategoryAllocations)
+								.map((allocation) =>
+									normalizeSpendingAllocation(rd, allocation),
+								),
+				needsCategoryCount: rd.finiteNumber(group.needsCategoryCount),
+				needsCategoryTotal: rd.nullableNumber(group.needsCategoryTotal),
+				needsCategoryTransactionIds: rd.stringArray(
+					group.needsCategoryTransactionIds,
+				),
+				total: rd.nullableNumber(group.total),
+				transactionIds: rd.stringArray(group.transactionIds),
+				typical: rd.nullableNumber(group.typical),
+			};
+		}),
+		merchants: rd.array(review.merchants).map((item) => {
+			const merchant = rd.record(item);
+			return {
+				count: rd.finiteNumber(merchant.count),
+				merchantKey: rd.string(merchant.merchantKey),
+				name: rd.string(merchant.name),
+				total: rd.nullableNumber(merchant.total),
+				transactionIds: rd.stringArray(merchant.transactionIds),
+			};
+		}),
+		periodEnd: rd.string(review.periodEnd),
+		periodKind: generatedEnum(
+			review.periodKind,
+			SpendingReviewPeriodKind,
+			"spending review period kind",
+		),
+		periodStart: rd.string(review.periodStart),
+		recurring: rd.array(review.recurring).map((item) => {
+			const charge = rd.record(item);
+			return {
+				category: optionalGeneratedEnum(
+					charge.category,
+					SpendingRecurringChargeCategory,
+					"recurring charge category",
+				),
+				categorySource: optionalGeneratedEnum(
+					charge.categorySource,
+					SpendingRecurringChargeCategorySource,
+					"recurring charge category source",
+				),
+				date: rd.string(charge.date),
+				name: rd.string(charge.name),
+				scheduleId: rd.string(charge.scheduleId),
+				scheduleName: rd.string(charge.scheduleName),
+				spendingAmount: rd.nullableNumber(charge.spendingAmount),
+				transactionId: rd.string(charge.transactionId),
+			};
+		}),
+		revision: rd.string(review.revision),
+		through: rd.string(review.through),
+		total: rd.nullableNumber(review.total),
+		uncategorized: {
+			allocations:
+				uncategorized.allocations === undefined
+					? undefined
+					: rd
+							.array(uncategorized.allocations)
+							.map((allocation) => normalizeSpendingAllocation(rd, allocation)),
+			average: rd.nullableNumber(uncategorized.average),
+			count: rd.finiteNumber(uncategorized.count),
+			total: rd.nullableNumber(uncategorized.total),
+			transactionIds: rd.stringArray(uncategorized.transactionIds),
+			typical: rd.nullableNumber(uncategorized.typical),
+		},
+	};
+}
+
+/** The Safe Spending summary read: period spine, selection lists, cash,
+ * paychecks, and planned-purchase summaries checked at the boundary. */
+export function normalizeSafeSpendingSummary(
+	value: unknown,
+): GeneratedSafeSpendingSummary {
+	const rd = makeReaders(SAFE_SPENDING_ERROR);
+	const summary = rd.record(value);
+	const cash = rd.record(summary.cash);
+	return {
+		candidateBillScheduleIds: rd.stringArray(summary.candidateBillScheduleIds),
+		candidateCardAccountIds: rd.stringArray(summary.candidateCardAccountIds),
+		candidateCashAccountIds: rd.stringArray(summary.candidateCashAccountIds),
+		candidateIncomeScheduleIds: rd.stringArray(
+			summary.candidateIncomeScheduleIds,
+		),
+		cash: {
+			available: rd.nullableNumber(cash.available),
+			dueBeforeNextPaycheck: rd.nullableNumber(cash.dueBeforeNextPaycheck),
+			dueItems: rd.array(cash.dueItems).map((item) => {
+				const due = rd.record(item);
+				return {
+					amount: rd.nullableNumber(due.amount),
+					billId: rd.optionalString(due.billId),
+					cardAccountId: rd.optionalString(due.cardAccountId),
+					date: rd.string(due.date),
+					kind: generatedEnum(
+						due.kind,
+						SafeSpendingDueItemKind,
+						"due item kind",
+					),
+					name: rd.optionalString(due.name),
+					purchaseId: rd.optionalString(due.purchaseId),
+				};
+			}),
+			paycheckToday: rd.nullableNumber(cash.paycheckToday),
+			spare: rd.nullableNumber(cash.spare),
+		},
+		cashAsOf: rd.string(summary.cashAsOf),
+		effectiveBillScheduleIds: rd.stringArray(summary.effectiveBillScheduleIds),
+		effectiveCardAccountIds: rd.stringArray(summary.effectiveCardAccountIds),
+		effectiveCashAccountIds: rd.stringArray(summary.effectiveCashAccountIds),
+		effectiveIncomeScheduleIds: rd.stringArray(
+			summary.effectiveIncomeScheduleIds,
+		),
+		forecastCashRoom: rd.nullableNumber(summary.forecastCashRoom),
+		nextPaycheck: rd.nullableString(summary.nextPaycheck),
+		paychecks: rd.array(summary.paychecks).map((item) => {
+			const paycheck = rd.record(item);
+			return {
+				amount: rd.nullableNumber(paycheck.amount),
+				bills: rd.array(paycheck.bills).map((bill) => {
+					const entry = rd.record(bill);
+					return {
+						amount: rd.nullableNumber(entry.amount),
+						date: rd.string(entry.date),
+						id: rd.string(entry.id),
+						name: rd.string(entry.name),
+						scheduleId: rd.nullableString(entry.scheduleId),
+						status: generatedEnum(
+							entry.status,
+							SafeSpendingBillStatus,
+							"paycheck bill status",
+						),
+						transactionId: rd.nullableString(entry.transactionId),
+					};
+				}),
+				billsPaid: rd.nullableNumber(paycheck.billsPaid),
+				billsScheduled: rd.nullableNumber(paycheck.billsScheduled),
+				cashLow: rd.nullableNumber(paycheck.cashLow),
+				date: rd.string(paycheck.date),
+				left: rd.nullableNumber(paycheck.left),
+				purchases: rd.array(paycheck.purchases).map((draw) => {
+					const entry = rd.record(draw);
+					return {
+						amount: rd.finiteNumber(entry.amount),
+						kind: generatedEnum(
+							entry.kind,
+							PlannedPurchaseDrawKind,
+							"planned purchase draw kind",
+						),
+						purchaseId: rd.string(entry.purchaseId),
+					};
+				}),
+				purchasesTotal: rd.nullableNumber(paycheck.purchasesTotal),
+				received: rd.boolean(paycheck.received),
+				savingsGoal: rd.finiteNumber(paycheck.savingsGoal),
+				statements: rd.array(paycheck.statements).map((statement) => {
+					const entry = rd.record(statement);
+					return {
+						amount: rd.nullableNumber(entry.amount),
+						cardAccountId: rd.string(entry.cardAccountId),
+						close: rd.string(entry.close),
+						kind: generatedEnum(
+							entry.kind,
+							SafeSpendingPaycheckStatementKind,
+							"paycheck statement kind",
+						),
+						outstanding: rd.nullableNumber(entry.outstanding),
+						start: rd.string(entry.start),
+					};
+				}),
+			};
+		}),
+		periodStart: rd.string(summary.periodStart),
+		plannedPurchases: rd.array(summary.plannedPurchases).map((item) => {
+			const purchase = rd.record(item);
+			return {
+				buyDate: rd.nullableString(purchase.buyDate),
+				paycheckDate: rd.nullableString(purchase.paycheckDate),
+				purchaseId: rd.string(purchase.purchaseId),
+				reason: rd.nullableString(purchase.reason),
+				savedByHorizon: rd.nullableNumber(purchase.savedByHorizon),
+				status: generatedEnum(
+					purchase.status,
+					PlannedPurchaseSummaryStatus,
+					"planned purchase summary status",
+				),
+			};
+		}),
+		reasons: rd.stringArray(summary.reasons),
+		shownPaychecks: rd.stringArray(summary.shownPaychecks),
+	};
+}
+
 // Generated responses are parsed JSON, but the generated types widen JSON to
 // `unknown`. These readers check each value before handing it to the UI, so
 // no unchecked assertion is needed to cross back to the client view.
@@ -1036,6 +1863,15 @@ function generatedEnum<T extends Record<string, string>>(
 	)
 		return value as T[keyof T];
 	throw new Error(`The server returned an invalid ${field}.`);
+}
+
+function optionalGeneratedEnum<T extends Record<string, string>>(
+	value: unknown,
+	values: T,
+	field: string,
+): T[keyof T] | undefined {
+	if (value === undefined) return undefined;
+	return generatedEnum(value, values, field);
 }
 
 function diagnosticIds(value: unknown): string[] | undefined {
