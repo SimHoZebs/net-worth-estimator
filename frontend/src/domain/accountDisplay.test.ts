@@ -7,6 +7,7 @@ import {
 	canChooseDisplayBasis,
 	componentIds,
 	displayBalance,
+	displayIdMap,
 	effectiveDisplayBasis,
 	isGroupedDisplay,
 	isManagedLoanSchedule,
@@ -98,6 +99,26 @@ describe("visible accounts", () => {
 		expect(grouped[1]).toBe(raw[2]);
 		expect(raw[0]!.balance).toBe(-1000);
 		expect(componentIds(grouped[0]!)).toEqual(["p", "i"]);
+	});
+	it("maps component ids to their display account, first claim winning", () => {
+		const grouped = toDisplayAccounts(fixture());
+		const map = displayIdMap(grouped);
+		expect(map.get("p")).toBe("p");
+		expect(map.get("i")).toBe("p");
+		expect(map.get("unrelated-interest")).toBe("unrelated-interest");
+		expect(map.has("missing")).toBe(false);
+		const first = passthrough("first", 100);
+		first.display!.components = [
+			{ accountId: "shared", role: "primary" },
+			{ accountId: "first", role: "primary" },
+		];
+		const second = passthrough("second", 100);
+		second.display!.components = [
+			{ accountId: "shared", role: "primary" },
+			{ accountId: "second", role: "primary" },
+		];
+		expect(displayIdMap([first, second]).get("shared")).toBe("first");
+		expect(displayIdMap([second, first]).get("shared")).toBe("second");
 	});
 	it("aggregates sync ownership across grouped components", () => {
 		const raw = fixture();
@@ -421,7 +442,7 @@ describe("visible accounts", () => {
 				toId: "i",
 				recognizedBusinessKey: "spotify",
 			} as Parameters<typeof toDisplayTransaction>[0],
-			accounts,
+			displayIdMap(accounts),
 		);
 		expect(row.toId).toBe("p");
 		expect(row.recognizedBusinessKey).toBe("spotify");
@@ -440,7 +461,7 @@ describe("visible accounts", () => {
 				fromId: "checking",
 				toId: "i",
 			} as Parameters<typeof toDisplayTransaction>[0],
-			accounts,
+			displayIdMap(accounts),
 		);
 		expect("readOnly" in row).toBe(false);
 		// A 1:1 passthrough display manages nothing, even with schedule ids.

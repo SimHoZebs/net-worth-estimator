@@ -37,6 +37,7 @@ import {
 	stochasticQueryKey,
 } from "./serverQuery.ts";
 import { dismissKey, notifyError } from "./notifications.ts";
+import { assertCurrentScope } from "./scopedState.ts";
 import {
 	normalizedEvaluations,
 	type ProjectionRows,
@@ -366,10 +367,10 @@ function useProjectionSource(enabled: boolean): {
 			checkpoints,
 			evaluations,
 		].find((row) => row.error)?.error ?? null;
-	// Memoized on the six row-query data values and the scope: the source
-	// object keeps its identity across renders until the server rows change,
-	// so downstream projection keys and mapped results stay stable.
-	const memoizedSource = useMemo<ProjectionSource | null>(() => {
+	// The React Compiler memoizes this source on the six row-query data
+	// values and the scope, so it keeps its identity across renders until
+	// the server rows change and downstream projection keys stay stable.
+	const memoizedSource: ProjectionSource | null = (() => {
 		if (!scoped.active) return null;
 		if (status.error) return null;
 		if (status.data?.hasModel !== true) return null;
@@ -399,19 +400,7 @@ function useProjectionSource(enabled: boolean): {
 			checkpoints: checkpointsData.checkpoints,
 			evaluations: normalizedEvaluations(summaryData.evaluations),
 		};
-	}, [
-		scoped.active,
-		scoped.modelKey,
-		status.error,
-		status.data,
-		rowError,
-		balances.data,
-		transactions.data,
-		schedules.data,
-		purchases.data,
-		checkpoints.data,
-		evaluations.data,
-	]);
+	})();
 	if (!scoped.active)
 		return { source: null, hasModel: false, pending: false, error: null };
 	if (status.error)
@@ -471,7 +460,7 @@ function stochasticProjectionOptions({
 			const scope = getUserScope();
 			const assertCurrent = () => {
 				signal.throwIfAborted();
-				if (getUserScope() !== scope) throw new UserScopeError();
+				assertCurrentScope(scope);
 			};
 			try {
 				const response = await requestStochasticProjection(request, {
@@ -535,6 +524,10 @@ export function useRemoteProjection({
 	const baseSource = scope.status === "ready" ? rowSource.source : null;
 	const hasModel = rowSource.hasModel;
 	const activeSource = baseSource;
+	// Manual memos stay in this hook only: the React Compiler bails on it
+	// (the queryClient ref assignment below reads a ref during render), so
+	// it cannot memoize these values itself. The projection source hook
+	// above compiles cleanly and needs no manual memo.
 	const baseKey = useMemo(
 		() => (baseSource ? baseSource.modelKey : "pending"),
 		[baseSource],
@@ -603,6 +596,9 @@ export function useRemoteProjection({
 				notifyDeterministicError(queryKey, cause);
 				throw cause;
 			}
+			// Mapping is further work after fetching: a retired scope drops
+			// the result here instead of mapping it for the old key.
+			assertCurrentScope(scope);
 			let projection: Projection;
 			try {
 				projection = projectionResultToLocal(result, current, horizonYears);

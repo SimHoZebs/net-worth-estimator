@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { useUserScope } from "./useUserScope.ts";
 import {
@@ -16,6 +15,7 @@ import {
 	updateMemberRole,
 	type GroupRole,
 } from "@/pages/groupsApi.ts";
+import { assertCurrentScope, scopedQueryFn } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { refreshSharingViews, sharingPolicyKey } from "./sharing.ts";
 
@@ -35,22 +35,16 @@ export const groupDetailKey = (groupId: string, scope = getUserScope()) =>
 export const groupInvitesKey = (groupId: string, scope = getUserScope()) =>
 	["user-resources", scope.key, "group-invites", groupId] as const;
 
-function currentScope(scope: ReturnType<typeof getUserScope>) {
-	if (scope !== getUserScope() || scope.status !== "ready")
-		throw new UserScopeError();
-}
-
 export function useGroups() {
 	const scope = useUserScope();
 	return useQuery(
 		{
 			queryKey: groupsKey(scope),
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => {
-				const result = await listGroups(signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => listGroups(signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -62,11 +56,10 @@ export function useGroupDetail(groupId: string | null) {
 		{
 			queryKey: groupDetailKey(groupId ?? "none", scope),
 			enabled: scope.status === "ready" && groupId != null,
-			queryFn: async ({ signal }) => {
-				const result = await getGroup(groupId as string, signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => getGroup(groupId as string, signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -83,11 +76,10 @@ export function useGroupInvites(
 		{
 			queryKey: groupInvitesKey(groupId ?? "none", scope),
 			enabled: scope.status === "ready" && groupId != null && canManage,
-			queryFn: async ({ signal }) => {
-				const result = await listInvites(groupId as string, signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => listInvites(groupId as string, signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -127,9 +119,9 @@ export function useCreateGroup() {
 			mutationKey: ["group-write", scope.key, "create"],
 			retry: false,
 			mutationFn: async (name: string) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await createGroup(name);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {
@@ -148,9 +140,9 @@ export function useJoinGroup() {
 			mutationKey: ["group-write", scope.key, "join"],
 			retry: false,
 			mutationFn: async (code: string) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await acceptInvite(code);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async (group) => {
@@ -170,9 +162,9 @@ export function useLeaveGroup() {
 			mutationKey: ["group-write", scope.key, "leave"],
 			retry: false,
 			mutationFn: async (groupId: string) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await leaveGroup(groupId);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return groupId;
 			},
 			onSuccess: async (groupId) => {
@@ -196,9 +188,9 @@ export function useDeleteGroup() {
 			mutationKey: ["group-write", scope.key, "delete"],
 			retry: false,
 			mutationFn: async (groupId: string) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await deleteGroup(groupId);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return groupId;
 			},
 			onSuccess: async (groupId) => {
@@ -230,9 +222,9 @@ export function useUpdateMemberRole() {
 				accountId: string;
 				role: GroupRole;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await updateMemberRole(groupId, accountId, role);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return groupId;
 			},
 			onSuccess: async (groupId) => {
@@ -259,9 +251,9 @@ export function useRemoveMember() {
 				groupId: string;
 				accountId: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await removeMember(groupId, accountId);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return groupId;
 			},
 			onSuccess: async (groupId) => {
@@ -282,9 +274,9 @@ export function useCreateInvite() {
 			mutationKey: ["group-write", scope.key, "invite-create"],
 			retry: false,
 			mutationFn: async (groupId: string) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await createInvite(groupId);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return { groupId, ...result };
 			},
 			onSuccess: async ({ groupId }) => {
@@ -309,9 +301,9 @@ export function useRevokeInvite() {
 				groupId: string;
 				inviteId: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await revokeInvite(groupId, inviteId);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return groupId;
 			},
 			onSuccess: async (groupId) => {

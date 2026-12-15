@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { useUserScope } from "./useUserScope.ts";
 import {
@@ -17,6 +16,7 @@ import {
 	setSharingPolicy,
 	type SharingPolicyInput,
 } from "@/pages/sharingApi.ts";
+import { assertCurrentScope, scopedQueryFn } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 
 /**
@@ -38,22 +38,16 @@ export const cardTotalSharesKey = (groupId: string, scope = getUserScope()) =>
 export const sharedCardTotalsKey = (scope = getUserScope()) =>
 	["user-resources", scope.key, "shared-card-totals"] as const;
 
-function currentScope(scope: ReturnType<typeof getUserScope>) {
-	if (scope !== getUserScope() || scope.status !== "ready")
-		throw new UserScopeError();
-}
-
 export function useSharingPolicy(groupId: string | null) {
 	const scope = useUserScope();
 	return useQuery(
 		{
 			queryKey: sharingPolicyKey(groupId ?? "none", scope),
 			enabled: scope.status === "ready" && groupId != null,
-			queryFn: async ({ signal }) => {
-				const result = await getSharingPolicy(groupId as string, signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => getSharingPolicy(groupId as string, signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -80,15 +74,15 @@ export function useSharingPreview(
 				groupId != null &&
 				input != null &&
 				input.accountIds.length > 0,
-			queryFn: async ({ signal }) => {
-				const result = await previewSharingPolicy(
-					groupId as string,
-					input as Omit<SharingPolicyInput, "enabled">,
-					signal,
-				);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					previewSharingPolicy(
+						groupId as string,
+						input as Omit<SharingPolicyInput, "enabled">,
+						signal,
+					),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -100,11 +94,10 @@ export function useSharingGrants() {
 		{
 			queryKey: sharingGrantsKey(scope),
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => {
-				const result = await listSharingGrants(signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => listSharingGrants(signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -130,11 +123,10 @@ export function useCardTotalShares(groupId: string | null) {
 		{
 			queryKey: cardTotalSharesKey(groupId ?? "none", scope),
 			enabled: scope.status === "ready" && groupId != null,
-			queryFn: async ({ signal }) => {
-				const result = await listCardTotalShares(groupId as string, signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => listCardTotalShares(groupId as string, signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -146,11 +138,10 @@ export function useSharedCardTotals() {
 		{
 			queryKey: sharedCardTotalsKey(scope),
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => {
-				const result = await listSharedCardTotals(signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => listSharedCardTotals(signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -237,9 +228,9 @@ export function useSetSharingPolicy() {
 				groupId: string;
 				input: SharingPolicyInput;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await setSharingPolicy(groupId, input);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return { groupId, policy: result };
 			},
 			onSuccess: async ({ groupId }) => {
@@ -266,14 +257,14 @@ export function useGrantSharedTransaction() {
 				audienceId: string;
 				requestId?: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await grantSharedTransaction(
 					transactionId,
 					"group",
 					audienceId,
 					requestId,
 				);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {
@@ -302,14 +293,14 @@ export function useRevokeSharedTransaction() {
 				audienceId: string;
 				requestId?: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await revokeSharedTransaction(
 					transactionId,
 					audienceType,
 					audienceId,
 					requestId,
 				);
-				currentScope(scope);
+				assertCurrentScope(scope);
 			},
 			onSuccess: async () => {
 				await refreshSharingViews(scope);
@@ -337,14 +328,14 @@ export function useExcludeSharedTransaction() {
 				audienceId: string;
 				requestId?: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await excludeSharedTransaction(
 					transactionId,
 					audienceType,
 					audienceId,
 					requestId,
 				);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {
@@ -369,9 +360,9 @@ export function useCreateCardTotalShare() {
 				groupId: string;
 				accountId: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await createCardTotalShare(groupId, accountId);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return { groupId, share: result };
 			},
 			onSuccess: async ({ groupId }) => {
@@ -396,9 +387,9 @@ export function useRevokeCardTotalShare() {
 				groupId: string;
 				shareId: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await revokeCardTotalShare(groupId, shareId);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return { groupId, shareId };
 			},
 			onSuccess: async ({ groupId }) => {
@@ -427,14 +418,14 @@ export function useRemoveSharedExclusion() {
 				audienceId: string;
 				requestId?: string;
 			}) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				await removeSharedExclusion(
 					transactionId,
 					audienceType,
 					audienceId,
 					requestId,
 				);
-				currentScope(scope);
+				assertCurrentScope(scope);
 			},
 			onSuccess: async () => {
 				await refreshSharingViews(scope);

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+	displayIdMap,
 	toDisplayAccounts,
 	toDisplayTransaction,
 } from "../domain/accountDisplay.ts";
@@ -46,17 +47,19 @@ import {
  * render.
  */
 
-/** One balance-query owner with its saved display-account derivation. */
+/** One balance-query owner with its saved display-account derivation. The
+ * component-to-display id map is built in the same memo as the accounts, so
+ * row mapping reads it instead of rebuilding or rescanning per row. */
 export function useSavedAccountsQuery() {
 	const query = useAccountBalances();
-	const accounts = useMemo(
-		() =>
-			query.data
-				? toDisplayAccounts(query.data.accounts.map(balanceRowToDisplay))
-				: null,
-		[query.data],
-	);
-	return { query, accounts };
+	const derived = useMemo(() => {
+		if (!query.data) return { accounts: null, displayIds: null } as const;
+		const accounts = toDisplayAccounts(
+			query.data.accounts.map(balanceRowToDisplay),
+		);
+		return { accounts, displayIds: displayIdMap(accounts) } as const;
+	}, [query.data]);
+	return { query, accounts: derived.accounts, displayIds: derived.displayIds };
 }
 
 /** Saved balance rows as display accounts. */
@@ -64,20 +67,31 @@ export function useSavedAccounts(): Account[] | null {
 	return useSavedAccountsQuery().accounts;
 }
 
-/** Saved transaction query rows mapped with an already-owned account list. */
-export function useSavedTransactionsForAccounts(
-	accounts: Account[] | null,
+function useMappedSavedTransactions(
+	displayIds: ReadonlyMap<string, string> | null,
 ): Transaction[] | null {
 	const list = useTransactions().data;
 	return useMemo(
 		() =>
 			list
 				? list.transactions.map((row) =>
-						toDisplayTransaction(transactionToDisplay(row), accounts ?? []),
+						toDisplayTransaction(
+							transactionToDisplay(row),
+							displayIds ?? new Map<string, string>(),
+						),
 					)
 				: null,
-		[list, accounts],
+		[list, displayIds],
 	);
+}
+
+/** Saved transaction query rows mapped with an already-owned account list.
+ * The display id map is built once for the list, not scanned per row. */
+export function useSavedTransactionsForAccounts(
+	accounts: Account[] | null,
+): Transaction[] | null {
+	const displayIds = useMemo(() => displayIdMap(accounts ?? []), [accounts]);
+	return useMappedSavedTransactions(displayIds);
 }
 
 /**
@@ -86,22 +100,22 @@ export function useSavedTransactionsForAccounts(
  * re-wrapping savedState rows at call sites.
  */
 export function useSavedScheduleTransactions(): Transaction[] | null {
-	const accounts = useSavedAccounts();
+	const { accounts, displayIds } = useSavedAccountsQuery();
 	const rules = useSavedSchedules();
 	return useMemo(
 		() =>
-			rules === null || accounts === null
+			rules === null || accounts === null || displayIds === null
 				? null
 				: rules.map((rule) =>
-						toDisplayTransaction(scheduleToDisplay(rule), accounts),
+						toDisplayTransaction(scheduleToDisplay(rule), displayIds),
 					),
-		[rules, accounts],
+		[rules, accounts, displayIds],
 	);
 }
 
 /** Saved transaction query rows as display transactions. */
 export function useSavedTransactions(): Transaction[] | null {
-	return useSavedTransactionsForAccounts(useSavedAccounts());
+	return useMappedSavedTransactions(useSavedAccountsQuery().displayIds);
 }
 
 /**

@@ -13,7 +13,7 @@ import type {
 	ReceiptOutputBody,
 	ReceiptDetails,
 } from "@/api/generated/model/index.ts";
-import { UserScopeError } from "@/api/scopedRequest.ts";
+import { assertCurrentScope, scopedQueryFn } from "./scopedState.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { userResourceKey } from "./workspaceResources.ts";
@@ -32,8 +32,11 @@ export function useReceipts(transactionId: string, enabled: boolean) {
 		{
 			queryKey: receiptCollectionKey(transactionId, scope),
 			enabled: enabled && scope.status === "ready",
-			queryFn: async ({ signal }) =>
-				(await listReceipts(transactionId, { signal })).data,
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(await listReceipts(transactionId, { signal })).data,
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -45,7 +48,10 @@ export function useReceipt(id: string) {
 		{
 			queryKey: receiptDetailKey(id, scope),
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => (await getReceipt(id, { signal })).data,
+			queryFn: scopedQueryFn<ReceiptOutputBody>({
+				scope,
+				fetch: async (signal) => (await getReceipt(id, { signal })).data,
+			}),
 			refetchInterval: (query) =>
 				query.state.data?.receipt.status === "extracting" ? 1500 : false,
 		},
@@ -62,8 +68,11 @@ export function useReceiptImage(id: string, digest: string) {
 			// Images are immutable per digest: a replacement mints a new
 			// digest and key, so one cached result per key never goes stale.
 			staleTime: Infinity,
-			queryFn: async ({ signal }) =>
-				(await getReceiptImage(id, undefined, { signal })).data,
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(await getReceiptImage(id, undefined, { signal })).data,
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -80,10 +89,9 @@ function useReceiptWrite<T>(
 			mutationKey: ["receipt-write", scope.key, transactionId],
 			retry: false,
 			mutationFn: async (input: T) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				const result = await perform(input);
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async (result) => {

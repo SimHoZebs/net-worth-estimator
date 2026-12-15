@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { listAnalysisFindings } from "@/api/generated/endpoints.ts";
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
-import { UserScopeError } from "@/api/scopedRequest.ts";
-import { getUserScope } from "@/auth/resourceScope.ts";
+import { assertCurrentScope } from "./scopedState.ts";
 import { analysisFindingsKey } from "./analyses.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useUserScope } from "./useUserScope.ts";
@@ -41,7 +40,7 @@ export function useAnalysisFindingsFeed({
 							{ signal },
 						)
 					).data;
-					if (scope !== getUserScope()) throw new UserScopeError();
+					assertCurrentScope(scope, signal);
 					findings.push(...(result.findings ?? []));
 					cursor = result.nextCursor ?? "";
 				} while (cursor);

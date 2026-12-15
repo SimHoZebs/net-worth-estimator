@@ -157,6 +157,9 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 		return nil, err
 	}
 	result := *base
+	if err := s.applyStoredFundingIconKinds(&result); err != nil {
+		return nil, err
+	}
 
 	// Re-check the state before publishing: a concurrent model write wins.
 	currentState, err := s.store.GetProjectionState()
@@ -456,6 +459,9 @@ func (s *handler) readDeterministic(model *types.FinancialModel, settings *types
 	})
 	result := domain.RenderProjectionResult(rows, events, *model, initialBalances, types.IsoDate(state.ProjectionStart))
 	result.Evaluations = tables
+	if err := s.applyStoredFundingIconKinds(result); err != nil {
+		return nil, false, err
+	}
 	return result, true, nil
 }
 

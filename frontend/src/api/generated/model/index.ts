@@ -153,6 +153,7 @@ export * from './flowTotals.ts';
 export * from './flowUnmatchedEvent.ts';
 export * from './fundingGapEvidence.ts';
 export * from './fundingGapLedgerEntry.ts';
+export * from './fundingGapLedgerEntryIconKind.ts';
 export * from './getGroupFeedParams.ts';
 export * from './getReceiptImageParams.ts';
 export * from './getSpendingReviewParams.ts';

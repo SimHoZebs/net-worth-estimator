@@ -1,5 +1,5 @@
 import { shiftDate } from "./format.ts";
-import { displayAccountId, isGroupedDisplay } from "./accountDisplay.ts";
+import { displayIdMap, isGroupedDisplay } from "./accountDisplay.ts";
 import {
 	destinationIdsOf,
 	isHistoricalTransaction,
@@ -97,8 +97,9 @@ export function accountTransactions({
 	projection?: Projection | null;
 }): AccountTransaction[] {
 	if (accounts.some((a) => isGroupedDisplay(a))) {
+		const displayIds = displayIdMap(accounts);
 		const resolve = (id: string | null) =>
-			id ? displayAccountId(accounts, id) : null;
+			id ? (displayIds.get(id) ?? id) : null;
 		transactions = transactions.map((t) => ({
 			...t,
 			fromId: resolve(t.fromId),
@@ -111,7 +112,7 @@ export function accountTransactions({
 				transactions: projection.transactions.map((t) => {
 					const deltas = new Map<string, number>();
 					for (const d of t.accountDeltas) {
-						const id = displayAccountId(accounts, d.accountId);
+						const id = displayIds.get(d.accountId) ?? d.accountId;
 						deltas.set(id, (deltas.get(id) ?? 0) + d.delta);
 					}
 					return {

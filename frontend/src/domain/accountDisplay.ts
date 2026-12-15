@@ -182,21 +182,34 @@ export function displayBalance(
 	);
 }
 
-export function displayAccountId(accounts: Account[], id: string): string {
-	return accounts.find((a) => componentIds(a).includes(id))?.id ?? id;
+/**
+ * Component id to display id for every account, built once so mapping many
+ * rows is a lookup per endpoint instead of a scan per row. The first account
+ * claiming a component wins.
+ */
+export function displayIdMap(
+	accounts: readonly Account[],
+): Map<string, string> {
+	const map = new Map<string, string>();
+	for (const account of accounts) {
+		for (const id of componentIds(account)) {
+			if (!map.has(id)) map.set(id, account.id);
+		}
+	}
+	return map;
 }
 
 export function toDisplayTransaction(
 	transaction: Transaction,
-	accounts: Account[],
+	displayIds: ReadonlyMap<string, string>,
 ): Transaction {
 	return {
 		...transaction,
 		fromId: transaction.fromId
-			? displayAccountId(accounts, transaction.fromId)
+			? (displayIds.get(transaction.fromId) ?? transaction.fromId)
 			: null,
 		toId: transaction.toId
-			? displayAccountId(accounts, transaction.toId)
+			? (displayIds.get(transaction.toId) ?? transaction.toId)
 			: null,
 	};
 }

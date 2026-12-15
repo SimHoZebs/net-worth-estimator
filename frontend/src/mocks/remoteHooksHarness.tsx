@@ -32,7 +32,7 @@ import {
 	userResourceKey,
 } from "../state/workspaceResources.ts";
 import {
-	importServerModel,
+	activateConstructedModel,
 	useWorkspaceSaving,
 	useWorkspaceWriteError,
 } from "../state/workspaceWrites.ts";
@@ -81,7 +81,8 @@ export function useRemoteWorkspace() {
 		authRequired:
 			mutationError instanceof ApiHttpError && mutationError.status === 401,
 		retry: () => reloadWorkspace(),
-		importServerModel: (next: FinancialModel) => importServerModel(next),
+		activateConstructedModel: (next: FinancialModel) =>
+			activateConstructedModel(next),
 		refreshPresets: async () => {
 			await serverQueryClient().invalidateQueries({
 				queryKey: userResourceKey("presets"),

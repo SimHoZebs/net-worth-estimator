@@ -111,6 +111,13 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 		links = domain.TransferLinkPairs(storedLinks)
 	}
 	_, result, err := domain.ProjectCore(model, &input.Body.Settings, input.Body.Overrides, nil, links, true)
+	if err == nil && savedProjectionEligible(input.Body.Model, input.Body.Overrides) {
+		if iconErr := s.applyStoredFundingIconKinds(result); iconErr != nil {
+			output := &deterministicOutput{Status: http.StatusInternalServerError}
+			output.Body.Error = iconErr.Error()
+			return output, nil
+		}
+	}
 	// huma writes Status verbatim; leaving it zero panics the writer.
 	output := &deterministicOutput{Status: http.StatusOK}
 	if err != nil {

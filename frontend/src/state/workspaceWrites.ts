@@ -247,7 +247,13 @@ export function useWorkspaceWriteError(kind: "model" | "presets" = "model") {
 	return errors.at(-1) ?? null;
 }
 
-export async function importServerModel(
+/**
+ * Activate a constructed model on a server that holds none yet: uploads it
+ * through the model import action and refreshes the server status. This is
+ * the recovery path only; replacing a loaded model goes through the
+ * reviewed import in Configs.
+ */
+export async function activateConstructedModel(
 	model: FinancialModel,
 ): Promise<boolean> {
 	const scope = getUserScope();

@@ -7,6 +7,7 @@ import { readFlowGraph } from "../api/flows.ts";
 import { isIsoDate, todayIso } from "../domain/format.ts";
 import type { FlowWindow } from "../domain/flowWindow.ts";
 import { horizonDate } from "../domain/result.ts";
+import { scopedQueryFn } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useScopedRows } from "./useScopedRows.ts";
 
@@ -93,24 +94,27 @@ export function useFlowGraph(window: FlowWindow | null) {
 				startDate !== "" &&
 				endDate !== "" &&
 				startDate <= endDate,
-			queryFn: async ({ signal }) => {
-				if (!rowsReady)
-					throw new Error(
-						"No server financial model is available for money flows. Load or replace a model before calculating.",
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => {
+					if (!rowsReady)
+						throw new Error(
+							"No server financial model is available for money flows. Load or replace a model before calculating.",
+						);
+					const start = todayIso();
+					const response = await buildFlowGraph(
+						toGeneratedProjectionRequestBody({
+							settings: {
+								fallbackProjectionStartDate: start,
+								horizonYears: flowHorizonYears(start, endDate!),
+							},
+							range: { startDate, endDate },
+						}),
+						{ signal },
 					);
-				const start = todayIso();
-				const response = await buildFlowGraph(
-					toGeneratedProjectionRequestBody({
-						settings: {
-							fallbackProjectionStartDate: start,
-							horizonYears: flowHorizonYears(start, endDate!),
-						},
-						range: { startDate, endDate },
-					}),
-					{ signal },
-				);
-				return readFlowGraphResponse(response.data);
-			},
+					return readFlowGraphResponse(response.data);
+				},
+			}),
 			staleTime: 30_000,
 			retry: false,
 		},

@@ -56,10 +56,38 @@ export type SavedRowName =
 	| "purchases";
 
 /**
+ * Category segment for the transactions row: each row's id, category, and
+ * category source, sorted so row order never changes the key and unrelated
+ * row edits never refetch. Categories live outside the model revision, so
+ * a re-categorized row changes only this segment. Each entry is JSON, so a
+ * newline join cannot blur entry boundaries.
+ */
+function transactionCategorySegment(content: unknown): string | null {
+	if (!Array.isArray(content)) return null;
+	return content
+		.map((row) => {
+			const record = row as {
+				id?: unknown;
+				category?: unknown;
+				categorySource?: unknown;
+			} | null;
+			return JSON.stringify([
+				record?.id ?? null,
+				record?.category ?? null,
+				record?.categorySource ?? null,
+			]);
+		})
+		.sort()
+		.join("\n");
+}
+
+/**
  * Fingerprint the saved rows that identify a model in view. A server
  * revision is preferred; without one the row content is serialized.
  * Callers include one entry per selected row; unselected rows stay out
- * of the key.
+ * of the key. The transactions segment also carries the category segment:
+ * category assignments never move the model revision, so the revision
+ * alone would keep a stale projection key after a category change.
  */
 export function savedRowFingerprint(
 	rows: Partial<Record<SavedRowName, SavedRowRevision>>,
@@ -80,8 +108,14 @@ export function savedRowFingerprint(
 	for (const name of names) {
 		const row = rows[name];
 		if (!row) continue;
-		if (row.revision) parts.push(`${name}:${row.revision}`);
-		else if (options.skipMissingContent && row.content === undefined) continue;
+		if (row.revision) {
+			parts.push(`${name}:${row.revision}`);
+			if (name === "transactions") {
+				const segment = transactionCategorySegment(row.content);
+				if (segment !== null) parts.push(`transactions-categories:${segment}`);
+			}
+		} else if (options.skipMissingContent && row.content === undefined)
+			continue;
 		else parts.push(`${name}:${JSON.stringify(row.content)}`);
 	}
 	return parts.join("|");

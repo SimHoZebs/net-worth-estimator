@@ -3836,6 +3836,18 @@
 					"flow": {
 						"type": "string"
 					},
+					"iconKind": {
+						"enum": [
+							"income",
+							"housing",
+							"groceries",
+							"repair",
+							"transfer",
+							"tax",
+							"other"
+						],
+						"type": "string"
+					},
 					"id": {
 						"type": "string"
 					},
@@ -3846,7 +3858,15 @@
 						"type": "string"
 					}
 				},
-				"required": ["id", "transactionId", "date", "name", "amount", "flow"],
+				"required": [
+					"id",
+					"transactionId",
+					"date",
+					"name",
+					"amount",
+					"flow",
+					"iconKind"
+				],
 				"type": "object"
 			},
 			"GmailAuthURLOutputBody": {

@@ -1,4 +1,5 @@
 import type { FetchQueryOptions } from "@tanstack/react-query";
+import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope, type UserScope } from "@/auth/resourceScope.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 
@@ -27,14 +28,18 @@ export function userResourceKey(
 	return ["user-resources", scope.key, kind] as const;
 }
 
-/** Guard against a response fetched for a scope that is no longer current. */
+/**
+ * Guard against a response fetched for a scope that is no longer current.
+ * Throws the shared scope error so callers that stay silent for retired
+ * scopes keep recognizing it after routing through this guard.
+ */
 export function assertCurrentScope(
 	scope: UserScope,
 	signal?: AbortSignal,
 	message = RESOURCE_CHANGED,
 ): void {
 	if (scope !== getUserScope() || scope.status !== "ready" || signal?.aborted)
-		throw new Error(message);
+		throw new UserScopeError(message);
 }
 
 /**

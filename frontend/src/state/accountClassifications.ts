@@ -6,7 +6,7 @@ import {
 } from "@/api/generated/endpoints.ts";
 import type { AccountClassificationNotice } from "@/api/generated/model/accountClassificationNotice.ts";
 import type { AccountKind } from "@/api/contracts.ts";
-import { UserScopeError } from "@/api/scopedRequest.ts";
+import { assertCurrentScope, scopedQueryFn } from "./scopedState.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { persistSyncedAccountKind, syncedKindError } from "./accountKind.ts";
 import { serverQueryClient } from "./serverQuery.ts";
@@ -33,12 +33,12 @@ export function useAccountClassificationNotices() {
 		{
 			queryKey: accountClassificationNoticesKey(scope),
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => {
-				const result = (await listAccountClassificationNotices({ signal }))
-					.data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result.batches ?? [];
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(await listAccountClassificationNotices({ signal })).data.batches ??
+					[],
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -56,10 +56,9 @@ function useClassificationMutation(
 			mutationKey: ["account-classification-write", scope.key, name],
 			retry: false,
 			mutationFn: async (target: string) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				const result = await mutationFn(target);
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {
@@ -158,10 +157,9 @@ export function useSwitchAccountClassificationKind() {
 				notice: AccountClassificationNotice;
 				kind: AccountKind;
 			}) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				await switchAccountClassificationKind(notice, kind);
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 			},
 			onSuccess: async () => {
 				if (scope !== getUserScope()) return;

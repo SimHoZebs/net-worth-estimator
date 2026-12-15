@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listScheduleOccurrences } from "@/api/generated/endpoints.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { claimOccurrenceCandidates } from "../domain/ruleSchedule.ts";
+import { scopedQueryFn } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useSavedTransactions } from "./savedState.ts";
 import { useUserScope } from "./useUserScope.ts";
@@ -25,9 +26,12 @@ export function useScheduleOccurrences(scheduleId: string | null | undefined) {
 		{
 			queryKey: scheduleOccurrencesKey(scheduleId ?? "", scope),
 			enabled: Boolean(scheduleId) && scope.status === "ready",
-			queryFn: async ({ signal }) =>
-				(await listScheduleOccurrences(scheduleId!, undefined, { signal }))
-					.data,
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(await listScheduleOccurrences(scheduleId!, undefined, { signal }))
+						.data,
+			}),
 		},
 		serverQueryClient(),
 	);

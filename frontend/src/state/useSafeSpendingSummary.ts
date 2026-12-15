@@ -1,11 +1,14 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	queryOptions,
+	useQuery,
+} from "@tanstack/react-query";
 import { getSafeSpendingSummary } from "@/api/generated/endpoints.ts";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
-import type { TransactionRow } from "@/api/generated/model/transactionRow.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { nextUtcMidnight } from "@/domain/format.ts";
 import { useSafeSpendingSettings } from "./useSafeSpendingSettings.ts";
-import { userResourceKey } from "./scopedState.ts";
+import { scopedQueryFn, userResourceKey } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useScopedRows } from "./useScopedRows.ts";
 
@@ -26,49 +29,38 @@ export function stableSettingsFields(settings: SafeSpendingSettings) {
 	];
 }
 
-/** Stable fingerprint of the subscribed transaction rows' category fields,
- * collapsed to one string segment. Categories live outside the model revision,
- * so a re-categorized row changes only this part of the key and refetches
- * the summary exactly once. Sorted so row order never refetches. Each entry
- * is JSON, so a newline join cannot blur entry boundaries. */
-export function transactionCategoryFingerprint(
-	transactions:
-		| readonly Pick<TransactionRow, "id" | "category" | "categorySource">[]
-		| undefined,
-): string {
-	return (transactions ?? [])
-		.map((row) =>
-			JSON.stringify([
-				row.id,
-				row.category ?? null,
-				row.categorySource ?? null,
-			]),
-		)
-		.sort()
-		.join("\n");
-}
+type CoherentSummaryKind = "safe-spending-summary" | "spending-review";
 
 /**
- * One coherent read of the server-owned safe-spending summary. The endpoint
- * owns the date, obligations and calculation, so the key carries only the
- * model revisions, the transaction category fingerprint, and the stable
- * settings fields that can change its answer.
+ * Shared options for the server-owned safe-spending reads. The endpoint
+ * owns the date, obligations, and calculation, so the key carries only the
+ * shared saved-row identity (model revisions plus the transaction category
+ * segment, which lives outside the revision) and the stable settings
+ * fields that can change the answer.
  */
-export function safeSpendingSummaryOptions(
-	revisions: readonly (string | null | undefined)[],
-	settings: SafeSpendingSettings,
-	categories: string | readonly string[],
-	scope = getUserScope(),
-) {
-	return queryOptions({
+export function coherentSummaryOptions<T>({
+	kind,
+	modelKey,
+	settings,
+	scope,
+	fetch,
+	keepPrevious,
+}: {
+	kind: CoherentSummaryKind;
+	modelKey: string;
+	settings: SafeSpendingSettings;
+	scope: ReturnType<typeof getUserScope>;
+	fetch: (signal: AbortSignal) => Promise<T>;
+	keepPrevious?: boolean;
+}) {
+	return queryOptions<T>({
 		queryKey: [
-			...userResourceKey("safe-spending-summary", scope),
-			...revisions,
+			...userResourceKey(kind, scope),
+			modelKey,
 			...stableSettingsFields(settings),
-			typeof categories === "string" ? categories : categories.join("\n"),
 		],
-		queryFn: async ({ signal }) =>
-			(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
+		queryFn: scopedQueryFn({ scope, fetch }),
+		...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
 		staleTime: ({ state }) =>
 			nextUtcMidnight(state.dataUpdatedAt) - state.dataUpdatedAt,
 		refetchInterval: () => {
@@ -80,34 +72,85 @@ export function safeSpendingSummaryOptions(
 	});
 }
 
-const SUMMARY_ROWS = ["balances", "transactions", "schedules"] as const;
-
-export function useSafeSpendingSummary() {
-	const scoped = useScopedRows(SUMMARY_ROWS);
+/**
+ * One coherent read behind both exported hooks: the scoped rows, the
+ * settings subscription, the revision coherence check, and the UTC-midnight
+ * refetch timing live here once, parameterized by resource kind, fetcher,
+ * and the placeholder option. The shared saved-row identity in the key
+ * already carries the revisions and the transaction category segment, so a
+ * change in either re-keys to an uncached entry (pending, no stale data)
+ * instead of needing a render gate to hide the previous answer. The fetch
+ * stays disabled while revisions disagree or a settings save is in flight;
+ * a disabled query with no entry for its key reports pending on its own.
+ */
+export function useCoherentSettingsQuery<T>({
+	kind,
+	fetch,
+	keepPrevious = false,
+	enabled: callerEnabled = true,
+}: {
+	kind: CoherentSummaryKind;
+	fetch: (signal: AbortSignal) => Promise<T>;
+	keepPrevious?: boolean;
+	enabled?: boolean;
+}) {
+	const scoped = useScopedRows(COHERENT_ROWS);
 	const { scope } = scoped;
 	// The settings query cache is the saved-plus-optimistic source, so this
 	// subscription re-keys the summary on every saved or optimistic change.
 	const { saved: settings, mutating: savingSettings } =
 		useSafeSpendingSettings();
 	const revisions = scoped.revisions;
-	// The query key is the sole coherence owner: it already carries the
-	// revisions, settings fields, and category fingerprint, so a change in
-	// any of them re-keys to an uncached entry (pending, no stale data)
-	// instead of needing a render gate to hide the previous answer. The
-	// fetch stays disabled while revisions disagree or a settings save is
-	// in flight; a disabled query with no entry for its key reports
-	// pending on its own.
 	const coherent = revisions.every(
 		(revision) => revision != null && revision === revisions[0],
 	);
-	const categories = transactionCategoryFingerprint(
-		scoped.rows.transactions?.transactions,
-	);
 	return useQuery(
 		{
-			...safeSpendingSummaryOptions(revisions, settings, categories, scope),
-			enabled: scope.status === "ready" && coherent && !savingSettings,
+			...coherentSummaryOptions({
+				kind,
+				modelKey: scoped.modelKey,
+				settings,
+				scope,
+				fetch,
+				keepPrevious,
+			}),
+			enabled:
+				callerEnabled &&
+				scope.status === "ready" &&
+				coherent &&
+				!savingSettings,
 		},
 		serverQueryClient(),
 	);
+}
+
+const COHERENT_ROWS = ["balances", "transactions", "schedules"] as const;
+
+/**
+ * One coherent read of the server-owned safe-spending summary. The endpoint
+ * owns the date, obligations and calculation, so the key carries only the
+ * shared saved-row identity and the stable settings fields that can change
+ * its answer.
+ */
+export function safeSpendingSummaryOptions(
+	modelKey: string,
+	settings: SafeSpendingSettings,
+	scope = getUserScope(),
+) {
+	return coherentSummaryOptions({
+		kind: "safe-spending-summary",
+		modelKey,
+		settings,
+		scope,
+		fetch: async (signal) =>
+			(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
+	});
+}
+
+export function useSafeSpendingSummary() {
+	return useCoherentSettingsQuery({
+		kind: "safe-spending-summary",
+		fetch: async (signal) =>
+			(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
+	});
 }

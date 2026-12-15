@@ -7,9 +7,9 @@ import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { resetServerQueryCache, serverQueryClient } from "./serverQuery.ts";
 import {
 	safeSpendingSummaryOptions,
-	transactionCategoryFingerprint,
 	useSafeSpendingSummary,
 } from "./useSafeSpendingSummary.ts";
+import { savedRowFingerprint } from "./projectionSource.ts";
 import type { TransactionRow } from "@/api/generated/model/transactionRow.ts";
 import {
 	balancesQueryKey,
@@ -22,6 +22,18 @@ import {
 	defaultSafeSpendingSettings,
 	updateSettingsForScope,
 } from "./useSafeSpendingSettings.ts";
+
+/** Shared saved-row identity for the seeded empty rows at one revision. */
+function summaryModelKey(revision: string) {
+	return savedRowFingerprint(
+		{
+			balances: { revision, content: [] },
+			schedules: { revision, content: [] },
+			transactions: { revision, content: [] },
+		},
+		{ includeEvaluations: true, skipMissingContent: true },
+	);
+}
 
 beforeEach(() => {
 	acceptTestResource();
@@ -38,11 +50,7 @@ describe("safe spending summary query", () => {
 		const cache = serverQueryClient();
 		expect(
 			await cache.fetchQuery(
-				safeSpendingSummaryOptions(
-					["synthetic"],
-					defaultSafeSpendingSettings(),
-					[],
-				),
+				safeSpendingSummaryOptions("synthetic", defaultSafeSpendingSettings()),
 			),
 		).toEqual(body);
 		expect(fetcher).toHaveBeenCalledWith(
@@ -57,9 +65,8 @@ describe("safe spending summary query", () => {
 	it("keeps cached summary data while the summary refetches", async () => {
 		const revision = "synthetic";
 		const options = safeSpendingSummaryOptions(
-			[revision, revision, revision],
+			summaryModelKey(revision),
 			defaultSafeSpendingSettings(),
-			[],
 		);
 		const cache = serverQueryClient();
 		cache.setQueryData(balancesQueryKey(), {
@@ -105,9 +112,8 @@ describe("safe spending summary query", () => {
 		vi.stubGlobal("fetch", fetcher);
 		const cache = serverQueryClient();
 		const options = safeSpendingSummaryOptions(
-			["synthetic"],
+			"synthetic",
 			defaultSafeSpendingSettings(),
-			[],
 		);
 		const updatedAt = Date.parse("2026-11-17T23:59:58Z");
 		cache.setQueryData(options.queryKey, summaryFixture(), { updatedAt });
@@ -126,119 +132,119 @@ describe("safe spending summary query", () => {
 
 	it("separates summaries by model revision and selected settings", () => {
 		const current = safeSpendingSummaryOptions(
-			["revision-a"],
+			"revision-a",
 			defaultSafeSpendingSettings(),
-			[],
 		);
 		expect(current.queryKey).not.toEqual(
-			safeSpendingSummaryOptions(
-				["revision-b"],
-				defaultSafeSpendingSettings(),
-				[],
-			).queryKey,
+			safeSpendingSummaryOptions("revision-b", defaultSafeSpendingSettings())
+				.queryKey,
 		);
 		serverQueryClient().setQueryData(safeSpendingSettingsKey(), {
 			...defaultSafeSpendingSettings(),
 			cashAccountIds: ["other-cash"],
 		});
 		expect(current.queryKey).not.toEqual(
-			safeSpendingSummaryOptions(
-				["revision-a"],
-				{
-					...defaultSafeSpendingSettings(),
-					cashAccountIds: ["other-cash"],
-				},
-				[],
-			).queryKey,
+			safeSpendingSummaryOptions("revision-a", {
+				...defaultSafeSpendingSettings(),
+				cashAccountIds: ["other-cash"],
+			}).queryKey,
 		);
 	});
 
 	it("ignores id-list order when keying the summary", () => {
-		const left = safeSpendingSummaryOptions(
-			["revision-a"],
-			{
-				...defaultSafeSpendingSettings(),
-				incomeScheduleIds: ["b", "a"],
-			},
-			[],
-		);
-		const right = safeSpendingSummaryOptions(
-			["revision-a"],
-			{
-				...defaultSafeSpendingSettings(),
-				incomeScheduleIds: ["a", "b"],
-			},
-			[],
-		);
+		const left = safeSpendingSummaryOptions("revision-a", {
+			...defaultSafeSpendingSettings(),
+			incomeScheduleIds: ["b", "a"],
+		});
+		const right = safeSpendingSummaryOptions("revision-a", {
+			...defaultSafeSpendingSettings(),
+			incomeScheduleIds: ["a", "b"],
+		});
 		expect(left.queryKey).toEqual(right.queryKey);
 	});
 
-	it("separates summaries by transaction category edits, not row order", () => {
-		const settings = defaultSafeSpendingSettings();
-		const base = safeSpendingSummaryOptions(["revision-a"], settings, []);
-		const recategorized = safeSpendingSummaryOptions(
-			["revision-a"],
-			settings,
-			transactionCategoryFingerprint([
+	it("separates the shared identity by transaction category edits, not row order or renames", () => {
+		const identity = (transactions: unknown[]) =>
+			savedRowFingerprint(
 				{
-					id: "t1",
-					category: "TRAVEL",
-					categorySource: "user",
+					balances: { revision: "revision-a", content: [] },
+					schedules: { revision: "revision-a", content: [] },
+					transactions: { revision: "revision-a", content: transactions },
 				},
-			]),
-		);
-		expect(base.queryKey).not.toEqual(recategorized.queryKey);
-		const reordered = safeSpendingSummaryOptions(
-			["revision-a"],
-			settings,
-			transactionCategoryFingerprint([
-				{ id: "b" },
-				{
-					id: "a",
-					category: "FOOD_AND_DRINK_GROCERIES",
-					categorySource: "user",
-				},
-			]),
-		);
-		const reorderedAgain = safeSpendingSummaryOptions(
-			["revision-a"],
-			settings,
-			transactionCategoryFingerprint([
-				{
-					id: "a",
-					category: "FOOD_AND_DRINK_GROCERIES",
-					categorySource: "user",
-				},
-				{ id: "b" },
-			]),
-		);
-		expect(reordered.queryKey).toEqual(reorderedAgain.queryKey);
+				{ includeEvaluations: true, skipMissingContent: true },
+			);
+		const base = identity([
+			{ id: "t1", category: "FOOD_AND_DRINK", categorySource: "user" },
+		]);
+		const recategorized = identity([
+			{ id: "t1", category: "TRAVEL", categorySource: "user" },
+		]);
+		expect(base).not.toEqual(recategorized);
+		const reordered = identity([
+			{ id: "b" },
+			{
+				id: "a",
+				category: "FOOD_AND_DRINK_GROCERIES",
+				categorySource: "user",
+			},
+		]);
+		const reorderedAgain = identity([
+			{
+				id: "a",
+				category: "FOOD_AND_DRINK_GROCERIES",
+				categorySource: "user",
+			},
+			{ id: "b" },
+		]);
+		expect(reordered).toEqual(reorderedAgain);
+		const renamed = identity([
+			{
+				id: "a",
+				name: "renamed",
+				category: "FOOD_AND_DRINK_GROCERIES",
+				categorySource: "user",
+			},
+			{ id: "b" },
+		]);
+		expect(renamed).toEqual(reorderedAgain);
 	});
 
 	it.each([refreshAccounts, refreshTransactions])(
 		"reloads workspace rows without eagerly invalidating the summary",
 		async (refresh) => {
 			const summaryCalls = vi.fn();
+			const balancesCalls = vi.fn();
+			const checkpointsCalls = vi.fn();
+			const transactionsCalls = vi.fn();
+			const schedulesCalls = vi.fn();
 			const fetcher = vi.fn(async (url: unknown) => {
 				const path = String(url);
 				if (path.endsWith("/v1/safe-spending-summary")) {
 					summaryCalls();
 					return ok(summaryFixture());
 				}
-				if (path.includes("/accounts/balances"))
+				if (path.includes("/accounts/balances")) {
+					balancesCalls();
 					return ok({
 						accounts: [],
 						asOf: "2026-11-17",
 						revision: "synthetic",
 					});
-				if (path.startsWith("/v1/checkpoints"))
+				}
+				if (path.startsWith("/v1/checkpoints")) {
+					checkpointsCalls();
 					return ok({ checkpoints: [], revision: "synthetic" });
-				if (path.startsWith("/v1/schedules"))
+				}
+				if (path.startsWith("/v1/schedules")) {
+					schedulesCalls();
 					return ok({ schedules: [], revision: "synthetic" });
+				}
 				if (path.startsWith("/v1/transactions/catalog"))
 					return ok({ items: [], revision: "synthetic" });
-				if (path.startsWith("/v1/transactions"))
+				if (path.startsWith("/v1/transactions")) {
+					transactionsCalls();
 					return ok({ transactions: [], revision: "synthetic" });
+				}
 				return ok({});
 			});
 			vi.stubGlobal("fetch", fetcher);
@@ -262,20 +268,121 @@ describe("safe spending summary query", () => {
 			});
 			renderHook(() => useSafeSpendingSummary());
 			await waitFor(() => expect(summaryCalls).toHaveBeenCalledTimes(1));
+			balancesCalls.mockClear();
+			checkpointsCalls.mockClear();
+			transactionsCalls.mockClear();
+			schedulesCalls.mockClear();
 			await refresh();
 			await waitFor(() => expect(cache.isFetching()).toBe(0));
 			// Same revisions: the row reload completes without touching the
 			// summary. A revision change re-keys it for exactly one refetch.
 			expect(summaryCalls).toHaveBeenCalledTimes(1);
+			// Both helpers fetch the full revision-bearing set, because
+			// every model write moves the shared revision and the summary
+			// coherence gate compares it across all four lists.
+			expect(balancesCalls).toHaveBeenCalledTimes(1);
+			expect(transactionsCalls).toHaveBeenCalledTimes(1);
+			expect(schedulesCalls).toHaveBeenCalledTimes(1);
+			expect(checkpointsCalls).toHaveBeenCalledTimes(1);
 			expect(
 				cache.getQueryState(
 					safeSpendingSummaryOptions(
-						["synthetic", "synthetic", "synthetic"],
+						summaryModelKey("synthetic"),
 						defaultSafeSpendingSettings(),
-						[],
 					).queryKey,
 				)?.isInvalidated,
 			).not.toBe(true);
+		},
+	);
+
+	it.each([
+		["transaction save", refreshTransactions],
+		["account save", refreshAccounts],
+	] as const)(
+		"refetches the summary exactly once when an %s changes the revision",
+		async (_label, refresh) => {
+			const summaryCalls = vi.fn();
+			const fetcher = vi.fn(async (url: unknown) => {
+				const path = String(url);
+				if (path.endsWith("/v1/safe-spending-summary")) {
+					summaryCalls();
+					return ok(summaryFixture());
+				}
+				if (path.includes("/accounts/balances"))
+					return ok({
+						accounts: [],
+						asOf: "2026-11-17",
+						revision: "revision-b",
+					});
+				if (path.startsWith("/v1/checkpoints"))
+					return ok({ checkpoints: [], revision: "revision-b" });
+				if (path.startsWith("/v1/schedules"))
+					return ok({ schedules: [], revision: "revision-b" });
+				if (path.startsWith("/v1/transactions/catalog"))
+					return ok({ items: [], revision: "revision-b" });
+				if (path.startsWith("/v1/transactions"))
+					return ok({ transactions: [], revision: "revision-b" });
+				return ok({});
+			});
+			vi.stubGlobal("fetch", fetcher);
+			const cache = serverQueryClient();
+			cache.setQueryData(
+				safeSpendingSettingsKey(),
+				defaultSafeSpendingSettings(),
+			);
+			cache.setQueryData(balancesQueryKey(), {
+				accounts: [],
+				asOf: "2026-11-17",
+				revision: "revision-a",
+			});
+			cache.setQueryData([...userResourceKey("transactions"), ""], {
+				transactions: [],
+				revision: "revision-a",
+			});
+			cache.setQueryData([...userResourceKey("rules"), ""], {
+				schedules: [],
+				revision: "revision-a",
+			});
+			cache.setQueryData([...userResourceKey("checkpoints"), "", "", ""], {
+				checkpoints: [],
+				revision: "revision-a",
+			});
+			renderHook(() => useSafeSpendingSummary());
+			await waitFor(() => expect(summaryCalls).toHaveBeenCalledTimes(1));
+			// The save moves every list to the new revision. Refreshing only
+			// part of the set (transactions and schedules for a transaction
+			// save, balances and checkpoints for an account save) would
+			// leave the other lists on the old revision, the revisions
+			// would disagree, and the summary would stay pending. Both
+			// refreshes fetch the full set, so the lists agree and the
+			// summary refetches exactly once.
+			await refresh();
+			await waitFor(() => expect(summaryCalls).toHaveBeenCalledTimes(2));
+			await waitFor(() => expect(cache.isFetching()).toBe(0));
+			expect(summaryCalls).toHaveBeenCalledTimes(2);
+			expect(
+				cache.getQueryData<{ revision: string }>(balancesQueryKey())?.revision,
+			).toBe("revision-b");
+			expect(
+				cache.getQueryData<{ revision: string }>([
+					...userResourceKey("transactions"),
+					"",
+				])?.revision,
+			).toBe("revision-b");
+			expect(
+				cache.getQueryData<{ revision: string }>([
+					...userResourceKey("rules"),
+					"",
+				])?.revision,
+			).toBe("revision-b");
+			expect(
+				cache.getQueryData<{ revision: string }>([
+					...userResourceKey("checkpoints"),
+					"",
+					"",
+					"",
+				])?.revision,
+			).toBe("revision-b");
 		},
 	);
 
@@ -393,7 +500,8 @@ describe("safe spending summary query", () => {
 		renderHook(() => useSafeSpendingSummary());
 		await waitFor(() => expect(summaryCalls).toHaveBeenCalledTimes(1));
 		// A re-categorized row keeps the row revision but changes the category
-		// fingerprint, so the summary refetches exactly once for the new key.
+		// segment of the shared identity, so the summary refetches exactly
+		// once for the new key.
 		cache.setQueryData([...userResourceKey("transactions"), ""], {
 			transactions: [row("TRAVEL")],
 			revision: "synthetic",

@@ -15,7 +15,7 @@ import {
 	reloadWorkspace,
 	useServerStatus,
 } from "../state/workspaceResources.ts";
-import { importServerModel } from "../state/workspaceWrites.ts";
+import { activateConstructedModel } from "../state/workspaceWrites.ts";
 
 // Recovery body for when the server holds no model. Renders inside the
 // single workspace layout owned by ServerApp, so navigation stays
@@ -27,15 +27,7 @@ export function ServerWorkspaceRecovery() {
 	const readOnly = useUserReadOnly();
 	const retry = reloadWorkspace;
 	const { importModel } = useServerModelImport({
-		preconditions: {
-			hasWorkspace: false,
-			readOnly,
-			loading: false,
-		},
-		recover: importServerModel,
-		reload: async () => {
-			await retry();
-		},
+		recover: activateConstructedModel,
 	});
 	const { candidate, reading, readFile, clearCandidate } =
 		useFileReview<FinancialModelPreview>({

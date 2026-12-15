@@ -394,6 +394,7 @@ describe("backend API contracts", () => {
 								amount: 1,
 								date: "2026-02-01",
 								flow: "income",
+								iconKind: "income",
 								id: "e1",
 								name: "Pay",
 								transactionId: "salary",

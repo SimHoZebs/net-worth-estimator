@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { useUserScope } from "./useUserScope.ts";
 import {
@@ -9,6 +8,7 @@ import {
 	readInboxPendingCount,
 	type InboxFilter,
 } from "@/pages/inboxApi.ts";
+import { assertCurrentScope, scopedQueryFn } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 
 /**
@@ -25,22 +25,16 @@ export const inboxKey = (status: InboxFilter, scope = getUserScope()) =>
 export const inboxPendingKey = (scope = getUserScope()) =>
 	["user-resources", scope.key, "inbox", "pending-count"] as const;
 
-function currentScope(scope: ReturnType<typeof getUserScope>) {
-	if (scope !== getUserScope() || scope.status !== "ready")
-		throw new UserScopeError();
-}
-
 export function useInbox(status: InboxFilter) {
 	const scope = useUserScope();
 	return useQuery(
 		{
 			queryKey: inboxKey(status, scope),
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => {
-				const result = await listInbox(status, signal);
-				currentScope(scope);
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => listInbox(status, signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -53,11 +47,10 @@ export function useInboxPendingCount() {
 		{
 			queryKey: inboxPendingKey(scope),
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => {
-				const count = await readInboxPendingCount(signal);
-				currentScope(scope);
-				return count;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => readInboxPendingCount(signal),
+			}),
 		},
 		serverQueryClient(),
 	);
@@ -87,9 +80,9 @@ function useInboxMutation(
 			mutationKey: ["inbox-write", scope.key, name],
 			retry: false,
 			mutationFn: async (target: InboxShareTarget) => {
-				currentScope(scope);
+				assertCurrentScope(scope);
 				const result = await mutationFn(target);
-				currentScope(scope);
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {

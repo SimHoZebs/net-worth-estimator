@@ -35,7 +35,10 @@ import {
 	statusOptions,
 	userResourceKey,
 } from "../state/workspaceResources.ts";
-import { performSave, importServerModel } from "../state/workspaceWrites.ts";
+import {
+	activateConstructedModel,
+	performSave,
+} from "../state/workspaceWrites.ts";
 import {
 	resetServerQueryCache,
 	serverQueryClient,
@@ -361,9 +364,9 @@ describe("remote workspace state", () => {
 		const rendered = renderHook(() => useRemoteWorkspace());
 		await rendered.settle();
 		expect(rendered.result().serverModel).toBeNull();
-		expect(await rendered.result().importServerModel(fixtureModel())).toBe(
-			true,
-		);
+		expect(
+			await rendered.result().activateConstructedModel(fixtureModel()),
+		).toBe(true);
 		await rendered.settle();
 		expect(
 			server.calls.filter(
@@ -387,15 +390,15 @@ describe("remote workspace state", () => {
 		});
 		const rendered = renderHook(() => useRemoteWorkspace());
 		await rendered.settle();
-		expect(await rendered.result().importServerModel(modelFixture())).toBe(
-			false,
-		);
+		expect(
+			await rendered.result().activateConstructedModel(modelFixture()),
+		).toBe(false);
 		await rendered.settle();
 		expect(rendered.result().serverModel).toBeNull();
 		expect(rendered.result().error).not.toBeNull();
-		expect(await rendered.result().importServerModel(modelFixture())).toBe(
-			false,
-		);
+		expect(
+			await rendered.result().activateConstructedModel(modelFixture()),
+		).toBe(false);
 		expect(
 			server.calls.filter(
 				(call) => call.method === "POST" && call.url === "/v1/model/import",
@@ -413,7 +416,7 @@ describe("remote workspace state", () => {
 			}),
 		);
 		const rendered = renderHook(() => useRemoteWorkspace());
-		expect(await importServerModel(modelFixture())).toBe(false);
+		expect(await activateConstructedModel(modelFixture())).toBe(false);
 		expect(
 			server.calls.filter(
 				(call) => call.method === "POST" && call.url === "/v1/model/import",

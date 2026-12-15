@@ -4,6 +4,7 @@ import {
 	listTransactionStatementPaymentSuggestions,
 } from "@/api/generated/endpoints.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
+import { scopedQueryFn } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useUserScope } from "./useUserScope.ts";
 
@@ -15,9 +16,12 @@ export function useCardStatements(accountId: string) {
 	return useQuery(
 		{
 			queryKey: [...cardStatementKey(scope.key), "account", accountId],
-			queryFn: async ({ signal }) =>
-				(await listCardStatements({ accountId }, { signal })).data.statements ??
-				[],
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(await listCardStatements({ accountId }, { signal })).data
+						.statements ?? [],
+			}),
 			enabled: scope.status === "ready",
 		},
 		serverQueryClient(),
@@ -38,12 +42,15 @@ export function useStatementPaymentSuggestions(
 	return useQuery(
 		{
 			queryKey: [...cardStatementKey(scope.key), "transaction", transactionId],
-			queryFn: async ({ signal }) =>
-				(
-					await listTransactionStatementPaymentSuggestions(transactionId, {
-						signal,
-					})
-				).data,
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(
+						await listTransactionStatementPaymentSuggestions(transactionId, {
+							signal,
+						})
+					).data,
+			}),
 			enabled: enabled && scope.status === "ready",
 			retry: false,
 		},

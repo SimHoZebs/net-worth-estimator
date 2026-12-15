@@ -1,10 +1,6 @@
-import { categoryGroup } from "../domain/categories.ts";
 import { money, percent } from "../domain/format.ts";
 import { fundingLabels } from "../domain/fundingTerminology.ts";
-import type {
-	FundingGap,
-	FundingTransactionKind,
-} from "../domain/fundingGaps.ts";
+import type { FundingGap } from "../domain/fundingGaps.ts";
 import type { Evaluation } from "../domain/model.ts";
 import type { EvaluationDisplay, TransactionResult } from "../domain/result.ts";
 import { financialIndependenceDisplay } from "./financialIndependence.ts";
@@ -108,44 +104,16 @@ function reachedDateDisplay(
 	};
 }
 
-/** Category-first ledger icon kind, as the deleted derivation mapped it:
- * the saved transaction's category wins, the backend flow is the fallback. */
-function kindFor(
-	category: string | null | undefined,
-	flow: string,
-): FundingTransactionKind {
-	const group = category == null ? null : categoryGroup(category);
-	switch (group) {
-		case "INCOME":
-			return "income";
-		case "TRANSFER_IN":
-		case "TRANSFER_OUT":
-			return "transfer";
-		case "RENT_AND_UTILITIES":
-			return "housing";
-		case "FOOD_AND_DRINK":
-			return "groceries";
-		case "HOME_IMPROVEMENT":
-			return "repair";
-		case "GOVERNMENT_AND_NON_PROFIT":
-			return "tax";
-		default:
-			break;
-	}
-	if (flow === "transfer") return "transfer";
-	if (flow === "income") return "income";
-	return "other";
-}
-
 /** Present backend funding-gap evidence attached to transaction events.
  * The backend decides which events carry evidence; this only lays the
- * evidence out, scoped to the evaluation's configured transactions.
+ * evidence out, scoped to the evaluation's configured transactions. The
+ * ledger icon kind comes from the served entry itself, so it follows the
+ * server's category state instead of a client copy.
  * Evidence rounding to a zero shortfall is skipped, mirroring the old
  * frontend guard, so a fractional gap never renders as "$0.00 short". */
 function fundingGapsFromEvidence(
 	transactions: TransactionResult[],
 	transactionIds: string[] | null,
-	categoryById: Map<string, string | null>,
 ): FundingGap[] {
 	const selected = transactionIds === null ? null : new Set(transactionIds);
 	const occurrenceByKey = new Map<string, number>();
@@ -177,10 +145,7 @@ function fundingGapsFromEvidence(
 					date: entry.date,
 					name: entry.name,
 					amount: entry.amount,
-					kind: kindFor(
-						categoryById.get(entry.transactionId) ?? null,
-						entry.flow,
-					),
+					kind: entry.iconKind,
 					...(entry.counterpartAccountName
 						? { counterpartAccountName: entry.counterpartAccountName }
 						: {}),
@@ -219,16 +184,7 @@ function transactionDisplay(
 				? { fraction: completion, current: percent(completion), share: null }
 				: null,
 		transactionIds,
-		fundingGaps: fundingGapsFromEvidence(
-			context.transactions,
-			transactionIds,
-			new Map(
-				[
-					...(context.model?.transactions ?? []),
-					...(context.model?.schedules ?? []),
-				].map((item) => [item.id, item.category ?? null]),
-			),
-		),
+		fundingGaps: fundingGapsFromEvidence(context.transactions, transactionIds),
 	};
 }
 

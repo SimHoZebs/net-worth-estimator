@@ -5,6 +5,7 @@ import {
 	normalizeCurrentPosition,
 } from "../api/contracts.ts";
 import { todayIso } from "../domain/format.ts";
+import { scopedQueryFn } from "./scopedState.ts";
 import { currentPositionQueryKey } from "./serverQuery.ts";
 import { useScopedRows } from "./useScopedRows.ts";
 
@@ -34,26 +35,29 @@ export function useCurrentPosition({
 	const query = useQuery({
 		queryKey: currentPositionQueryKey(baseKey, asOfDate),
 		enabled: enabled && rowDataReady && !rowsError,
-		queryFn: async ({ signal }) => {
-			if (!rowDataReady) throw new Error("No financial model is available.");
-			// Stored-only: the server resolves the saved model. The local
-			// derivation supplies only the as-of date.
-			const response = (
-				await resolveCurrentPosition(generatedPositionRequest(asOfDate), {
-					signal,
-				})
-			).data;
-			const issues = response.issues?.filter(
-				(issue) => issue.severity === "error",
-			);
-			if (response.error || issues?.length)
-				throw new Error(
-					response.error || issues?.map((issue) => issue.message).join(" "),
+		queryFn: scopedQueryFn({
+			scope: scoped.scope,
+			fetch: async (signal) => {
+				if (!rowDataReady) throw new Error("No financial model is available.");
+				// Stored-only: the server resolves the saved model. The local
+				// derivation supplies only the as-of date.
+				const response = (
+					await resolveCurrentPosition(generatedPositionRequest(asOfDate), {
+						signal,
+					})
+				).data;
+				const issues = response.issues?.filter(
+					(issue) => issue.severity === "error",
 				);
-			if (!response.result)
-				throw new Error("The server returned no current position.");
-			return normalizeCurrentPosition(response.result);
-		},
+				if (response.error || issues?.length)
+					throw new Error(
+						response.error || issues?.map((issue) => issue.message).join(" "),
+					);
+				if (!response.result)
+					throw new Error("The server returned no current position.");
+				return normalizeCurrentPosition(response.result);
+			},
+		}),
 	});
 	return {
 		data: query.data ?? null,

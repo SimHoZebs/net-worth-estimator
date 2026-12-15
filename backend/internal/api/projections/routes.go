@@ -10,6 +10,7 @@ import (
 type handlerStore interface {
 	store.ProjectionStore
 	LoadModel() (*types.FinancialModel, error)
+	LoadTransactionCategories([]string) (map[string]types.TransactionCategory, error)
 	ListTransferLinks() ([]types.TransferLink, error)
 }
 

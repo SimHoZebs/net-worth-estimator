@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { listSettleCandidates } from "@/api/generated/endpoints.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
+import { scopedQueryFn } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useUserScope } from "./useUserScope.ts";
 
@@ -25,8 +26,11 @@ export function useSettleCandidates(
 		{
 			queryKey: settleCandidatesKey(transactionId, revision, scope),
 			enabled: enabled && scope.status === "ready",
-			queryFn: async ({ signal }) =>
-				(await listSettleCandidates(transactionId, { signal })).data,
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(await listSettleCandidates(transactionId, { signal })).data,
+			}),
 		},
 		serverQueryClient(),
 	);

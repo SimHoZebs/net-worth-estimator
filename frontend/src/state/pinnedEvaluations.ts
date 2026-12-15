@@ -5,7 +5,11 @@ import {
 } from "@/api/generated/endpoints.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { dismissKey, notifyError } from "@/state/notifications.ts";
-import { fetchScopedQuery, runScopedMutation } from "@/state/scopedState.ts";
+import {
+	assertCurrentScope,
+	fetchScopedQuery,
+	runScopedMutation,
+} from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 
@@ -21,8 +25,7 @@ function pinsOptions() {
 		queryFn: async ({ signal }: { signal: AbortSignal }) => {
 			try {
 				const data = (await getPinnedEvaluations({ signal })).data;
-				if (scope !== getUserScope())
-					throw new Error("The active resource changed.");
+				assertCurrentScope(scope, signal, "The active resource changed.");
 				dismissKey("evaluation-pins");
 				return data.instanceIds ?? [];
 			} catch (error) {
@@ -62,11 +65,9 @@ export async function togglePin(id: string): Promise<boolean> {
 		mutationFn: async () => {
 			if (cache.getQueryData(key) === undefined)
 				await cache.fetchQuery(pinsOptions());
-			if (scope !== getUserScope())
-				throw new Error("The active resource changed.");
+			assertCurrentScope(scope, undefined, "The active resource changed.");
 			await cache.cancelQueries({ queryKey: key });
-			if (scope !== getUserScope())
-				throw new Error("The active resource changed.");
+			assertCurrentScope(scope, undefined, "The active resource changed.");
 			const previous = cache.getQueryData<string[]>(key) ?? [];
 			const next = previous.includes(id)
 				? previous.filter((item) => item !== id)

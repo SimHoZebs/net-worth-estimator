@@ -441,20 +441,43 @@ export function getAccountBalances(scope = getUserScope()) {
 }
 
 /**
- * Refresh the accounts view after a save: balances and checkpoints
- * refetch. Marking the rows stale is not enough: nothing
- * refetches them until the next remount.
+ * Refetch every revision-bearing list the readers compare. Every model
+ * write moves the single shared revision, and readers that compare
+ * revisions across lists (Safe Spending, spending review, the projection)
+ * stay pending until balances, transactions, schedules, and checkpoints
+ * all agree — so both save refreshes fetch the full set through this one
+ * helper instead of drifting apart. Callers add only their extra
+ * invalidations (the transactions refresh also invalidates the catalog).
  */
-export async function refreshAccounts(): Promise<void> {
-	const scope = getUserScope();
+async function refreshRevisionLists(
+	scope: ReturnType<typeof getUserScope>,
+	extraInvalidate: readonly (readonly unknown[])[] = [],
+): Promise<void> {
 	await refreshQueries({
 		scope,
 		invalidate: [
 			userResourceKey("balances", scope),
+			userResourceKey("transactions", scope),
+			userResourceKey("rules", scope),
 			userResourceKey("checkpoints", scope),
+			...extraInvalidate,
 		],
-		fetch: [balancesOptions(scope)],
+		fetch: [
+			balancesOptions(scope),
+			transactionsOptions(scope),
+			schedulesOptions(scope),
+			checkpointsOptions(scope),
+		],
 	});
+}
+
+/**
+ * Refresh the accounts view after a save. Marking the rows stale is not
+ * enough: nothing refetches them until the next remount.
+ */
+export async function refreshAccounts(): Promise<void> {
+	const scope = getUserScope();
+	await refreshRevisionLists(scope);
 }
 
 export function useTransactions(filters: { accountId?: string } = {}) {
@@ -527,21 +550,14 @@ export async function refreshPaymentTerms(): Promise<void> {
 }
 
 /**
- * Refresh the transactions view after a save: transactions and the catalog
- * refetch. Marking the rows stale is not enough: nothing
- * refetches them until the next remount.
+ * Refresh the transactions view after a save: the full revision-bearing
+ * set refetches through the shared helper, plus the catalog invalidation.
+ * Marking the rows stale is not enough: nothing refetches them until the
+ * next remount.
  */
 export async function refreshTransactions(): Promise<void> {
 	const scope = getUserScope();
-	await refreshQueries({
-		scope,
-		invalidate: [
-			userResourceKey("transactions", scope),
-			userResourceKey("rules", scope),
-			userResourceKey("catalog", scope),
-		],
-		fetch: [transactionsOptions(scope), schedulesOptions(scope)],
-	});
+	await refreshRevisionLists(scope, [userResourceKey("catalog", scope)]);
 }
 
 export function checkpointsOptions(

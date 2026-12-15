@@ -78,10 +78,10 @@ func TestFundingGapEvidenceMatchesClientDerivation(t *testing.T) {
 	if bill.ID != "projected-bill-2026-02-06-1" {
 		t.Fatalf("bill entry id = %s", bill.ID)
 	}
-	if salary.TransactionID != "salary" || salary.Date != "2026-02-05" || salary.Name != "Salary" || salary.Amount != 500 || salary.Flow != "income" || salary.CounterpartAccountName != nil {
+	if salary.TransactionID != "salary" || salary.Date != "2026-02-05" || salary.Name != "Salary" || salary.Amount != 500 || salary.Flow != "income" || salary.IconKind != "income" || salary.CounterpartAccountName != nil {
 		t.Fatalf("salary entry = %+v", salary)
 	}
-	if bill.TransactionID != "bill" || bill.Date != "2026-02-06" || bill.Name != "Bill" || bill.Amount != -300 || bill.Flow != "expense" || bill.CounterpartAccountName != nil {
+	if bill.TransactionID != "bill" || bill.Date != "2026-02-06" || bill.Name != "Bill" || bill.Amount != -300 || bill.Flow != "expense" || bill.IconKind != "other" || bill.CounterpartAccountName != nil {
 		t.Fatalf("bill entry = %+v", bill)
 	}
 	ids := map[string]bool{}
@@ -245,5 +245,36 @@ func TestFundingGapEvidenceIncludesRecordedActuals(t *testing.T) {
 	entry := evidence.Entries[0]
 	if entry.ID != "recorded-bill" || entry.TransactionID != "bill" || entry.Date != "2026-02-05" || entry.Amount != -100 {
 		t.Fatalf("recorded entry = %+v", entry)
+	}
+}
+
+// The icon kind follows the transaction's category group (leaves resolve
+// to their group) and falls back to the served flow.
+func TestFundingLedgerIconKind(t *testing.T) {
+	cases := []struct {
+		category string
+		flow     string
+		want     string
+	}{
+		{"FOOD_AND_DRINK_GROCERIES", "expense", "groceries"},
+		{"FOOD_AND_DRINK", "expense", "groceries"},
+		{"RENT_AND_UTILITIES_PHONE", "expense", "housing"},
+		{"RENT_AND_UTILITIES", "expense", "housing"},
+		{"HOME_IMPROVEMENT", "expense", "repair"},
+		{"GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES", "expense", "tax"},
+		{"GOVERNMENT_AND_NON_PROFIT", "expense", "tax"},
+		{"TRANSFER_IN_ACCOUNT_TRANSFER", "expense", "transfer"},
+		{"TRANSFER_OUT_PAYMENTS_TO_PEOPLE", "income", "transfer"},
+		{"INCOME", "expense", "income"},
+		{"TRAVEL", "expense", "other"},
+		{"FUTURE_CATEGORY", "expense", "other"},
+		{"", "expense", "other"},
+		{"", "income", "income"},
+		{"", "transfer", "transfer"},
+	}
+	for _, tc := range cases {
+		if got := FundingLedgerIconKind(tc.category, tc.flow); got != tc.want {
+			t.Fatalf("FundingLedgerIconKind(%q, %q) = %q, want %q", tc.category, tc.flow, got, tc.want)
+		}
 	}
 }

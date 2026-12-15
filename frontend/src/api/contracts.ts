@@ -78,6 +78,7 @@ import type {
 	FinancialProfileView as GeneratedFinancialProfileView,
 	FundingGapEvidence as GeneratedFundingGapEvidence,
 	FundingGapLedgerEntry as GeneratedFundingGapLedgerEntry,
+	FundingGapLedgerEntryIconKind as GeneratedFundingGapLedgerEntryIconKind,
 	TransactionAccountDeltaWire as GeneratedTransactionAccountDelta,
 	LikelyIncome as GeneratedLikelyIncome,
 	ModelValidationIssue as GeneratedModelValidationIssue,
@@ -467,6 +468,24 @@ export type TransactionEvent = Omit<
 };
 
 export type FundingGapLedgerEntry = GeneratedFundingGapLedgerEntry;
+
+/**
+ * Runtime icon-kind values, annotated over the generated union so a kind
+ * the backend adds fails compilation here instead of being rejected at
+ * runtime by the normalizer.
+ */
+const FundingGapLedgerEntryIconKindValues: Record<
+	GeneratedFundingGapLedgerEntryIconKind,
+	GeneratedFundingGapLedgerEntryIconKind
+> = {
+	income: "income",
+	housing: "housing",
+	groceries: "groceries",
+	repair: "repair",
+	transfer: "transfer",
+	tax: "tax",
+	other: "other",
+};
 
 export type FundingGapEvidence = Omit<
 	GeneratedFundingGapEvidence,
@@ -1521,6 +1540,11 @@ function buildFundingGapEntry(value: unknown): FundingGapLedgerEntry {
 				: projectionString(entry.counterpartAccountName),
 		date: projectionString(entry.date),
 		flow: projectionString(entry.flow),
+		iconKind: generatedEnum(
+			entry.iconKind,
+			FundingGapLedgerEntryIconKindValues,
+			"funding gap icon kind",
+		),
 		id: projectionString(entry.id),
 		name: projectionString(entry.name),
 		transactionId: projectionString(entry.transactionId),

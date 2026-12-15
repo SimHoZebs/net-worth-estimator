@@ -123,6 +123,9 @@ describe("authoritative balance editing", () => {
 			server.calls.every(
 				(call) =>
 					call.url.startsWith("/v1/accounts/balances") ||
+					call.url.startsWith("/v1/checkpoints") ||
+					call.url.startsWith("/v1/transactions") ||
+					call.url.startsWith("/v1/schedules") ||
 					call.url === "/v1/accounts/cash",
 			),
 		).toBe(true);

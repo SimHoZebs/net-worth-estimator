@@ -11,7 +11,11 @@ import {
 import { getUserScope } from "@/auth/resourceScope.ts";
 import type { PlannedPurchase } from "@/domain/model.ts";
 import { movePurchase } from "@/domain/purchases.ts";
-import { fetchScopedQuery, userResourceKey } from "@/state/scopedState.ts";
+import {
+	fetchScopedQuery,
+	userResourceKey,
+	assertCurrentScope,
+} from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { purchasesOptions } from "@/state/workspaceResources.ts";
 import { performSave } from "./workspaceWrites.ts";
@@ -156,7 +160,7 @@ async function runOperations(
 ): Promise<WriteEnvelope> {
 	const scope = getUserScope();
 	for (const operation of operations) {
-		if (scope !== getUserScope()) throw new UserScopeError();
+		assertCurrentScope(scope);
 		const response = (await runOperation(operation)) as {
 			data?: WriteEnvelope;
 		};

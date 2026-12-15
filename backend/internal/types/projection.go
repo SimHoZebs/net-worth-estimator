@@ -27,6 +27,10 @@ type FundingGapLedgerEntry struct {
 	// Flow classifies the movement for the inspector icon:
 	// income, expense, or transfer.
 	Flow string `json:"flow"`
+	// IconKind is the inspector icon kind: derived from the transaction's
+	// category group (income, housing, groceries, repair, transfer, tax)
+	// and falling back to Flow when the category group has no icon kind.
+	IconKind string `json:"iconKind" enum:"income,housing,groceries,repair,transfer,tax,other"`
 	// CounterpartAccountName names the non-external counterparty account.
 	// Omitted for external income and spending.
 	CounterpartAccountName *string `json:"counterpartAccountName,omitempty"`

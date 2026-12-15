@@ -4,12 +4,14 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { FundingGapLedgerEntryIconKind } from './fundingGapLedgerEntryIconKind.ts';
 
 export interface FundingGapLedgerEntry {
   amount: number;
   counterpartAccountName?: string;
   date: string;
   flow: string;
+  iconKind: FundingGapLedgerEntryIconKind;
   id: string;
   name: string;
   transactionId: string;

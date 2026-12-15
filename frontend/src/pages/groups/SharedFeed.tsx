@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import { Fragment, useId, useState } from "react";
-import { UserScopeError } from "@/api/scopedRequest.ts";
-import { getUserScope, ownerResource } from "@/auth/resourceScope.ts";
+import { ownerResource } from "@/auth/resourceScope.ts";
+import { assertCurrentScope } from "@/state/scopedState.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -54,11 +54,6 @@ const DIRECTION_LABELS: Record<FeedDirection, string> = {
 
 function useFeedScope() {
 	return useUserScope();
-}
-
-function currentScope(scope: ReturnType<typeof getUserScope>) {
-	if (scope !== getUserScope() || scope.status !== "ready")
-		throw new UserScopeError();
 }
 
 function audienceLabel(item: FeedItem): string {
@@ -143,7 +138,7 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 			enabled: scope.status === "ready",
 			initialPageParam: "",
 			queryFn: async ({ signal, pageParam }) => {
-				currentScope(scope);
+				assertCurrentScope(scope, signal);
 				return fetchGroupFeed(
 					groupId,
 					{

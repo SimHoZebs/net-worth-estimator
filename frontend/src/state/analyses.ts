@@ -21,6 +21,7 @@ import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope, type UserScope } from "@/auth/resourceScope.ts";
 import { reloadWorkspace } from "./workspaceResources.ts";
 import { financialQueryFilter, serverQueryClient } from "./serverQuery.ts";
+import { assertCurrentScope, scopedQueryFn } from "./scopedState.ts";
 import { useUserScope } from "./useUserScope.ts";
 import { refreshCardStatements } from "./cardStatements.ts";
 
@@ -36,16 +37,16 @@ export function useAnalysisFindings(transactionIds?: string[], cursor = "") {
 		{
 			queryKey: [...analysisFindingsKey(scope), ids ?? "all", cursor],
 			enabled: scope.status === "ready" && ids !== "",
-			queryFn: async ({ signal }) => {
-				const result = (
-					await listAnalysisFindings(
-						{ transactionIds: ids, cursor, limit: 100 },
-						{ signal },
-					)
-				).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(
+						await listAnalysisFindings(
+							{ transactionIds: ids, cursor, limit: 100 },
+							{ signal },
+						)
+					).data,
+			}),
 			staleTime: 5_000,
 			refetchInterval: 15_000,
 		},
@@ -59,11 +60,10 @@ export function useAnalyses() {
 		{
 			queryKey: ["user-resources", scope.key, "analyses"],
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }) => {
-				const result = (await listAnalyses({ signal })).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => (await listAnalyses({ signal })).data,
+			}),
 			refetchInterval: 15_000,
 		},
 		serverQueryClient(),
@@ -84,10 +84,9 @@ export function useDismissAnalysisFinding() {
 				id: string;
 				dismissed: boolean;
 			}) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				await dismissAnalysisFinding(id, { dismissed });
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 			},
 			onSuccess: async () => {
 				if (scope === getUserScope())
@@ -110,14 +109,14 @@ export function usePatternToNewSchedulePreview(findingId: string | undefined) {
 				findingId ?? "none",
 			],
 			enabled: scope.status === "ready" && !!findingId,
-			queryFn: async ({ signal }) => {
-				if (!findingId) throw new UserScopeError();
-				const result = (
-					await previewPatternToNewSchedule(findingId, { signal })
-				).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result.preview;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => {
+					if (!findingId) throw new UserScopeError();
+					return (await previewPatternToNewSchedule(findingId, { signal })).data
+						.preview;
+				},
+			}),
 			staleTime: 5_000,
 		},
 		serverQueryClient(),
@@ -134,10 +133,9 @@ export async function createPatternToNewScheduleForFinding(
 	scope: UserScope,
 	id: string,
 ): Promise<CreatePatternToNewScheduleResponse> {
-	if (scope !== getUserScope() || scope.status !== "ready")
-		throw new UserScopeError();
+	assertCurrentScope(scope);
 	const result = (await createPatternToNewSchedule(id)).data;
-	if (scope !== getUserScope()) throw new UserScopeError();
+	assertCurrentScope(scope);
 	return result;
 }
 
@@ -194,13 +192,12 @@ export function usePatternToNewSchedulePreviews(findingIds: string[]) {
 				findingId,
 			],
 			enabled: scope.status === "ready",
-			queryFn: async ({ signal }: { signal?: AbortSignal }) => {
-				const result = (
-					await previewPatternToNewSchedule(findingId, { signal })
-				).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result.preview;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) =>
+					(await previewPatternToNewSchedule(findingId, { signal })).data
+						.preview,
+			}),
 			staleTime: 5_000,
 		})),
 	};
@@ -230,18 +227,19 @@ export function usePatternToExistingSchedulePreview(
 				scheduleId ?? "none",
 			],
 			enabled: scope.status === "ready" && !!findingId && !!scheduleId,
-			queryFn: async ({ signal }) => {
-				if (!findingId || !scheduleId) throw new UserScopeError();
-				const result = (
-					await previewPatternToExistingSchedule(
-						findingId,
-						{ scheduleId },
-						{ signal },
-					)
-				).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result.preview;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => {
+					if (!findingId || !scheduleId) throw new UserScopeError();
+					return (
+						await previewPatternToExistingSchedule(
+							findingId,
+							{ scheduleId },
+							{ signal },
+						)
+					).data.preview;
+				},
+			}),
 			staleTime: 5_000,
 		},
 		serverQueryClient(),
@@ -262,11 +260,10 @@ export function useAddPatternToExistingSchedule() {
 				id: string;
 				scheduleId: string;
 			}) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				const result = (await addPatternToExistingSchedule(id, { scheduleId }))
 					.data;
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {
@@ -295,11 +292,10 @@ export function useTransferLinks(enabled = true) {
 		{
 			queryKey: transferLinksKey(scope),
 			enabled: scope.status === "ready" && enabled,
-			queryFn: async ({ signal }) => {
-				const result = (await listTransferLinks({ signal })).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result;
-			},
+			queryFn: scopedQueryFn({
+				scope,
+				fetch: async (signal) => (await listTransferLinks({ signal })).data,
+			}),
 			staleTime: 5_000,
 			refetchInterval: 15_000,
 		},
@@ -321,11 +317,10 @@ export function useConfirmTransferPair() {
 				id: string;
 				peerTransactionId: string;
 			}) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				const result = (await confirmTransferPair(id, { peerTransactionId }))
 					.data;
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {
@@ -358,10 +353,9 @@ export function useRemoveTransferLinkByLeg() {
 			mutationKey: ["transfer-link", scope.key],
 			retry: false,
 			mutationFn: async ({ transactionId }: { transactionId: string }) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				const result = (await removeTransferLink(transactionId)).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 				return result;
 			},
 			onSuccess: async () => {
@@ -401,10 +395,9 @@ export function useReviewAnalysisFinding() {
 				id: string;
 				input: AnalysisFeedbackInput;
 			}) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
+				assertCurrentScope(scope);
 				const result = (await reviewAnalysisFinding(id, input)).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
+				assertCurrentScope(scope);
 				return result.feedback;
 			},
 			onSettled: async () => {

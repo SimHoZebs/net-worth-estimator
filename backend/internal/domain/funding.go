@@ -476,6 +476,35 @@ func effectiveLedgerDeltas(event *types.TransactionEvent, source *fundingSourceI
 	return out
 }
 
+// FundingLedgerIconKind is the inspector icon kind for one ledger entry:
+// the transaction's category group wins (through the shared category
+// grouping in types.CategoryGroup), and the served flow is the fallback.
+// Serving paths that know the stored categories re-derive the kind at
+// serve time so a category change is reflected without a rebuild.
+func FundingLedgerIconKind(category, flow string) string {
+	switch types.CategoryGroup(category) {
+	case types.CategoryIncome:
+		return "income"
+	case types.CategoryTransferIn, types.CategoryTransferOut:
+		return "transfer"
+	case types.CategoryRentAndUtilities:
+		return "housing"
+	case types.CategoryFoodAndDrink:
+		return "groceries"
+	case types.CategoryHomeImprovement:
+		return "repair"
+	case types.CategoryGovernmentAndNonProfit:
+		return "tax"
+	}
+	switch flow {
+	case "transfer":
+		return "transfer"
+	case "income":
+		return "income"
+	}
+	return "other"
+}
+
 // fundingLedgerFlow classifies the movement for the inspector icon:
 // a funded source with destinations is a transfer, a funded source alone
 // an expense, and anything else income.
@@ -573,10 +602,12 @@ func fundingProjectedEntry(event *types.TransactionEvent, source *fundingSourceI
 	if source != nil && source.name != "" {
 		name = source.name
 	}
+	flow := fundingLedgerFlow(source, destinations)
 	return types.FundingGapLedgerEntry{
 		ID: entryID, TransactionID: event.Origin.TransactionID,
 		Date: event.Date, Name: name, Amount: amount,
-		Flow:                   fundingLedgerFlow(source, destinations),
+		Flow:                   flow,
+		IconKind:               FundingLedgerIconKind("", flow),
 		CounterpartAccountName: fundingCounterpartName(direction, source, destinations, accountID, accountsByID),
 	}
 }
@@ -613,10 +644,12 @@ func fundingRecordedEntry(transaction *types.Transaction, accountID string, day 
 		name = transaction.ID
 	}
 	source := &fundingSourceIndex{name: name, sourceAccountID: transaction.SourceAccountID, destinations: transaction.Destinations}
+	flow := fundingLedgerFlow(source, destinations)
 	return types.FundingGapLedgerEntry{
 		ID: "recorded-" + transaction.ID, TransactionID: transaction.ID,
 		Date: types.IsoDate(day), Name: name, Amount: roundCurrency(amount),
-		Flow:                   fundingLedgerFlow(source, destinations),
+		Flow:                   flow,
+		IconKind:               FundingLedgerIconKind("", flow),
 		CounterpartAccountName: fundingCounterpartName(direction, source, destinations, accountID, accountsByID),
 	}, true
 }
