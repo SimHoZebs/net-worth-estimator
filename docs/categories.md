@@ -112,9 +112,10 @@ evaluation time. It stores no descriptors, facts, amounts, or credentials.
 keyset cursor per user. `category_feedback` is the owner-choice journal described
 below.
 
-All four category tables are additive current-schema tables. Fresh databases
-create them during setup, and existing databases gain missing tables and
-triggers on the first category read or write without converting rows.
+All four category tables are current-schema tables that setup creates for a
+fresh database. An existing database must already have them; setup and the
+runtime never add missing tables or triggers. See the provisioning section of
+[shared database](shared-database.md#initial-deployment-and-schema-setup).
 Transaction and user deletion cascade to the evaluation and journal rows.
 Source-facts changes and
 transaction name, source, or source-account changes delete the evaluation and
@@ -177,16 +178,9 @@ production together. Installing that seed into a live deployment stays a
 separate operator step (see Install runbook below), because boot never
 overwrites a learner database that recorded feedback.
 
-The learner previously opened judgment sessions with no training feedback, so
-user overrides did not train the learner yet; warm weights came from the
-regenerated seed. Matured owner labels now train through the journal below.
-Measured on 282 owner-reviewed prod rows (266
-emitting requests; 16 emit none and stay uncategorized) with the real
-components: keyword alone labels 84 correctly with zero wrong; with
-learner backfill 232 are correct with 6 new errors on rows that would
-otherwise stay uncategorized. Held-out public descriptors score 0.91
-confident precision on unseen merchants, so the model generalizes rather
-than memorizing training rows.
+Matured owner labels train through the journal below. Production-label
+measurements and held-out precision are recorded in
+[eval datasets](eval-datasets.md#prod-label-fine-tune-and-the-keyword-first-default).
 
 A periodic worker scans eligible bank transactions in ascending
 `(posted_time, transaction_id)` keyset order from the durable per-user cursor.
@@ -248,16 +242,16 @@ Amazon Web Services is `GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS` before
 the bare `AMAZON` merchandise case, and Amazon deposit and payroll inflows
 are `INCOME`. Safeway Fuel is `TRANSPORTATION_GAS` before the Safeway
 grocery case. Costco descriptors are `FOOD_AND_DRINK_GROCERIES` in the
-keyword classifier and `COSTCO` no longer appears in the merchandise
-descriptor signal, so the keyword and learner sides agree at the group.
+keyword classifier and emit no merchandise descriptor signal, so the
+keyword and learner sides agree at the group.
 Dividend inflows are `INCOME`.
 
 The fee-descriptor signal includes `ANNUAL MEMBERSHIP FEE` and `LATE FEE`,
 so the learner judges `BANK_FEES` for those outflows as well as for
 overdraft and service-fee wording.
 
-The transfer and loan rules cover the large patterns that previously emitted
-no signal. Zelle and Venmo payments to a person are
+The transfer and loan rules cover the large person-to-person, card-payment,
+and loan-autopay patterns. Zelle and Venmo payments to a person are
 `TRANSFER_OUT_PAYMENTS_TO_PEOPLE` and receipts from a person are
 `TRANSFER_IN_FROM_PEOPLE`. A `PAYMENT TO` descriptor that also names a
 `CARD` is `TRANSFER_OUT_ACCOUNT_TRANSFER` when money leaves, and a

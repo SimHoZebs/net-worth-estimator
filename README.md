@@ -12,7 +12,14 @@ Go API and SQLite persistence for financial records, account maintenance, curren
 | ML judgment service | [ml](ml/README.md) |
 | Local development | [dev](dev/README.md) |
 
-Deep references for design and policy detail: [technical overview](TECHNICAL_OVERVIEW.md), [testing](TESTING.md), [release gates](docs/release-gates.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), [authorization](docs/authorization.md), [purchase queue](docs/purchase-queue.md), [safe card spending](docs/safe-spending.md), [judgment providers](docs/judgment-providers.md).
+Deep references for design and policy detail: [technical overview](TECHNICAL_OVERVIEW.md) and [testing](TESTING.md), plus the complete `docs/` index:
+
+- **System and data:** [terminology](docs/TERMS.md), [shared database](docs/shared-database.md), [unified projection](docs/unified-projection.md), [pending settlement](docs/pending-settlement.md)
+- **Identity and access:** [authentication](docs/authentication.md), [authorization](docs/authorization.md)
+- **Financial features:** [account displays](docs/account-displays.md), [financial profile](docs/financial-profile.md), [purchase queue](docs/purchase-queue.md), [receipts](docs/receipts.md), [safe spending](docs/safe-spending.md), [spending review](docs/spending-review.md)
+- **Analysis, classification, and learning:** [analyses](docs/analyses.md), [categories](docs/categories.md), [payment patterns](docs/payment-patterns.md), [rent platform evidence](docs/rent-platform-evidence.md), [eval datasets](docs/eval-datasets.md), [judgment providers](docs/judgment-providers.md), [training harness](docs/training-harness.md)
+- **Interface:** [UI/UX principles](docs/UI_UX_PRINCIPLES.md), [ui components](docs/ui-components.md), [business logos](docs/business-logos.md), [error feedback](docs/error-feedback.md)
+- **Operations and testing:** [release gates](docs/release-gates.md), [integration edge gates](docs/integration-edge-gates.md), [e2e gate](docs/e2e-gate.md)
 
 ## Develop
 

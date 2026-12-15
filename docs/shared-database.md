@@ -43,7 +43,8 @@ API and create a verified backup before an upgrade. Setup and runtime validate
 the required objects of the current schema.
 A pending upgrade runs through the [migration frame](../deploy/MIGRATIONS.md)
 as an optional pending migration beside `deploy/migrate.sh` on a verified
-candidate copy. This tree currently has no pending migration.
+candidate copy. The [migration guide](../deploy/MIGRATIONS.md) owns whether a
+pending migration exists in the current tree.
 For other unsupported shapes, restore a verified current-schema backup or prepare
 an operator upgrade specific to the source. No replacement converter is supplied.
 
@@ -129,9 +130,9 @@ Provisioning applies only to new accounts: an existing account's kind is
 never changed by sync, and user edits stay authoritative. Each provisioning
 decision is appended to `account_classifications` in the same transaction
 (decided kind, signal codes, rule version, sync-batch grouping, outcome
-`active`) and the account carries kind provenance `system`; owners revert a
-classification from the Inbox, which sets provenance `owner` permanently.
-See [Provisioning classification and notices](analyses.md#provisioning-classification-and-notices).
+`active`) and the account carries kind provenance `system`. Provisioning
+classification and owner corrections are defined in
+[analyses](analyses.md#provisioning-classification-and-notices).
 
 ## Verification
 

@@ -226,16 +226,8 @@ MoneyData agreeing probes (utility 7/7 including UK merchants, income
 signal in any dialect — a documented descriptor gap, not a model
 failure).
 
-## Boot behavior (`deploy/northflank/runtime.py`)
+## Boot behavior
 
-Seed wiring is live: at boot the runtime installs the baked seed over a
-missing or unlearned live database, keeps a database that recorded
-feedback, and fails loud on corruption.
-
-The ML service starts before the Go server. When `ML_SEED_PATH` points at
-the baked seed, it is installed as `ML_MODEL_PATH` only if the live
-database is missing or shows zero learning (empty `events` table). A
-database that recorded feedback is never overwritten; a corrupt one fails
-loud for the operator. `ML_SEED_DISABLE=1` skips seeding. The Northflank
-image sets `ML_SEED_PATH=/app/ml/seed.sqlite3`; the default Go-only image
-has no learner and is unaffected.
+Boot order and seed installation are owned by the
+[deployment runbook](../deploy/README.md). The seed install procedure for a
+live deployment is in [categories](categories.md#install-runbook-leaf-seed).

@@ -93,7 +93,7 @@ stay within `projections`, with the shared-run registry separate from transport.
 Whole-router HTTP contracts live in `api/integration`; private helper tests
 stay with their feature package.
 
-`api.New(store.Store, api.Config)` constructs the router. `api.Config` contains the normalized origin allowlist, read-only flag, and optional `simplefin.Runner`. The server wraps user APIs with Better Auth OIDC sessions and embedded Casbin authorization. Only the isolated fixture API omits that boundary. The frontend image serves the SPA and proxies `/v1` to the backend.
+`api.New(store.Store, api.Config)` constructs the router. The server wraps user APIs with Better Auth OIDC sessions and embedded Casbin authorization. Only the isolated fixture API omits that boundary. The frontend image serves the SPA and proxies `/v1` to the backend.
 
 The container boundary is split. `backend/Dockerfile` produces the default API-only image and an explicit `northflank` target that adds the Python ML sidecar and supervisor. `frontend/Dockerfile` produces a static Nginx image whose `BACKEND_URL` runtime setting controls the `/v1` proxy. The proxy preserves the browser `Origin` header and keeps stochastic SSE unbuffered. `docker-compose.yml` is the local full-stack composition.
 
@@ -119,7 +119,20 @@ connection with a two-second deadline. See [the deployment contract](deploy/READ
 
 Each issue contains `severity`, `code`, `message`, and `path`. The stored model is loaded in one read transaction. The response always includes a non-null issue array; `model` is null when the store has no canonical model. `revision` in the body is the stored model revision counter (`"r42"` style, or `""` when no model is present), maintained by triggers on the model tables for reads and caching. Writes outside the canonical model never move it. `receiptLinks` maps each transaction ID to its receipt IDs; transaction rows also carry the same IDs as `receiptIds` for the list already fetched. `receiptLinks` is omitted when empty (`omitempty`) and present only when non-empty.
 
-Row writes apply one change per request. Each `POST`, `PATCH`, or `DELETE` under `/v1/accounts`, `/v1/transactions`, `/v1/schedules`, `/v1/evaluations`, `/v1/payment-terms`, `/v1/amount-presets`, `/v1/pinned-evaluations`, `/v1/planned-purchases`, `/v1/safe-spending-settings`, and `/v1/sync/simplefin/accounts` validates the resulting model and returns `{value, issues, saved, revision}` (or `{deletedId, ...}` / `{revision}` for deletes and moves). Account deletion is the one cascading row write: it removes the manual account and its dependent financial history in one transaction. Linked or bank-owned accounts return 409 and remain unchanged. Last write wins; there are no preconditions. Receipt evidence (`/v1/receipts...`, `/v1/transactions/{id}/receipts`) and Analysis feedback writes (`/v1/analysis-findings...`) mutate their own stores with the same one-change-per-request shape; per-route details live in [receipts](docs/receipts.md), [Analysis](docs/analyses.md), and the [purchase queue](docs/purchase-queue.md).
+Row writes apply one change per request. Write families differ in validation, save semantics, and response shape; the OpenAPI snapshot (`frontend/openapi.snapshot.json`) owns the field list for each operation.
+
+| Write family | Operations | Validation and save semantics |
+| --- | --- | --- |
+| Finance row writes | Account, transaction, schedule, payment-term, and planned-purchase creates and updates; loan create (`POST /v1/loans`) and update (`PUT /v1/loans/{id}`) | Validate the resulting model at the finance boundary: error-severity issues prevent persistence, warning-only writes save, and protecting existing valid evaluation references does not block finance repairs. Creates and updates return the `{value, issues, saved, revision}` envelope. Ending a schedule with a transaction (`POST /v1/schedules/{id}/end-with-transaction`) deletes the schedule and creates the transaction as one finance write; its envelope also carries `endedScheduleId`. |
+| Evaluation row writes | Evaluation creates and updates | Validate the complete model before saving, under the same error-blocks and warning-saves rule, and return the same envelope. |
+| Canonical deletes and moves | Account, transaction, schedule, evaluation, payment-term, and planned-purchase deletes and moves | Validate as the corresponding create or update does. Responses use each operation's delete or move shape from the snapshot instead of the value envelope: revision-only for most deletes and moves, while account deletion also returns `deletedId`, `issues`, and `saved`. |
+| Model import | `POST /v1/model/import` | Validate the whole candidate model before any write starts, then replace the model in one transaction. Returns `{issues, saved, revision}` with no `value`. |
+| Pinned evaluations | `PUT /v1/pinned-evaluations` | Replace the whole ordered pin list as a display preference outside model validation and revision tracking; unknown instance IDs return 404. Returns `{instanceIds}`. |
+| Safe Spending settings | `PUT /v1/safe-spending-settings` | An explicit cash-account selection must name accounts with recorded balance evidence at or before now, or the write returns 422 and changes nothing. Returns `{settings}`. |
+| Amount presets | `POST` and `PATCH /v1/amount-presets`, `DELETE /v1/amount-presets/{id}`, `POST /v1/amount-presets/reorder` | Shape-only validation (name, label, and amount descriptor with no reference checks) that never touches the canonical model or its revision; failures return issues with `saved: false`. Creates and updates return `{value, issues, saved}` with no revision; deletes return only `{deletedId}` and reorders only `{movedId}`. |
+| Account supersede | `POST /v1/sync/simplefin/accounts/{bridgeAccountId}/supersede` | Validate the transferred candidate before commit; a rejected candidate returns issues with `saved: false` and changes nothing. Returns `{manualAccountId, syncedAccountId, issues, saved, revision}`. |
+
+Account deletion is the one cascading row write: it removes the manual account and its dependent financial history in one transaction. Linked or bank-owned accounts return 409 and remain unchanged. Last write wins; there are no preconditions. Receipt evidence (`/v1/receipts...`, `/v1/transactions/{id}/receipts`) and Analysis feedback writes (`/v1/analysis-findings...`) mutate their own stores with the same one-change-per-request shape; per-route details live in [receipts](docs/receipts.md), [Analysis](docs/analyses.md), and the [purchase queue](docs/purchase-queue.md).
 
 - Error-severity issues from the write's validation boundary prevent persistence.
   Ordinary finance writes validate financial records and protect existing valid
@@ -246,7 +259,7 @@ The kill switch rejects writes with 403 without a separate endpoint list. The pr
 - transactional SimpleFIN application with provisioning;
 - test/import clear and close.
 
-`Database.User` returns the scoped interface, not the SQLite implementation. `RunConformance` exercises that interface for row round trips, ID-registry conflicts, ownership, link behavior, sync provisioning, and import rollback. `store.Open` remains an isolated fixture helper, not the runtime constructor.
+`Database.User` returns the scoped interface, not the SQLite implementation. `TestStoreConformance` runs `storetest.Run` against that interface for row round trips, ID-registry conflicts, ownership, link behavior, sync provisioning, and import rollback. `store.Open` remains an isolated fixture helper, not the runtime constructor.
 
 ### SQLite setup
 
@@ -517,8 +530,8 @@ snapshots. `ProjectionRow.isHistorical` marks the boundary.
 The kernel:
 
 1. creates a `TransitionRuntime` from the prepared model, state, date, and optional sampled rates;
-2. expands enabled occurrences through the projection window via the preprocessor (`ExpandProjectionSchedule`; history, candidates, and branch windows keep their own local expansion);
-3. sorts dates and same-date occurrences, skipping occurrences named in `SuppressedIdentities` (exact-cut history already applied them);
+2. expands enabled occurrences through the projection window via the preprocessor (`ResolveOccurrences`; history, candidates, and branch windows keep their own local expansion);
+3. sorts dates and same-date occurrences, skipping occurrences at or before the single `HistoryCutInstant` cut (exact-cut history already applied them);
 4. prepares each occurrence amount from snapshots without touching runtime state (`PrepareTransactionExecution`: scheduled, sampled, and model-value inputs resolve here);
 5. applies each prepared request through the shared transition path (`ApplyPreparedExecution`: constraint clamping, balance mutation, and ledger recording live here — the only place impossible states are handled);
 6. records every requested/realized transaction and ordered account deltas;
@@ -650,8 +663,9 @@ lookback, last scan). Disconnect revokes the grant at Google
 best-effort and forgets tokens, account, and cursor while keeping the
 lookback preference. The initial scan window defaults to 90 days and is
 configurable from 1 to 365 days; the first scan looks back from now and
-later scans resume from the stored history cursor. Fresh databases get the table from the shared schema;
-pre-existing databases gain it on first Gmail use with no row conversion.
+later scans resume from the stored history cursor. Fresh databases get the table from setup;
+an existing database must already have its current shape, because the runtime never creates it.
+See [the shared database provisioning section](docs/shared-database.md#initial-deployment-and-schema-setup).
 Production needs a verified Google OAuth client and privacy review before
 any production-facing consent flow.
 
@@ -693,19 +707,8 @@ planned work tracked in [its task file](tasks/INT-04.md).
 
 `Runner.Sync` delegates to the ingest orchestrator with the SimpleFIN adapter. Until the workspace records its first successful sync, the orchestrator requests the previous 90 days. Later runs request a rolling 30 days, even after longer gaps or new bank connections. Both windows end at the current instant and include pending data, within the Bridge's 90-day request limit. It resolves bridge accounts through stored links, provisions unmapped USD accounts, then `Translate` preserves the bridge balance-date as the observation instant (falling back to arrival time when the bridge reports none) and emits every instant as its own checkpoint row plus pending and posted transactions on every mapped USD account. The checkpoint also carries the Bridge's `available-balance` when present in the additive `checkpoint_available_balances` sidecar. The posted balance remains the sole net-worth authority; available balance is nullable evidence for safe-spending and card headroom. Unmapped, non-USD, and invalid-amount rows are counted by reason without logging descriptions or amounts.
 
-The adapter reconciles the snapshot against stored bank rows into directives (`backend/internal/simplefin/reconcile.go`); `Store.ApplySync` applies checkpoints and directives in one transaction without interpreting provider behavior, then marks the projection dirty from the earliest applied Unix instant. Settled bank posts are normal participants at transaction time: the translation emits them enabled with the event time normalized to the posted instant, and history application executes them through the same actual path as manual transactions. There is no bank-evidence-only participation policy. Pending and void rows stay disabled and never move balances.
+The adapter reconciles the snapshot against stored bank rows into directives (`backend/internal/simplefin/reconcile.go`); `Store.ApplySync` applies checkpoints and directives in one transaction without interpreting provider behavior, then sets the coarse projection dirty flag under the [dirty rules](docs/unified-projection.md#dirty-rules). Settled bank posts are normal participants at transaction time: the translation emits them enabled with the event time normalized to the posted instant, and history application executes them through the same actual path as manual transactions. There is no bank-evidence-only participation policy. Which pending and void rows participate is defined by the participation matrix in [pending settlement](docs/pending-settlement.md#participation-matrix).
 
-One-off legacy interpretation, stated plainly: in databases written
-before this change, a disabled settled bank row does not distinguish the
-old importer default from an explicit pre-upgrade API owner disable
-(`UpdateTransaction` persists `enabled` on settled bank rows, and bank rows
-are readable in the UI but only the API could have written the flag).
-The shared offline migration therefore enables ALL legacy settled bank
-rows, including any pre-upgrade API disables; that is the documented
-cost of the repair, and operator release notes should call it out.
-Post-upgrade owner disables remain honored: the migration only converts
-legacy date-shaped databases and only verifies already-converted ones,
-so a repeat run never re-enables an explicit disable. Delete-plus-
-tombstone exclusions are preserved in both cases. Backdated observations are retained as distinct instant-keyed rows while an owner row at the same instant keeps precedence and a same-instant sync row replaces idempotently. Exact provider/account/transaction keys map to store-allocated UUIDs, so repeat feeds refresh the same rows. Vanished pending rows void in place; nothing the bank reported is ever deleted. The settlement matcher reads merchant behavior classes from `backend/internal/simplefin/profiles.json`. `GET /v1/transactions/{id}/settle-candidates` exposes the same ranked candidates to the browser, so the frontend keeps no matching rule.
+Delete-plus-tombstone exclusions are preserved. Backdated observations are retained as distinct instant-keyed rows while an owner row at the same instant keeps precedence and a same-instant sync row replaces idempotently. Exact provider/account/transaction keys map to store-allocated UUIDs, so repeat feeds refresh the same rows. Vanished pending rows void in place; nothing the bank reported is ever deleted. The settlement matcher reads merchant behavior classes from `backend/internal/simplefin/profiles.json`. `GET /v1/transactions/{id}/settle-candidates` exposes the same ranked candidates to the browser, so the frontend keeps no matching rule.
 
 The scheduler calls `Runner.Sync` every 6 hours at the next 6-hour boundary (00, 06, 12, 18 local) plus a random minute offset. Manual triggers use `Runner.Trigger`, which rejects concurrent and too-recent successful runs. Successful runs persist their completion time; `GET /v1/status` exposes it as `lastSyncAt` alongside `syncConfigured`.

@@ -230,7 +230,7 @@ CGO_ENABLED=0 go build ./...
 Race-detector suite for sharing retries:
 
 ```bash
-go -C backend test -race ./internal/store/adapters/sqlite/ ./internal/sharing/ -run 'SharingDoubleAccept|SharingConcurrent' -count=1
+go -C backend test -race ./internal/store/adapters/sqlite/ -run 'TestSharingDoubleAcceptRaceConverges' -count=1
 ```
 
 Run the production packages with the race detector where the CGO toolchain supports it:

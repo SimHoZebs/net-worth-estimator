@@ -200,13 +200,15 @@ provider outage can delay removal of stored bytes. Cleanup retries after restart
 
 ### Reverse lookup
 
-Each transaction row carries a stored `receipt_ids` back-reference (storage column
-only; see `scanTransactionRow` in `backend/internal/store/model.go` — it never
-enters `FinancialModel`, financial revisions, or projection
-identities). Receipt creation appends and receipt deletion removes the ID in the
-same transaction as the receipt row, so the field never drifts. Transaction edits
-leave it untouched, transaction deletion removes it with the row, and model
-replacement resets it with the new rows.
+Receipt links are derived from the receipts table, not stored on the
+transaction row. Each receipt row points at its parent transaction, and
+`ListTransactionReceiptIDs` in
+`backend/internal/store/adapters/sqlite/receipts.go` selects
+`(transaction_id, id)` from `receipts` for the user, ordered by transaction
+and receipt ID, and builds the transaction-to-receipt-IDs map. Only
+transactions with at least one receipt appear in the map. No
+transaction-side back-reference is stored or read, so receipt links never
+enter `FinancialModel`, financial revisions, or projection identities.
 
 The financial-model response exposes it as `receiptLinks`, mapping each
 transaction ID to its receipt IDs. Transaction rows also carry `receiptIds`, so
@@ -228,7 +230,7 @@ backend/scripts/verify.sh ./internal/api/...
 backend/scripts/verify.sh ./internal/identity
 backend/scripts/verify.sh ./cmd/refreshmodel
 bun --filter ./frontend test:unit -- src/domain/receipt.test.ts src/api/waypoint-fetch.test.ts
-NGINX_TEST_IMAGE=net-worth-frontend:main node --test scripts/nginx-receipts.test.mjs
+NGINX_TEST_IMAGE=nginx:1.31.10-alpine node --test scripts/nginx-receipts.test.mjs
 ```
 
 Use an existing local Nginx-based image for the final check. It runs an isolated,

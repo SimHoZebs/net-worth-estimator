@@ -26,12 +26,6 @@ Read-only inspection on November 7, 2026 found these patterns in the owner's mod
 
 Do not auto-link existing loan components by name.
 
-Northflank reported a successful release for `801dc7026030`; direct readiness
-returned `ok`. Vercel reported Ready, but its public `/v1/healthz` returned 503
-with `no healthy upstream`. The hosted model could not be inspected through that
-proxy. Deployment consistency and financial-model setup are separate concerns.
-This branch changes neither production deployment.
-
 ## Recommendation
 
 Use guided setup that compiles familiar inputs into the existing model. Do not

@@ -41,7 +41,12 @@ not dirty.
 
 Evaluation writes, pinned evaluations, presets, account links, and
 safe-spending settings do not dirty. No runtime or setup path converts an
-older projection shape. Version upgrades belong to the operator migration
+older projection shape. The current engine version is `v3`; when the engine
+version changes, reinitialization discards all derived projection artifacts
+for the state (deterministic rows and events, Monte Carlo statistics, both
+evaluation fingerprints, and evaluation outputs) in one transaction and
+marks the state dirty. Canonical financial rows are untouched, and the next
+canonical read rebuilds. Schema upgrades belong to the operator migration
 body only.
 
 ## Persistence
@@ -106,27 +111,3 @@ run count or seed rebuilds and replaces the stored range. Non-canonical
 requests — request model, overrides, as-of cut, or different settings —
 compute directly. Position and balances replay live actual-only history and
 never touch projection state. Route shapes stay unchanged.
-
-## Appendix (2026-11-29): retired design notes
-
-A dedicated benchmark compared assembled reads with full recomputation at
-100, 1,000, and 10,000 transactions on an i3-10100 with a real SQLite
-database. Warm assembled reads were 1.2x faster at 100 transactions and
-2.3–2.8x faster at 1,000–10,000 transactions. A small write then
-rebuilding the whole window cost the same as cold full computation (about
-115 ms versus 112 ms at 10,000 transactions), so yearly slices and suffix
-persistence saved no measurable write time. The decision was to keep the
-persisted assembled result and remove the slice machinery. There is no
-slice partition, suffix rebuild, or prefix adoption in the current design.
-
-The runtime projection engine version is `v3`; new states are created
-with `v3`. Version 3 rounds every served money amount to cents (half away
-from zero over the shortest decimal representation) instead of whole
-dollars; calculations stay exact internally and round only at the
-response boundary. No runtime converts an older projection shape: when
-the engine version changes, reinitialization discards all derived
-projection artifacts for the state (deterministic rows and events,
-Monte Carlo statistics, both evaluation fingerprints, and evaluation
-outputs) in one transaction and rebuilds to cents on the next read.
-Canonical financial rows are untouched, so no `deploy/migrate.sh`
-conversion is needed for this change.
