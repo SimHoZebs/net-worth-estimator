@@ -262,7 +262,7 @@ func TestSupersedeAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Nil stays nil through a supersede that deletes no bill rules.
-	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, BillScheduleIDs: nil}); err != nil {
+	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultCardPayoffDay, BillScheduleIDs: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := scoped.SupersedeAccount("manual", "synced", "bridge-1"); err != nil {
@@ -289,7 +289,7 @@ func TestSupersedeAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
 	if _, err := scoped2.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
 		t.Fatal(err)
 	}
-	if err := scoped2.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, BillScheduleIDs: []string{}}); err != nil {
+	if err := scoped2.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultCardPayoffDay, BillScheduleIDs: []string{}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := scoped2.SupersedeAccount("manual", "synced", "bridge-1"); err != nil {

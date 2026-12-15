@@ -135,10 +135,9 @@ func receivedPeriodEnd(second, horizon string) string {
 
 // Expand selected schedules first so claims enrich the same occurrence identity
 // even when a payment posts outside the period or for a different amount.
-// historyStart is the anchor paycheck date; linked occurrences before it
-// stay in scope for per-paycheck totals but never widen the cash filters
-// anchored at s.PeriodStart.
-func buildObligations(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings, end string, historyStart string) {
+// Linked occurrences before the anchor period stay in scope for per-paycheck
+// totals but never widen the cash filters anchored at s.PeriodStart.
+func buildObligations(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings, end string) {
 	s := st.s
 	selected := st.selected
 	ctx := st.ctx
@@ -168,7 +167,7 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	// Linked occurrences before the anchor join the list so their period
 	// totals stay complete; they never move cash anchored at
 	// s.PeriodStart.
-	occurrenceStart := min(s.PeriodStart, historyStart)
+	occurrenceStart := s.PeriodStart
 	for claim := range barred {
 		occurrenceStart = min(occurrenceStart, claim.OccurrenceDate)
 	}
@@ -188,7 +187,7 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	}
 	// The unlinked-occurrence filter keeps anything at or after the anchor
 	// period; only linked or barred rows survive before it.
-	unlinkedFloor := min(s.PeriodStart, historyStart)
+	unlinkedFloor := s.PeriodStart
 	for date, occurrences := range resolved.ByDate {
 		for _, o := range occurrences {
 			claim := types.TransactionClaim{ScheduleID: o.Rule.ID, OccurrenceDate: date}

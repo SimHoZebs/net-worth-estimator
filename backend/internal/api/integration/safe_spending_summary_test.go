@@ -173,10 +173,6 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 		if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
 			t.Fatal(err)
 		}
-		revision, err := st.ModelRevision()
-		if err != nil {
-			t.Fatal(err)
-		}
 		wantCash := 1000.0 + float64(i)*100
 		if i == 1 {
 			wantCash += 50 // Bob chose posted while Alice kept available.
@@ -187,7 +183,7 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 		// Today's overdue occurrence surfaces as a due item (the top-level
 		// bill list is internal now), and next month's lands in the first
 		// paycheck's bill rows.
-		if got.CashAsOf != day || got.Revision != revision || len(got.Cash.DueItems) != 1 ||
+		if got.CashAsOf != day || len(got.Cash.DueItems) != 1 ||
 			got.Cash.DueItems[0].Kind != "bill" || got.Cash.DueItems[0].Name != subject+" bill" || got.Cash.DueItems[0].Date != day ||
 			len(got.Paychecks) == 0 || len(got.Paychecks[0].Bills) != 1 || got.Paychecks[0].Bills[0].Name != subject+" bill" || got.Paychecks[0].Bills[0].Status != "unpaid" {
 			t.Fatalf("%s summary %+v", subject, got)

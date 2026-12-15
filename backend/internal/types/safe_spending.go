@@ -1,7 +1,7 @@
 package types
 
 const (
-	DefaultSafeSpendingPaydayDay = 30
+	DefaultCardPayoffDay = 30
 )
 
 // SafeSpendingSettings configures the plan's budget display, outside model math.

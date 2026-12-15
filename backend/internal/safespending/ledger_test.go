@@ -2,6 +2,7 @@ package safespending
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -10,12 +11,10 @@ import (
 // Two closes can map to the same payoff-day occurrence in short months
 // (closing the 28th with payoff the 30th: Feb 28 and Mar 28 both pay off
 // Mar 30). Only one statement per card per payoff funds a paycheck, so a
-// published historical paycheck never double-subtracts the same payoff.
-func TestAssignStatementsDedupesSameCardPayoff(t *testing.T) {
-	amount := money(4000)
-	bills := money(0)
-	left := money(0)
-	_ = left
+// published historical paycheck never double-subtracts the same payoff, and
+// the kept statement is the latest close: its billed balance (700 here, not
+// February's 500) is what that payoff pays.
+func TestAssignStatementsKeepsLatestCloseForSharedPayoff(t *testing.T) {
 	st := &cutState{
 		s: &types.SafeSpendingSummary{
 			Paychecks: []types.SafeSpendingPaycheck{
@@ -23,8 +22,8 @@ func TestAssignStatementsDedupesSameCardPayoff(t *testing.T) {
 					Date:           "2026-03-01",
 					PeriodEnd:      "2026-03-31",
 					Received:       true,
-					Amount:         amount,
-					BillsTotal:     bills,
+					Amount:         money(4000),
+					BillsTotal:     money(0),
 					BillsPaid:      money(0),
 					BillsScheduled: money(0),
 					SavingsGoal:    0,
@@ -35,15 +34,224 @@ func TestAssignStatementsDedupesSameCardPayoff(t *testing.T) {
 	}
 	slices := []statementSlice{
 		{cardID: "card-a", start: "2026-01-29", close: "2026-02-28", kind: "closed", payoff: "2026-03-30", amount: money(500), outstanding: money(0)},
-		{cardID: "card-a", start: "2026-03-01", close: "2026-03-28", kind: "closed", payoff: "2026-03-30", amount: money(500), outstanding: money(0)},
+		{cardID: "card-a", start: "2026-03-01", close: "2026-03-28", kind: "closed", payoff: "2026-03-30", amount: money(700), outstanding: money(700)},
 	}
 	assignStatements(st, slices)
 	if got := len(st.s.Paychecks[0].Statements); got != 1 {
-		t.Fatalf("statements = %d, want 1 (dedupe same card payoff)", got)
+		t.Fatalf("statements = %d, want 1 for the shared payoff", got)
 	}
+	kept := st.s.Paychecks[0].Statements[0]
+	if kept.Close != "2026-03-28" {
+		t.Fatalf("kept close = %s, want the latest close 2026-03-28", kept.Close)
+	}
+	assertMoney(t, kept.Amount, 700)
 	deriveLeft(st)
 	// Same recomputeLeft path applyPurchases uses for draws.
+	assertMoney(t, st.s.Paychecks[0].Left, 3300)
+}
+
+// When the latest shared-payoff close is still open, it carries only its own
+// period's charges ($400 in March), not the cumulative balance. The merged
+// statement aggregates the duplicate closes' amounts ($100 closed February
+// plus $400 open March), so left subtracts the same $500 the cash surfaces
+// debit for that payoff.
+func TestAssignStatementsAggregatesOpenLatestCloseForSharedPayoff(t *testing.T) {
+	st := &cutState{
+		s: &types.SafeSpendingSummary{
+			Paychecks: []types.SafeSpendingPaycheck{
+				{
+					Date:           "2026-03-01",
+					PeriodEnd:      "2026-03-31",
+					Received:       true,
+					Amount:         money(4000),
+					BillsTotal:     money(0),
+					BillsPaid:      money(0),
+					BillsScheduled: money(0),
+					SavingsGoal:    0,
+					PurchasesTotal: money(0),
+				},
+			},
+		},
+	}
+	slices := []statementSlice{
+		{cardID: "card-a", start: "2026-01-29", close: "2026-02-28", kind: "closed", payoff: "2026-03-30", amount: money(100), outstanding: money(100)},
+		{cardID: "card-a", start: "2026-03-01", close: "2026-03-28", kind: "open", payoff: "2026-03-30", amount: money(400), outstanding: money(400)},
+	}
+	assignStatements(st, slices)
+	if got := len(st.s.Paychecks[0].Statements); got != 1 {
+		t.Fatalf("statements = %d, want 1 aggregated statement", got)
+	}
+	kept := st.s.Paychecks[0].Statements[0]
+	if kept.Close != "2026-03-28" || kept.Kind != "open" {
+		t.Fatalf("kept statement %+v, want the latest open close", kept)
+	}
+	assertMoney(t, kept.Amount, 500)
+	assertMoney(t, kept.Outstanding, 500)
+	deriveLeft(st)
 	assertMoney(t, st.s.Paychecks[0].Left, 3500)
+}
+
+// End to end through BuildAtCut: a card closing on the 28th with payoff day
+// 30 closes Feb 28 ($100 billed) and Mar 28 ($500 billed, after a $400 March
+// charge) with both payoffs on Mar 30. Left keeps only the latest close, and
+// the cash check and timeline total the same $500 obligation: one due item
+// for the Mar 30 payoff, spare and the Mar 30 With cash low each $500 below
+// the $10,000 cash.
+func TestTwoClosesSharingPayoffAgreeAcrossLeftDueAndTimeline(t *testing.T) {
+	s := newScenario(t).at("2026-04-15T12:00:00Z").
+		cash("main", 10000).
+		card("card-a", 28, 100).
+		observedAt("card-a", "2026-02-28T23:59:59Z").
+		paycheck("salary", 4000, 30, "main").
+		cardCharge("card-a", "2026-03-10", 400).
+		build()
+	march := paycheckByDate(t, s, "2026-03-30")
+	if len(march.Statements) != 1 {
+		t.Fatalf("march statements %+v, want only the latest shared-payoff close", march.Statements)
+	}
+	statement := statementInPaycheck(t, march, "card-a", "2026-03-28")
+	assertMoney(t, statement.Amount, 500)
+	assertMoney(t, march.Left, 3500)
+	assertMoney(t, s.Cash.DueBeforeNextPaycheck, 500)
+	assertMoney(t, s.Cash.Spare, 9500)
+	if len(s.Cash.DueItems) != 1 {
+		t.Fatalf("due items %+v, want the single Mar 30 statement payoff", s.Cash.DueItems)
+	}
+	item := s.Cash.DueItems[0]
+	if item.Kind != "statement" || item.Date != "2026-03-30" || item.CardAccountID != "card-a" {
+		t.Fatalf("due item %+v", item)
+	}
+	assertMoney(t, item.Amount, 500)
+	assertMoney(t, march.CashLow, 9500)
+	assertMoney(t, s.ForecastCashRoom, 9500)
+}
+
+// When the duplicate set contains an open slice (February open plus March
+// scheduled at a February cut), the merged statement keeps the open slice's
+// kind, start, and close for display in either arrival order, while the
+// amounts aggregate. Otherwise the merged scheduled statement would vanish
+// from the card, the shown paychecks, and the spending review.
+func TestAssignStatementsKeepsOpenDisplayForSharedPayoff(t *testing.T) {
+	februaryOpen := statementSlice{cardID: "card-a", start: "2026-01-29", close: "2026-02-28", kind: "open", payoff: "2026-03-30", amount: money(150), outstanding: money(150)}
+	marchScheduled := statementSlice{cardID: "card-a", start: "2026-03-01", close: "2026-03-28", kind: "scheduled", payoff: "2026-03-30", amount: money(250), outstanding: money(250)}
+	for _, tc := range []struct {
+		name   string
+		slices []statementSlice
+	}{
+		{"open then scheduled", []statementSlice{februaryOpen, marchScheduled}},
+		{"scheduled then open", []statementSlice{marchScheduled, februaryOpen}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := &cutState{
+				s: &types.SafeSpendingSummary{
+					Paychecks: []types.SafeSpendingPaycheck{
+						{
+							Date:           "2026-03-01",
+							PeriodEnd:      "2026-03-31",
+							Received:       true,
+							Amount:         money(4000),
+							BillsTotal:     money(0),
+							BillsPaid:      money(0),
+							BillsScheduled: money(0),
+							SavingsGoal:    0,
+							PurchasesTotal: money(0),
+						},
+					},
+				},
+			}
+			assignStatements(st, tc.slices)
+			if got := len(st.s.Paychecks[0].Statements); got != 1 {
+				t.Fatalf("statements = %d, want 1 merged statement", got)
+			}
+			kept := st.s.Paychecks[0].Statements[0]
+			if kept.Kind != "open" || kept.Close != "2026-02-28" || kept.Start != "2026-01-29" {
+				t.Fatalf("kept statement %+v, want the open February display", kept)
+			}
+			assertMoney(t, kept.Amount, 400)
+			assertMoney(t, kept.Outstanding, 400)
+			deriveLeft(st)
+			assertMoney(t, st.s.Paychecks[0].Left, 3600)
+		})
+	}
+}
+
+// The same shared payoff before the March close (cut Mar 15): the March
+// close is still open and carries only March charges ($400), while the
+// closed February close carries $100. Left must subtract the aggregated
+// $500, agreeing with the cash check debiting both closes at the Mar 30
+// payoff (due before the Mar 31 paycheck) and with the Feb 28 paycheck's
+// With cash low falling by the same $500.
+func TestTwoClosesSharingPayoffAgreeBeforeLatestClose(t *testing.T) {
+	s := newScenario(t).at("2026-03-15T12:00:00Z").
+		cash("main", 10000).
+		card("card-a", 28, 100).
+		observedAt("card-a", "2026-02-28T23:59:59Z").
+		paycheck("salary", 4000, 31, "main").
+		cardCharge("card-a", "2026-03-10", 400).
+		build()
+	february := paycheckByDate(t, s, "2026-02-28")
+	if len(february.Statements) != 1 {
+		t.Fatalf("february statements %+v, want one aggregated shared-payoff statement", february.Statements)
+	}
+	statement := statementInPaycheck(t, february, "card-a", "2026-03-28")
+	if statement.Kind != "open" {
+		t.Fatalf("merged statement kind %+v, want the latest open close", statement)
+	}
+	assertMoney(t, statement.Amount, 500)
+	assertMoney(t, statement.Outstanding, 500)
+	assertMoney(t, february.Left, 3500)
+	// Both closes debit the cash check at the shared Mar 30 payoff, before
+	// the Mar 31 next paycheck.
+	assertMoney(t, s.Cash.DueBeforeNextPaycheck, 500)
+	assertMoney(t, s.Cash.Spare, 9500)
+	dueTotal := 0.0
+	for _, item := range s.Cash.DueItems {
+		if item.Kind != "statement" || item.Date != "2026-03-30" || item.CardAccountID != "card-a" || item.Amount == nil {
+			t.Fatalf("due item %+v, want statement payoffs at 2026-03-30", item)
+		}
+		dueTotal += *item.Amount
+	}
+	if dueTotal != 500 {
+		t.Fatalf("due items total %.2f, want 500 agreeing with left", dueTotal)
+	}
+	// The Feb 28 period's dated timeline debits the same $500 at Mar 30.
+	assertMoney(t, february.CashLow, 9500)
+}
+
+// At a February cut the shared Mar 30 payoff merges the February open
+// close ($150 of February charges) with the March scheduled close ($250 of
+// scheduled March charges). The merged statement keeps the open February
+// display, so the Mar 30 paycheck stays in the shown paychecks and the
+// statement remains kind "open" with its February start for the spending
+// review's open-start window, while left subtracts the aggregated $400.
+func TestTwoClosesSharingPayoffKeepOpenDisplayAtFebruaryCut(t *testing.T) {
+	sc := newScenario(t).at("2026-02-15T12:00:00Z").
+		cash("main", 10000).
+		card("card-a", 28, 100).
+		observedAt("card-a", "2026-01-28T23:59:59Z").
+		paycheck("salary", 4000, 30, "main").
+		cardCharge("card-a", "2026-02-10", 150)
+	sc.schedule(types.Schedule{
+		ID: "card-sub", Name: "card-sub", SourceAccountID: ptr("card-a"),
+		Amount:     fixed(250),
+		Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate:  "2026-03-10", EndDate: ptr("2026-03-10"), Enabled: true,
+	})
+	s := sc.build()
+	if !slices.Contains(s.ShownPaychecks, "2026-03-30") {
+		t.Fatalf("shown paychecks %v, want the Mar 30 payoff paycheck included via its open statement", s.ShownPaychecks)
+	}
+	march := paycheckByDate(t, s, "2026-03-30")
+	if len(march.Statements) != 1 {
+		t.Fatalf("march statements %+v, want one merged statement", march.Statements)
+	}
+	statement := statementInPaycheck(t, march, "card-a", "2026-02-28")
+	if statement.Kind != "open" || statement.Start != "2026-01-29" {
+		t.Fatalf("merged statement %+v, want kind open with the February start", statement)
+	}
+	assertMoney(t, statement.Amount, 400)
+	assertMoney(t, statement.Outstanding, 400)
+	assertMoney(t, march.Left, 3600)
 }
 
 // A statement is paid by the latest paycheck on or before its payoff date: a
@@ -510,7 +718,7 @@ func paydayCutClaimedBase(t *testing.T) *scenario {
 // low, above both the carried 500.00 and left (4,000.00 - 1,000.00 =
 // 3,000.00, no savings goal). Carried cash is positive and the period's
 // obligations fall in its window, so With cash >= left.
-func TestLedgerLaterPaycheckCashLowNotCappedByCarriedBalance(t *testing.T) {
+func TestWithCashForLaterPaycheckExcludesPrePaycheckCarriedBalance(t *testing.T) {
 	const main = "main"
 	sc := newScenario(t).
 		at("2026-11-30").

@@ -42,7 +42,7 @@ func DeriveStatements(model *types.FinancialModel, settings *types.SafeSpendingS
 	terms := domain.PaymentTermsByAccount(model)
 	observations := checkpointObservations(model, cut, today)
 
-	payoffDay := clampDay(settings.CardPayoffDay, types.DefaultSafeSpendingPaydayDay)
+	payoffDay := clampDay(settings.CardPayoffDay, types.DefaultCardPayoffDay)
 	payoff := NextClosingAfter(payoffDay, today)
 
 	derived := []types.DerivedStatement{}

@@ -1,8 +1,5 @@
 import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type { Account } from "@/domain/model.ts";
-import { visibleAccounts } from "@/domain/model.ts";
-import { safeSpendingCards } from "@/domain/safeSpending.ts";
-import { isLiability } from "@/domain/accountKinds.ts";
 import { billCandidates as buildBillCandidates } from "@/domain/safeSpendingBills.ts";
 import {
 	resolveStoredIds,
@@ -21,6 +18,8 @@ export type SafeSpendingAutomatic = {
 	income: readonly string[];
 	candidateBills: readonly string[];
 	candidateIncome: readonly string[];
+	candidateCards: readonly string[];
+	candidateCash: readonly string[];
 };
 
 export const emptySafeSpendingAutomatic: SafeSpendingAutomatic = {
@@ -30,6 +29,8 @@ export const emptySafeSpendingAutomatic: SafeSpendingAutomatic = {
 	income: [],
 	candidateBills: [],
 	candidateIncome: [],
+	candidateCards: [],
+	candidateCash: [],
 };
 
 type SafeSpendingSelectionInput = {
@@ -52,12 +53,23 @@ export function resolveSafeSpendingSelections({
 }: SafeSpendingSelectionInput) {
 	const { cardAccountIds, cashAccountIds, billScheduleIds, incomeScheduleIds } =
 		settings;
-	const candidateAccounts = visibleAccounts(accounts);
-	const cards = safeSpendingCards(accounts);
+	// Card and cash rows come from the server-published candidate lists
+	// (plus explicitly stored ids, like bills and income), so Configure
+	// offers exactly the accounts the server counts — a paid-off card with
+	// payment terms included, because the server still tracks it.
+	const cardCandidateIds = new Set([
+		...automatic.candidateCards,
+		...(cardAccountIds ?? []),
+	]);
+	const cards = accounts.filter((account) => cardCandidateIds.has(account.id));
 	const cardIds = cards.map(({ id }) => id);
 	const trackedIds = resolveStoredIds(cardAccountIds, cardIds, automatic.cards);
-	const spendableAccounts = candidateAccounts.filter(
-		(account) => !isLiability(account),
+	const cashCandidateIds = new Set([
+		...automatic.candidateCash,
+		...(cashAccountIds ?? []),
+	]);
+	const spendableAccounts = accounts.filter((account) =>
+		cashCandidateIds.has(account.id),
 	);
 	const knownSpendingIds = spendableAccounts.map((account) => account.id);
 	const spendingIds = resolveStoredIds(

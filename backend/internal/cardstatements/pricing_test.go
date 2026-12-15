@@ -614,14 +614,11 @@ func TestNoSourcePaymentSettlesBilledCloseBeforeOpenCharges(t *testing.T) {
 	}
 	assertCardAmount(t, rows[0], 0, "closed outstanding")
 	assertCardAmount(t, rows[1], 1422.04, "open estimate")
-	billed := CardStatementBilledRows(in)
-	assertCardAmount(t, billed[0], 2727.53, "billed close")
-	assertCardAmount(t, billed[1], 1422.04, "open charges")
 }
 
 func TestNoSourceCreditLeavesPartialCloseOutstanding(t *testing.T) {
 	// A $300.37 close with a $275.55 no-source credit leaves 24.82
-	// outstanding while the billed amount stays 300.37.
+	// outstanding.
 	closeObs := mustClose(t, "2026-11-19")
 	creditAt := mustStamp(t, "2026-11-29T12:00:00Z")
 	cut := mustClose(t, "2026-12-03")
@@ -654,8 +651,6 @@ func TestNoSourceCreditLeavesPartialCloseOutstanding(t *testing.T) {
 	}
 	assertCardAmount(t, rows[0], 24.82, "closed outstanding")
 	assertCardAmount(t, rows[1], 0, "open estimate")
-	billed := CardStatementBilledRows(in)
-	assertCardAmount(t, billed[0], 300.37, "billed close")
 }
 
 func TestMerchantRefundReducesOpenWhenNoOlderStatementIsUnpaid(t *testing.T) {
@@ -735,9 +730,6 @@ func TestRefundLargerThanOldestStatementCarriesToTheNext(t *testing.T) {
 	}
 	assertCardAmount(t, rows[0], 0, "closed outstanding")
 	assertCardAmount(t, rows[1], 30, "open estimate")
-	billed := CardStatementBilledRows(in)
-	assertCardAmount(t, billed[0], 100, "billed close")
-	assertCardAmount(t, billed[1], 80, "open charges")
 }
 
 func TestPendingNoSourceCreditKeepsTheGate(t *testing.T) {
@@ -780,8 +772,8 @@ func TestPendingNoSourceCreditKeepsTheGate(t *testing.T) {
 
 func TestCardToCardTransferKeepsExistingLegs(t *testing.T) {
 	// A transfer from tracked card A to tracked card B charges A and pays B.
-	// The payment settles B's oldest statement first, while both billed
-	// closes stay unchanged.
+	// The payment settles B's oldest statement first: A's close stays
+	// 100 while B's closed outstanding falls to 60.
 	closeObs := mustClose(t, "2026-11-19")
 	transferAt := mustStamp(t, "2026-11-25T12:00:00Z")
 	chargeAt := mustStamp(t, "2026-12-02T12:00:00Z")
@@ -829,8 +821,6 @@ func TestCardToCardTransferKeepsExistingLegs(t *testing.T) {
 	}
 	assertCardAmount(t, bRows[0], 60, "card B closed outstanding")
 	assertCardAmount(t, bRows[1], 20, "card B open estimate")
-	bBilled := CardStatementBilledRows(LedgerInput{Evidence: ev, Model: model, CardID: "card-b", Tracked: tracked, Closes: closes, Payoffs: payoffs})
-	assertCardAmount(t, bBilled[0], 100, "card B billed close")
 }
 
 func ptr(s string) *string { return &s }

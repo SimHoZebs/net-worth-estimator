@@ -78,9 +78,7 @@ export function bill(
 	return {
 		id: "schedule:bill:2026-11-01",
 		transactionId: null,
-		actualDate: null,
 		scheduleId: "bill",
-		accountId: "checking",
 		name: "bill",
 		date: "2026-11-01",
 		amount: 10,

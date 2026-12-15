@@ -6,7 +6,6 @@ import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { paycheck } from "@/mocks/safeSpendingTestBuilders.ts";
 import {
 	buildCardCyclePaychecks,
-	shownPaychecks,
 	type CardCycleStatementRow,
 } from "./cardCycles.ts";
 
@@ -209,10 +208,8 @@ describe("card cycles grouped row model", () => {
 							date: "2027-01-15",
 							amount: 10,
 							status: "unpaid",
-							accountId: "checking",
 							scheduleId: null,
 							transactionId: null,
-							actualDate: null,
 						},
 					],
 				}),
@@ -256,10 +253,8 @@ describe("card cycles grouped row model", () => {
 							date: "2026-12-01",
 							amount: 10,
 							status: "unpaid",
-							accountId: "checking",
 							scheduleId: null,
 							transactionId: null,
-							actualDate: null,
 						},
 					],
 					statements: [
@@ -306,10 +301,8 @@ describe("card cycles grouped row model", () => {
 							date: "2027-01-15",
 							amount: 10,
 							status: "unpaid",
-							accountId: "checking",
 							scheduleId: null,
 							transactionId: null,
-							actualDate: null,
 						},
 					],
 				}),
@@ -489,67 +482,5 @@ describe("card cycles grouped row model", () => {
 		);
 		const groups = buildCardCyclePaychecks({ ...base, paychecks }, accounts);
 		expect(groups.at(-1)!.paycheck.date).toBe("2027-01-30");
-	});
-});
-
-describe("shownPaychecks range", () => {
-	it("returns an empty range when no paychecks are published", () => {
-		expect(shownPaychecks(mockupSummary({ paychecks: [] }))).toEqual([]);
-	});
-
-	it("extends a shorter range to include the default paycheck", () => {
-		const simple = mockupSummary({
-			effectiveCardAccountIds: [],
-			paychecks: [
-				paycheck({ date: "2026-12-01", received: true }),
-				paycheck({ date: "2026-12-30", received: false }),
-			],
-		});
-		expect(shownPaychecks(simple).map((p) => p.date)).toEqual(["2026-12-30"]);
-	});
-
-	it("includes the latest received paycheck when it has a bill row visible under the cutoff", () => {
-		const receivedBill = {
-			id: "received-bill",
-			name: "received",
-			date: "2026-12-21",
-			amount: 10,
-			status: "paid" as const,
-			accountId: "checking",
-			scheduleId: null,
-			transactionId: null,
-			actualDate: null,
-		};
-		const summary = mockupSummary({
-			effectiveCardAccountIds: [],
-			paychecks: [
-				paycheck({
-					date: "2026-12-01",
-					received: true,
-					bills: [receivedBill],
-				}),
-				paycheck({ date: "2026-12-30", received: false }),
-			],
-		});
-		expect(shownPaychecks(summary, "2026-12-22").map((p) => p.date)).toEqual([
-			"2026-12-01",
-			"2026-12-30",
-		]);
-		// Bills hidden by `visibleBefore` cannot pull in the received paycheck.
-		const onCutoff = {
-			...summary,
-			paychecks: [
-				{
-					...summary.paychecks![0]!,
-					bills: [{ ...receivedBill, date: "2026-12-22" }],
-				},
-				summary.paychecks![1]!,
-			],
-		};
-		expect(shownPaychecks(onCutoff, "2026-12-22").map((p) => p.date)).toEqual([
-			"2026-12-30",
-		]);
-		// With no cutoff, any served bill row counts.
-		expect(shownPaychecks(onCutoff).map((p) => p.date)).toContain("2026-12-01");
 	});
 });

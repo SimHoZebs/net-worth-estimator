@@ -35,7 +35,7 @@ func paydayFixture(t *testing.T) (*types.FinancialModel, *types.SafeSpendingSett
 	return model, settings
 }
 
-func TestPaydayAllowanceIsSmallerOfTwoCashChecks(t *testing.T) {
+func TestPaydayCutPricesCashBillsAndClosedStatements(t *testing.T) {
 	model, settings := paydayFixture(t)
 	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if summary.CashAsOf != "2026-11-15" {
@@ -915,7 +915,7 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 	}
 	assertMoney(t, summary.Bills[0].Amount, 250)
 	if statusOf(summary) != "available" || len(summary.Reasons) != 0 {
-		t.Fatalf("same-day observation made the allowance uncertain %+v", summary)
+		t.Fatalf("same-day observation made cash uncertain %+v", summary)
 	}
 	assertMoney(t, summary.Cash.Available, 900)
 
@@ -1079,6 +1079,62 @@ func TestExplicitIncomeListIsAuthoritative(t *testing.T) {
 	summary = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
 		t.Fatalf("explicit list not honored %v", summary.EffectiveIncomeScheduleIDs)
+	}
+}
+
+// Configure candidates come from the same owners as the effective sets: a
+// paid-off card with payment terms is offered (and untrackable) even though
+// its near-zero balance hides it as archived debt elsewhere, and cash
+// candidates are the non-debt accounts the effective selection draws from.
+// An explicit subset selection changes neither candidate list.
+func TestCandidateCardsAndCashComeFromEffectiveOwners(t *testing.T) {
+	model, settings := paydayFixture(t)
+	model.Accounts = append(model.Accounts,
+		types.Account{ID: "paid-off", Name: "Paid off", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)},
+		types.Account{ID: "savings", Name: "Savings", Kind: types.AccountKindCash, Enabled: true},
+		types.Account{ID: "loan", Name: "Loan", Kind: types.AccountKindDebt, Enabled: true},
+	)
+	model.Checkpoints = append(model.Checkpoints,
+		types.Checkpoint{AccountID: "paid-off", Balance: 0, ObservedAt: mustDayClose(t, "2026-10-19")},
+		types.Checkpoint{AccountID: "savings", Balance: 500, AvailableBalance: ptr(500.0), ObservedAt: stamp("2026-11-14T20:00:00Z")},
+	)
+	model.PaymentTerms = []types.PaymentTerms{{AccountID: "paid-off", MinimumFixed: 25, DueDay: 30}}
+	settings.CardAccountIDs = []string{"card-a"}
+	settings.CashAccountIDs = []string{"checking"}
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
+	if !slices.Equal(summary.CandidateCardAccountIDs, []string{"card-a", "card-b", "paid-off"}) {
+		t.Fatalf("candidate cards = %v, want every enabled credit card in model order", summary.CandidateCardAccountIDs)
+	}
+	if !slices.Equal(summary.EffectiveCardAccountIDs, []string{"card-a"}) {
+		t.Fatalf("effective cards = %v, want the explicit subset", summary.EffectiveCardAccountIDs)
+	}
+	if !slices.Equal(summary.CandidateCashAccountIDs, []string{"checking", "savings"}) {
+		t.Fatalf("candidate cash = %v, want the non-debt accounts in model order", summary.CandidateCashAccountIDs)
+	}
+	if !slices.Equal(summary.EffectiveCashAccountIDs, []string{"checking"}) {
+		t.Fatalf("effective cash = %v, want the explicit selection", summary.EffectiveCashAccountIDs)
+	}
+}
+
+// A ledger with exactly one paycheck has no next paycheck, so Spare cash and
+// Due stay empty even though cash itself is known.
+func TestSinglePaycheckLedgerLeavesCashCheckEmpty(t *testing.T) {
+	sc := newScenario(t).at(situationCut).cash("main", 1000).
+		paycheck("salary", 4000, 14, "main")
+	sc.model.Schedules[len(sc.model.Schedules)-1].EndDate = ptr(types.IsoDate("2026-11-14"))
+	s := sc.build()
+	if len(s.Paychecks) != 1 {
+		t.Fatalf("paychecks %+v, want the single received paycheck", s.Paychecks)
+	}
+	if s.NextPaycheck != nil {
+		t.Fatalf("next paycheck %v, want none for a one-paycheck ledger", *s.NextPaycheck)
+	}
+	assertMoney(t, s.Cash.Available, 1000)
+	if s.Cash.Spare != nil || s.Cash.DueBeforeNextPaycheck != nil {
+		t.Fatalf("cash check with no next paycheck %+v", s.Cash)
+	}
+	if !slices.Equal(s.ShownPaychecks, []string{"2026-11-14"}) {
+		t.Fatalf("shown paychecks = %v, want the single paycheck", s.ShownPaychecks)
 	}
 }
 

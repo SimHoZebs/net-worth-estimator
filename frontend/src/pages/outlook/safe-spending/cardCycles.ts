@@ -40,73 +40,6 @@ function hasOpenStatement(paycheck: SafeSpendingPaycheck): boolean {
 	return statementsOf(paycheck).some((s) => s.kind === "open");
 }
 
-function hasVisibleBill(
-	paycheck: SafeSpendingPaycheck,
-	visibleBefore: string | undefined,
-): boolean {
-	const bills = paycheck.bills ?? [];
-	return bills.some(
-		(bill) => visibleBefore == null || bill.date < visibleBefore,
-	);
-}
-
-function findLastIndex(
-	items: readonly SafeSpendingPaycheck[],
-	predicate: (item: SafeSpendingPaycheck) => boolean,
-): number {
-	for (let index = items.length - 1; index >= 0; index -= 1) {
-		if (predicate(items[index]!)) return index;
-	}
-	return -1;
-}
-
-/**
- * Details-tab slice of `summary.paychecks` (ascending). Contiguous slice.
- * Start is the earliest of the first paycheck paying an open statement,
- * the default paycheck, and the latest received paycheck when any of its
- * bill rows is visible under `visibleBefore`; end is the later of the
- * last paycheck paying an open statement and the same inclusions. The
- * default paycheck is the first not yet received, or the last published
- * one when all are received. Later paychecks are omitted. With no open
- * cycle on any paycheck the range is the default paycheck plus that
- * received paycheck when it has visible bills; closed and scheduled
- * statements do not extend the range. Wider than the card's `buildCardCyclePaychecks`:
- * paychecks without an open cycle still render here.
- */
-export function shownPaychecks(
-	summary: SafeSpendingSummary,
-	visibleBefore?: string,
-): SafeSpendingPaycheck[] {
-	const paychecks = summary.paychecks ?? [];
-	if (paychecks.length === 0) return [];
-	const firstOpen = paychecks.findIndex(hasOpenStatement);
-	const lastOpen = findLastIndex(paychecks, hasOpenStatement);
-	let defaultIndex = paychecks.findIndex((paycheck) => !paycheck.received);
-	if (defaultIndex === -1) defaultIndex = paychecks.length - 1;
-	let first: number;
-	if (firstOpen === -1) first = defaultIndex;
-	else first = Math.min(firstOpen, defaultIndex);
-	let last: number;
-	if (lastOpen === -1) last = defaultIndex;
-	else last = Math.max(lastOpen, defaultIndex);
-	// Bills on the latest received paycheck need a paycheck section when
-	// any row survives the itemized-row cutoff.
-	const latestReceivedIndex = findLastIndex(
-		paychecks,
-		(paycheck) => paycheck.received,
-	);
-	if (
-		latestReceivedIndex !== -1 &&
-		hasVisibleBill(paychecks[latestReceivedIndex]!, visibleBefore)
-	) {
-		first = Math.min(first, latestReceivedIndex);
-		last = Math.max(last, latestReceivedIndex);
-	}
-	first = Math.max(0, first);
-	last = Math.min(paychecks.length - 1, last);
-	return paychecks.slice(first, last + 1);
-}
-
 function compareStatements(
 	first: SafeSpendingPaycheckStatement,
 	second: SafeSpendingPaycheckStatement,
@@ -140,7 +73,7 @@ function statementRow(
  * scheduled statements are not rendered. Paychecks without an open cycle
  * are omitted from the card without changing any amount: their unpaid
  * bills dated before the next paycheck still count in Due before, and the
- * Details tab shows them when inside `shownPaychecks`. No contiguity
+ * Details tab shows them when inside the served shown paychecks. No contiguity
  * padding.
  */
 export function buildCardCyclePaychecks(

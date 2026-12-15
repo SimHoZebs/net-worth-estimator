@@ -31,6 +31,8 @@ function renderDraft(
 					income: [],
 					candidateBills: [],
 					candidateIncome: [],
+					candidateCards: [],
+					candidateCash: [],
 				},
 			}),
 		{ initialProps: { saved: settings } as DraftProps },
@@ -172,6 +174,8 @@ describe("safe spending draft lifecycle", () => {
 						income: [],
 						candidateBills: [],
 						candidateIncome: [],
+						candidateCards: [card.id],
+						candidateCash: [],
 					},
 				}),
 			{ initialProps: { saved: defaults } as DraftProps },
@@ -185,6 +189,44 @@ describe("safe spending draft lifecycle", () => {
 		expect(result.current.draft.cardAccountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
+	});
+
+	it("offers a paid-off archived card from the server candidates and untracks it", () => {
+		const paidOff: Account = {
+			...financialModelFixture.accounts[5]!,
+			id: "paid-off",
+			name: "Paid off card",
+			kind: "credit_card",
+			// Archived is a display flag for a paid-off card with payment
+			// terms; the server still tracks it, so the served candidate
+			// list offers it and untracking restores automatic tracking.
+			archived: true,
+		};
+		const { result } = renderHook(() =>
+			useSafeSpendingDraft({
+				settings: defaults,
+				updateSettings: vi.fn(async () => {}),
+				accounts: [paidOff],
+				schedules: [],
+				automatic: {
+					cards: [paidOff.id],
+					cash: [],
+					bills: [],
+					income: [],
+					candidateBills: [],
+					candidateIncome: [],
+					candidateCards: [paidOff.id],
+					candidateCash: [],
+				},
+			}),
+		);
+		expect(result.current.selections.cards.map(({ id }) => id)).toEqual([
+			paidOff.id,
+		]);
+		expect(result.current.selections.trackedIds).toEqual([paidOff.id]);
+		act(() => result.current.selections.toggleAccount(paidOff.id));
+		expect(result.current.draft.cardAccountIds).toEqual([]);
+		expect(result.current.selections.trackedIds).toEqual([]);
 	});
 
 	it("collapses a card toggle back to automatic null", () => {
@@ -205,6 +247,8 @@ describe("safe spending draft lifecycle", () => {
 				income: string[];
 				candidateBills: string[];
 				candidateIncome: string[];
+				candidateCards: string[];
+				candidateCash: string[];
 			};
 		};
 		const empty = {
@@ -213,6 +257,8 @@ describe("safe spending draft lifecycle", () => {
 			income: [],
 			candidateBills: [],
 			candidateIncome: [],
+			candidateCards: [card.id],
+			candidateCash: [],
 		};
 		const { result, rerender } = renderHook(
 			({ saved, accounts, automatic }: Props) =>
@@ -243,7 +289,11 @@ describe("safe spending draft lifecycle", () => {
 		rerender({
 			saved: defaults,
 			accounts: [card, newCard],
-			automatic: { ...empty, cards: [card.id, newCard.id] },
+			automatic: {
+				...empty,
+				cards: [card.id, newCard.id],
+				candidateCards: [card.id, newCard.id],
+			},
 		});
 		expect(result.current.selections.trackedIds).toEqual([card.id, newCard.id]);
 	});

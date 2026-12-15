@@ -265,8 +265,9 @@ func computePaycheckCashLows(st *cutState, flow cashFlow) {
 		balances = append(balances, cash)
 		tainted = append(tainted, unknown)
 	}
-	// anchor is the paycheck covering the cash cut; its window starts there.
-	anchor := sort.Search(len(s.Paychecks), func(i int) bool { return s.Paychecks[i].Date >= s.PeriodStart })
+	// The served ledger starts at the anchor paycheck, so index 0 is the
+	// paycheck covering the cash cut; its window starts there.
+	anchor := 0
 	for i := range s.Paychecks {
 		paycheck := &s.Paychecks[i]
 		if paycheck.Date < s.PeriodStart {

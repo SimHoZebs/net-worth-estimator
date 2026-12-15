@@ -59,6 +59,34 @@ func candidateIncomeScheduleIDs(model *types.FinancialModel, settings *types.Saf
 	return ids
 }
 
+// candidateCardAccountIDs publishes every eligible card account id the
+// Configure toggles may offer, in model order, regardless of selection. The
+// set comes from cardstatements.CandidateCards, the same owner that computes
+// the effective tracked set, so a paid-off card with payment terms stays
+// offered and untrackable here exactly as the server tracks it.
+func candidateCardAccountIDs(model *types.FinancialModel) []string {
+	ids := []string{}
+	for _, card := range cardstatements.CandidateCards(model) {
+		ids = append(ids, card.ID)
+	}
+	return ids
+}
+
+// candidateCashAccountIDs publishes every eligible cash account id the
+// Configure toggles may offer, in model order, regardless of selection. The
+// set is the known set effectiveAccounts draws its fallback and explicit
+// selections from, so the offered set and the effective set cannot drift.
+func candidateCashAccountIDs(model *types.FinancialModel, latest map[string]types.Checkpoint) []string {
+	visible, known := cashEligibility(model, latest)
+	ids := []string{}
+	for _, account := range visible {
+		if known[account.ID] {
+			ids = append(ids, account.ID)
+		}
+	}
+	return ids
+}
+
 // sortedSelected publishes the effective account set in a stable order.
 func sortedSelected(selected map[string]bool) []string {
 	ids := make([]string, 0, len(selected))
@@ -103,12 +131,12 @@ func effectiveBills(rules []types.Schedule, cash map[string]bool, stored []strin
 	return chosen
 }
 
-// effectiveAccounts preserves Configure's non-debt candidates. A null
-// selection falls back to the first enabled cash account, then the first
-// cash account. An explicit list is authoritative: choosing no cash account
-// means the summary cannot compute cash, and unknown ids select nothing
-// instead of falling back.
-func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpendingSettings, latest map[string]types.Checkpoint) []string {
+// cashEligibility is the one candidate rule for cash accounts: visible drops
+// a payment-termed account whose latest observed balance is effectively zero
+// (the paid-off display exclusion), and known keeps the non-debt accounts a
+// cash selection may draw from. effectiveAccounts and the Configure
+// candidates both read it.
+func cashEligibility(model *types.FinancialModel, latest map[string]types.Checkpoint) ([]types.Account, map[string]bool) {
 	terms := domain.PaymentTermsByAccount(model)
 	visible := []types.Account{}
 	known := map[string]bool{}
@@ -122,6 +150,16 @@ func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpending
 			known[a.ID] = true
 		}
 	}
+	return visible, known
+}
+
+// effectiveAccounts preserves Configure's non-debt candidates. A null
+// selection falls back to the first enabled cash account, then the first
+// cash account. An explicit list is authoritative: choosing no cash account
+// means the summary cannot compute cash, and unknown ids select nothing
+// instead of falling back.
+func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpendingSettings, latest map[string]types.Checkpoint) []string {
+	visible, known := cashEligibility(model, latest)
 	selected := []string{}
 	seen := map[string]bool{}
 	for _, id := range settings.CashAccountIDs {

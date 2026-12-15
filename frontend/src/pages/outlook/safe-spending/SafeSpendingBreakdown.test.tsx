@@ -164,6 +164,47 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 		);
 	});
 
+	it("keeps amount slots Unavailable and lists each known reason once in a warning note", () => {
+		renderBreakdown(
+			summaryFixture({
+				reasons: [
+					"statement-balance-unavailable",
+					"obligation-amount-unavailable",
+					"obligation-amount-unavailable",
+				],
+				cash: {
+					available: 100,
+					paycheckToday: null,
+					dueBeforeNextPaycheck: null,
+					spare: null,
+					dueItems: [
+						{ kind: "bill", date: "2026-11-21", amount: null, name: "Rent" },
+					],
+				},
+			}),
+		);
+		const note = screen.getByRole("note");
+		// Bills before statements, each message exactly once.
+		expect(note.textContent).toContain(
+			"A bill amount cannot be read, so fix the bill amount.",
+		);
+		expect(note.textContent).toContain(
+			"A closed statement balance cannot be read from balance checks, so add a balance check for that card.",
+		);
+		expect(
+			note.textContent!.indexOf("A bill amount cannot be read"),
+		).toBeLessThan(note.textContent!.indexOf("A closed statement balance"));
+		expect(
+			note.textContent!.split("A bill amount cannot be read").length - 1,
+		).toBe(1);
+		expect(
+			screen.getByText("Due before Nov 30").parentElement?.textContent,
+		).toContain("Unavailable");
+		expect(
+			screen.getByText("Nov 21 Rent").parentElement?.textContent,
+		).toContain("Unavailable");
+	});
+
 	it("resolves purchase names the way PurchasePlanner resolves purchase names", () => {
 		savedPurchases.value = [purchase({ id: "p1", name: "Gaming PC" })];
 		renderBreakdown(
@@ -214,10 +255,10 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 		expect(within(section).getByTestId("spare-cash-due").textContent).toBe(
 			"Due before Nov 30 · $91.08",
 		);
-		expect(within(section).getByTestId("spare-cash-reserve").textContent).toBe(
+		expect(within(section).getByTestId("spare-cash-amount").textContent).toBe(
 			"Spare cash · $300.92",
 		);
-		// bills read as stripes, reserves as dots
+		// bills read as stripes, spare cash as dots
 		expect(
 			graph.querySelector('[data-tone="orange"][data-pattern="stripes"]'),
 		).not.toBeNull();
@@ -299,6 +340,7 @@ describe("SafeSpendingBreakdown per-paycheck breakdown", () => {
 	it("renders one PaycheckSection per shown paycheck with card order and no navigation", () => {
 		const summary = summaryFixture({
 			effectiveCardAccountIds: ["card-b", "card-a"],
+			shownPaychecks: ["2026-11-30", "2026-12-30"],
 			paychecks: [
 				paycheck({
 					date: "2026-11-30",
@@ -311,10 +353,8 @@ describe("SafeSpendingBreakdown per-paycheck breakdown", () => {
 							date: "2026-11-21",
 							amount: 10,
 							status: "unpaid",
-							accountId: "checking",
 							scheduleId: null,
 							transactionId: null,
-							actualDate: null,
 						},
 					],
 				}),

@@ -66,6 +66,21 @@ function incomePill(name: string): HTMLElement {
 }
 
 describe("SafeSpendingConfigurePanel income", () => {
+	it("explains that automatic follows new cards and accounts", () => {
+		renderPanel(
+			{ incomeScheduleIds: null, cashAccountIds: ["checking"] },
+			{
+				...emptySafeSpendingAutomatic,
+				income: ["salary"],
+				candidateIncome: ["salary"],
+			},
+		);
+		expect(
+			screen.getByText("Automatic follows new cards and accounts."),
+		).toBeTruthy();
+		expect(screen.getByText("Safe spending settings")).toBeTruthy();
+	});
+
 	it("null income is automatic: shows the server effective selection", () => {
 		renderPanel(
 			{ incomeScheduleIds: null, cashAccountIds: ["checking"] },

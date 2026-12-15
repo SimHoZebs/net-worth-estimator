@@ -103,12 +103,6 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 			copy(padded, rows)
 			rows = padded
 		}
-		billed := cardstatements.CardStatementBilledRows(ledgerInput)
-		if billed == nil || len(billed) < origLen {
-			padded := make([]*float64, origLen)
-			copy(padded, billed)
-			billed = padded
-		}
 		pricedOpen := false
 		scope.priced = scope.priced[:0]
 		for i, close := range orig {
@@ -119,29 +113,30 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 				kind = "open"
 				pricedOpen = true
 			}
+			// A closed statement's only price is ClosedStatementBalance,
+			// the same price the card statement history uses: a close is
+			// unknown without an observation, so the amount stays empty
+			// when it returns nil instead of falling back to the ledger
+			// bases. An open or scheduled statement uses charges so far
+			// plus scheduled charges. Payments never reduce amount; the
+			// still-owed remainder is carried in outstanding.
+			var amount *float64
+			if kind == "closed" {
+				amount = cardstatements.ClosedStatementBalance(st, scope.card.ID, close.Date)
+			} else {
+				amount = rows[i]
+			}
 			// A close without evidence leaves its amount unknown instead of
 			// inventing a zero: a billed close without a balance and any
 			// other close without an estimate each name their own reason.
-			if rows[i] == nil {
+			// An unpriced outstanding remainder keeps the reason too, even
+			// when the closed balance itself is known.
+			if rows[i] == nil || amount == nil {
 				if kind == "closed" {
 					reason(&st.s.Reasons, ReasonStatementBalanceUnavailable)
 				} else {
 					reason(&st.s.Reasons, ReasonStatementEstimateUnavailable)
 				}
-			}
-			// A closed statement uses its billed balance at close; an
-			// open or scheduled statement uses charges so far plus
-			// scheduled charges. Payments never reduce amount; the
-			// still-owed remainder is carried in outstanding.
-			amount := billed[i]
-			if kind == "closed" {
-				if b := cardstatements.ClosedStatementBalance(st, scope.card.ID, close.Date); b != nil {
-					amount = b
-				}
-			} else {
-				// open/scheduled: charges so far plus scheduled; for
-				// no-payment opens amount == outstanding.
-				amount = rows[i]
 			}
 			scope.priced = append(scope.priced, statementSlice{
 				cardID:      scope.card.ID,

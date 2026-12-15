@@ -46,6 +46,9 @@ type uiSummarySnapshot struct {
 	EffectiveIncomeScheduleIDs []string                     `json:"effectiveIncomeScheduleIds"`
 	CandidateBillScheduleIDs   []string                     `json:"candidateBillScheduleIds"`
 	CandidateIncomeScheduleIDs []string                     `json:"candidateIncomeScheduleIds"`
+	CandidateCardAccountIDs    []string                     `json:"candidateCardAccountIds"`
+	CandidateCashAccountIDs    []string                     `json:"candidateCashAccountIds"`
+	ShownPaychecks             []string                     `json:"shownPaychecks"`
 	Reasons                    []string                     `json:"reasons"`
 }
 
@@ -66,6 +69,9 @@ func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
 		EffectiveIncomeScheduleIDs: s.EffectiveIncomeScheduleIDs,
 		CandidateBillScheduleIDs:   s.CandidateBillScheduleIDs,
 		CandidateIncomeScheduleIDs: s.CandidateIncomeScheduleIDs,
+		CandidateCardAccountIDs:    s.CandidateCardAccountIDs,
+		CandidateCashAccountIDs:    s.CandidateCashAccountIDs,
+		ShownPaychecks:             s.ShownPaychecks,
 		Reasons:                    reasons,
 	}
 }
@@ -311,7 +317,7 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
 	}
-	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultSafeSpendingPaydayDay)
+	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultCardPayoffDay)
 	// No card means no statements; the closing day only shapes the test
 	// cut grid, so fall back to day 19 for grid placement.
 	closingDay := 19

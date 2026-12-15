@@ -18,6 +18,31 @@ func derivedStatementAt(t *testing.T, statements []types.DerivedStatement, accou
 	return types.DerivedStatement{}
 }
 
+// summaryStatementAmount is the summary's paycheck statement amount for one
+// close: the ledger-path price the parity tests compare the history balance
+// against. The salary schedule must start early enough that the close's
+// payoff maps into a served paycheck.
+func summaryStatementAmount(t *testing.T, summary types.SafeSpendingSummary, accountID, close string) *float64 {
+	t.Helper()
+	for _, paycheck := range summary.Paychecks {
+		for _, statement := range paycheck.Statements {
+			if statement.CardAccountID == accountID && statement.Close == close {
+				return statement.Amount
+			}
+		}
+	}
+	t.Fatalf("summary statement %s %s missing from paychecks %+v", accountID, close, summary.Paychecks)
+	return nil
+}
+
+func startSalaryInOctober(model *types.FinancialModel) {
+	for i := range model.Schedules {
+		if model.Schedules[i].ID == "salary" {
+			model.Schedules[i].StartDate = "2026-10-30"
+		}
+	}
+}
+
 func TestClosedStatementUsesLatestObservationInstantAndPostedActivity(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
@@ -41,6 +66,7 @@ func TestClosedStatementUsesLatestObservationInstantAndPostedActivity(t *testing
 		t.Run(tc.name, func(t *testing.T) {
 			model, settings := paydayFixture(t)
 			settings.CardAccountIDs = []string{"card-a"}
+			startSalaryInOctober(model)
 			model.Checkpoints = model.Checkpoints[:1]
 			model.Checkpoints = append(model.Checkpoints, tc.checkpoints...)
 			charge := payment("after-check-charge", 25, "2026-10-19T21:00:00Z")
@@ -52,9 +78,9 @@ func TestClosedStatementUsesLatestObservationInstantAndPostedActivity(t *testing
 
 			cut := stamp("2026-11-15T12:00:00Z")
 			derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-			_ = BuildAtCut(model, settings, nil, cut)
+			summary := BuildAtCut(model, settings, nil, cut)
 			assertMoney(t, derived.Balance, 215)
-			assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 215)
+			assertMoney(t, summaryStatementAmount(t, summary, "card-a", "2026-10-19"), 215)
 		})
 	}
 }
@@ -65,8 +91,6 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 		checkpoints []types.Checkpoint
 		activity    []types.Transaction
 		want        float64
-		unknown     bool
-		reserve     float64
 	}{
 		{
 			name: "checkpoint at every close",
@@ -74,8 +98,7 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 				{AccountID: "card-a", Balance: -100, ObservedAt: mustDayClose(t, "2026-09-19")},
 				{AccountID: "card-a", Balance: -200, ObservedAt: mustDayClose(t, "2026-10-19")},
 			},
-			want:    200,
-			reserve: 200,
+			want: 200,
 		},
 		{
 			name: "gap before current close",
@@ -94,13 +117,13 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 				payment("intra-cycle-payment", 60, "2026-10-10T12:00:00Z"),
 				payment("intra-cycle-charge", 25, "2026-10-15T12:00:00Z"),
 			},
-			want:    165,
-			reserve: 125,
+			want: 165,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			model, settings := paydayFixture(t)
 			settings.CardAccountIDs = []string{"card-a"}
+			startSalaryInOctober(model)
 			model.Checkpoints = model.Checkpoints[:1]
 			model.Checkpoints = append(model.Checkpoints, tc.checkpoints...)
 			model.Transactions = append([]types.Transaction(nil), tc.activity...)
@@ -115,14 +138,8 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 
 			cut := stamp("2026-11-15T12:00:00Z")
 			derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-			_ = BuildAtCut(model, settings, nil, cut)
-			safe := statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19")
-			if tc.unknown {
-				if derived.Kind != "unknown" || derived.Balance != nil || safe != nil {
-					t.Fatalf("missing in-cycle check invented a balance: derived=%+v safe=%v", derived, safe)
-				}
-				return
-			}
+			summary := BuildAtCut(model, settings, nil, cut)
+			safe := summaryStatementAmount(t, summary, "card-a", "2026-10-19")
 			if derived.Kind != "closed" {
 				t.Fatalf("derived kind = %q, want closed", derived.Kind)
 			}
@@ -135,6 +152,7 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 func TestClosedStatementReplayUsesCanonicalExactTimeChronology(t *testing.T) {
 	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = []string{"card-a"}
+	startSalaryInOctober(model)
 	model.Checkpoints = append(model.Checkpoints[:1], types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: stamp("2026-10-19T18:00:00Z")})
 	first := payment("first", 10, "2026-10-19T19:00:00Z")
 	first.SourceAccountID, first.Destinations, first.ExecutionOrder = ptr("card-a"), nil, 1
@@ -151,9 +169,9 @@ func TestClosedStatementReplayUsesCanonicalExactTimeChronology(t *testing.T) {
 
 	cut := stamp("2026-11-15T12:00:00Z")
 	derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-	_ = BuildAtCut(model, settings, nil, cut)
+	summary := BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, derived.Balance, 130)
-	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 130)
+	assertMoney(t, summaryStatementAmount(t, summary, "card-a", "2026-10-19"), 130)
 }
 
 func TestConfirmedTransferSuggestionsUseCorrectedClosedBalance(t *testing.T) {
@@ -191,6 +209,7 @@ func TestConfirmedTransferSuggestionsUseCorrectedClosedBalance(t *testing.T) {
 func TestClosedStatementCutoffExcludesLaterCheckpointAndActivity(t *testing.T) {
 	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = []string{"card-a"}
+	startSalaryInOctober(model)
 	model.Checkpoints = append(model.Checkpoints[:1],
 		types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: stamp("2026-10-18T12:00:00Z")},
 		types.Checkpoint{AccountID: "card-a", Balance: -999, ObservedAt: stamp("2026-10-20T01:00:00Z")},
@@ -203,7 +222,7 @@ func TestClosedStatementCutoffExcludesLaterCheckpointAndActivity(t *testing.T) {
 
 	cut := stamp("2026-10-20T12:00:00Z")
 	derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-	_ = BuildAtCut(model, settings, nil, cut)
+	summary := BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, derived.Balance, 150)
-	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 150)
+	assertMoney(t, summaryStatementAmount(t, summary, "card-a", "2026-10-19"), 150)
 }

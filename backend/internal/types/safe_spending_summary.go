@@ -5,7 +5,9 @@ package types
 // plus the separate cash check that covers bills and card payoffs dated
 // before the next paycheck. The two are never added together.
 type SafeSpendingSummary struct {
-	Revision  string                 `json:"revision"`
+	// Revision is the model revision the summary was built from. Internal
+	// coherence readers use it; the wire never serves it.
+	Revision  string                 `json:"-"`
 	CashAsOf  string                 `json:"cashAsOf" doc:"UTC calendar date of the cash evidence cut"`
 	Reasons   []string               `json:"reasons"`
 	Cash      SafeSpendingCash       `json:"cash"`
@@ -28,6 +30,19 @@ type SafeSpendingSummary struct {
 	// CandidateIncomeScheduleIDs publishes every eligible income schedule id
 	// the Configure toggles may offer, in model order, regardless of selection.
 	CandidateIncomeScheduleIDs []string `json:"candidateIncomeScheduleIds" doc:"Every eligible income schedule id offered in Configure"`
+	// CandidateCardAccountIDs publishes every eligible card account id the
+	// Configure toggles may offer, in model order, regardless of selection:
+	// every enabled declared credit card, from the same owner that computes
+	// the effective tracked set.
+	CandidateCardAccountIDs []string `json:"candidateCardAccountIds" doc:"Every eligible card account id offered in Configure"`
+	// CandidateCashAccountIDs publishes every eligible cash account id the
+	// Configure toggles may offer, in model order, regardless of selection:
+	// the non-debt accounts the effective cash selection draws from.
+	CandidateCashAccountIDs []string `json:"candidateCashAccountIds" doc:"Every eligible cash account id offered in Configure"`
+	// ShownPaychecks is the dates of the paychecks the Per-paycheck breakdown
+	// shows, in ledger order: a contiguous range of Paychecks computed by
+	// the ledger owner. Never null.
+	ShownPaychecks []string `json:"shownPaychecks" doc:"Dates of the paychecks the Per-paycheck breakdown shows, in ledger order; never null"`
 	// PlannedPurchases is every queued purchase in queue order with its
 	// placement on the paycheck ledger. Disabled purchases are excluded.
 	PlannedPurchases []PlannedPurchaseSummary `json:"plannedPurchases"`
@@ -137,15 +152,19 @@ type SafeSpendingPaycheckStatement struct {
 }
 
 type SafeSpendingBill struct {
-	ID            string   `json:"id"`
-	TransactionID *string  `json:"transactionId"`
-	ActualDate    *string  `json:"actualDate"`
-	ScheduleID    *string  `json:"scheduleId"`
-	AccountID     string   `json:"accountId"`
-	Name          string   `json:"name"`
-	Date          string   `json:"date"`
-	Amount        *float64 `json:"amount"`
-	Status        string   `json:"status" enum:"paid,unpaid,pending,unknown"`
+	ID            string  `json:"id"`
+	TransactionID *string `json:"transactionId"`
+	// ActualDate is the posted settlement day behind a paid row. Internal
+	// readers use it; the wire never serves it.
+	ActualDate *string `json:"-"`
+	ScheduleID *string `json:"scheduleId"`
+	// AccountID is the bill schedule's source account. Internal readers
+	// use it; the wire never serves it.
+	AccountID string   `json:"-"`
+	Name      string   `json:"name"`
+	Date      string   `json:"date"`
+	Amount    *float64 `json:"amount"`
+	Status    string   `json:"status" enum:"paid,unpaid,pending,unknown"`
 }
 
 // PlannedPurchaseDraw is one planned-purchase amount applied to a paycheck.

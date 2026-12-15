@@ -11,8 +11,10 @@ import { buildCardCyclePaychecks } from "./cardCycles.ts";
 import { CardCycles } from "./CardCycles.tsx";
 import {
 	closingDayMissingText,
+	reasonNoteMessages,
 	SAFE_SPENDING_LABELS as labels,
 } from "./safeSpendingLabels.ts";
+import { SafeSpendingReasonNote } from "./SafeSpendingReasonNote.tsx";
 
 /**
  * First day of the month after `cashAsOf` (UTC YYYY-MM-DD): itemized bill
@@ -30,12 +32,6 @@ export function firstOfNextMonth(
 	return `${cashAsOf.slice(0, 4)}-${String(month + 1).padStart(2, "0")}-01`;
 }
 
-function cashEvidenceText(summary: SafeSpendingSummary): string {
-	if (summary.reasons?.includes("cash-baseline-missing"))
-		return "Cash balance missing";
-	return labels.unavailable;
-}
-
 export function SafeSpendingBudget({
 	summary,
 	accounts,
@@ -46,7 +42,7 @@ export function SafeSpendingBudget({
 	const { cash, forecastCashRoom } = summary;
 	const nextPaycheckLabel = budgetDate(summary.nextPaycheck);
 	const paychecks = summary.paychecks ?? [];
-	// The reserve block names the latest received paycheck and captions
+	// The spare cash block names the latest received paycheck and captions
 	// cash now with the served amount due before the next paycheck (unpaid
 	// bills, card payoffs and placed purchases). Card spending lives in the
 	// paycheck sections below; spare cash is never added to their left.
@@ -60,7 +56,7 @@ export function SafeSpendingBudget({
 	// Only paychecks paying an open card cycle; no paycheck stepping.
 	// Dropping paychecks without an open cycle changes no amount: their
 	// unpaid bills before the next paycheck still count in "Due before",
-	// and Details shows them when inside `shownPaychecks`.
+	// and Details shows them when inside the served shown paychecks.
 	const cyclePaychecks = buildCardCyclePaychecks(summary, accounts);
 	// A small link to the Planned purchases page when any shown paycheck
 	// carries purchase draws.
@@ -76,7 +72,6 @@ export function SafeSpendingBudget({
 						label={labels.spareCash}
 						value={cash.spare}
 						testId="spare-cash"
-						missingText={cashEvidenceText(summary)}
 						describeShortfall={(amount) => `Short by ${amount}`}
 					/>
 				</dl>
@@ -127,6 +122,9 @@ export function SafeSpendingBudget({
 							)}
 						</p>
 					)}
+				<SafeSpendingReasonNote
+					messages={reasonNoteMessages(summary.reasons, "card")}
+				/>
 			</section>
 			<CardCycles
 				paychecks={cyclePaychecks}

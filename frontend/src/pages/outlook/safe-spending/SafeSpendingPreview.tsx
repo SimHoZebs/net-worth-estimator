@@ -75,9 +75,9 @@ export function SafeSpendingPreview({
 
 	if (settingsState.error)
 		return (
-			<Alert variant="destructive" aria-label="Safe spending settings">
+			<Alert variant="destructive" aria-label={labels.settings}>
 				<AlertDescription>
-					Budget settings could not be loaded.
+					{labels.settings} could not be loaded.
 				</AlertDescription>
 				<Button variant="link" onClick={settingsState.retry}>
 					Retry
@@ -127,7 +127,7 @@ export function SafeSpendingPreview({
 								<EmptyTitle>Configure a cash account</EmptyTitle>
 								<EmptyDescription>
 									Safe spending needs a cash account with a recorded balance
-									before it can show a spending allowance.
+									before it can show spare cash.
 								</EmptyDescription>
 							</EmptyHeader>
 							<Button variant="link" onClick={() => onDetail("configure")}>

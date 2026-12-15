@@ -1,10 +1,8 @@
 package sqlite
 
 import (
-	"database/sql"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -74,38 +72,5 @@ func TestSafeSpendingSettingsRequiresCurrentStoredDocument(t *testing.T) {
 		if settings, err := decodeSafeSpendingSettings(raw); err == nil {
 			t.Errorf("decoded invalid document %s: %+v", raw, settings)
 		}
-	}
-}
-
-func TestSafeSpendingSettingsRetiredCycleStartDayStillLoads(t *testing.T) {
-	// A stored document carrying the retired cycleStartDay still loads: the
-	// decoder ignores unknown keys, and writes carry only current keys.
-	settings, err := decodeSafeSpendingSettings(`{"cycleStartDay":20,"cardPayoffDay":30}`)
-	if err != nil || settings.CardPayoffDay != 30 {
-		t.Fatalf("retired cycleStartDay did not load: %+v, %v", settings, err)
-	}
-	path := filepath.Join(t.TempDir(), "settings.db")
-	database, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
-	if err := database.SetSafeSpendingSettings(*settings); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Close(); err != nil {
-		t.Fatal(err)
-	}
-	inspection, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer inspection.Close()
-	var raw string
-	if err := inspection.QueryRow(`SELECT settings_json FROM safe_spending_settings WHERE id = 1`).Scan(&raw); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(raw, "cycleStartDay") {
-		t.Fatalf("write carried the retired key: %s", raw)
 	}
 }

@@ -81,7 +81,7 @@ export function SafeSpendingConfigurePanel({
 					variant="label"
 					className="sr-only"
 				>
-					Budget settings
+					{labels.settings}
 				</FieldLegend>
 				{SAFE_SPENDING_NUMERIC_FIELDS.map(
 					({ key, label, min, step, ...limits }) => {
@@ -130,6 +130,9 @@ export function SafeSpendingConfigurePanel({
 					</Link>
 				</p>
 			</FieldSet>
+			<p className="m-0 text-sm leading-relaxed text-muted-foreground">
+				{labels.automaticFollows}
+			</p>
 			<FieldSet>
 				<FieldLegend variant="label">{labels.cashAccounts}</FieldLegend>
 				<div className="flex flex-wrap gap-2">

@@ -120,7 +120,7 @@ func forecastLedgerPaydays(st *cutState, today, horizon string) ([]paydayForecas
 			if st.claims.settled[claim] || st.claims.pending[claim] {
 				remaining = true
 				item.claimed = true
-				receipt := st.reconciliation.byTransaction[st.claims.byClaim[claim].ID]
+				receipt := st.paycheckReceipts.byTransaction[st.claims.byClaim[claim].ID]
 				if receipt == nil {
 					known = false
 				} else {

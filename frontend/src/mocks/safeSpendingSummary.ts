@@ -7,7 +7,6 @@ export function summaryFixture(
 	overrides: Partial<SafeSpendingSummary> = {},
 ): SafeSpendingSummary {
 	return {
-		revision: "synthetic",
 		cashAsOf: "2026-11-17",
 		reasons: [],
 		cash: {
@@ -54,9 +53,7 @@ export function summaryFixture(
 					{
 						id: "schedule:rent:2026-11-21",
 						transactionId: null,
-						actualDate: null,
 						scheduleId: "rent",
-						accountId: "checking",
 						name: "rent",
 						date: "2026-11-21",
 						amount: 91.08,
@@ -97,9 +94,7 @@ export function summaryFixture(
 					{
 						id: "schedule:housing:2026-12-01",
 						transactionId: null,
-						actualDate: null,
 						scheduleId: "housing",
-						accountId: "checking",
 						name: "housing",
 						date: "2026-12-01",
 						amount: 3963.57,
@@ -171,9 +166,7 @@ export function summaryFixture(
 					{
 						id: "schedule:later-period:2027-01-30",
 						transactionId: null,
-						actualDate: null,
 						scheduleId: "later-period",
-						accountId: "checking",
 						name: "later-period",
 						date: "2027-01-30",
 						amount: 999,
@@ -475,6 +468,9 @@ export function summaryFixture(
 		effectiveIncomeScheduleIds: ["salary"],
 		candidateBillScheduleIds: ["rent", "housing", "later-period"],
 		candidateIncomeScheduleIds: ["salary"],
+		candidateCardAccountIds: ["card-a", "card-b"],
+		candidateCashAccountIds: ["checking"],
+		shownPaychecks: ["2026-10-30", "2026-11-30", "2026-12-30"],
 		plannedPurchases: [],
 		...overrides,
 	};

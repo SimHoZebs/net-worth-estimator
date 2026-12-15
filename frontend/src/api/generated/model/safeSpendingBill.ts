@@ -7,9 +7,6 @@
 import type { SafeSpendingBillStatus } from './safeSpendingBillStatus.ts';
 
 export interface SafeSpendingBill {
-  accountId: string;
-  /** @nullable */
-  actualDate: string | null;
   /** @nullable */
   amount: number | null;
   date: string;

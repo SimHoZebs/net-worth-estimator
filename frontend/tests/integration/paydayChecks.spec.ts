@@ -35,9 +35,7 @@ const novemberPaycheck = {
 		{
 			id: "housing",
 			transactionId: null,
-			actualDate: null,
 			scheduleId: "housing",
-			accountId: "checking",
 			name: "housing",
 			date: "2026-12-01",
 			amount: 3963.57,
@@ -90,6 +88,7 @@ const ledger = {
 	effectiveCashAccountIds: ["checking"],
 	effectiveCardAccountIds: [],
 	effectiveBillScheduleIds: [],
+	shownPaychecks: ["2026-11-30", "2026-12-30"],
 	// Producer-shaped cash: due items sum to dueBeforeNextPaycheck, and
 	// spare = available + paycheckToday - dueBefore ($392.00 - $91.08).
 	cash: {

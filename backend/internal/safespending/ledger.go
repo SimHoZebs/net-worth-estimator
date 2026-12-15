@@ -187,15 +187,60 @@ func assignStatements(st *cutState, statements []statementSlice) {
 		// months (e.g. closing the 28th with payoff the 30th: Feb 28 and
 		// Mar 28 both pay off Mar 30). Count one statement per card per
 		// payoff so a paycheck never double-subtracts the same payoff
-		// from left.
-		duplicate := false
-		for _, existing := range s.Paychecks[owner].Statements {
+		// from left, merged by kind so left matches what the cash check
+		// and timeline debit across the shared payoff: a closed latest
+		// close is cumulative, so it alone is the amount; an open or
+		// scheduled latest close carries only its own period's charges,
+		// so the duplicate closes' amounts aggregate. Outstanding always
+		// aggregates, because payments settle the duplicate closes
+		// oldest first and the cash surfaces sum every slice. When the
+		// duplicate set contains an open slice, the merged statement
+		// keeps that slice's kind, start, and close for display, so the
+		// paycheck stays visible as an open cycle on the card, in the
+		// served shown paychecks, and in the spending review's open
+		// statement window.
+		duplicate := -1
+		for i, existing := range s.Paychecks[owner].Statements {
 			if existing.CardAccountID == slice.cardID && existing.PayoffDate == slice.payoff {
-				duplicate = true
+				duplicate = i
 				break
 			}
 		}
-		if duplicate {
+		if duplicate >= 0 {
+			existing := &s.Paychecks[owner].Statements[duplicate]
+			if slice.close == existing.Close {
+				continue
+			}
+			outstanding := sumMoneyPtr(existing.Outstanding, slice.outstanding)
+			if slice.close > existing.Close {
+				amount := existing.Amount
+				if slice.kind == "closed" {
+					amount = slice.amount
+				} else {
+					amount = sumMoneyPtr(existing.Amount, slice.amount)
+				}
+				kind, start, close := slice.kind, slice.start, slice.close
+				if existing.Kind == "open" {
+					kind, start, close = existing.Kind, existing.Start, existing.Close
+				}
+				*existing = types.SafeSpendingPaycheckStatement{
+					CardAccountID: slice.cardID,
+					Start:         start,
+					Close:         close,
+					PayoffDate:    slice.payoff,
+					Amount:        amount,
+					Kind:          kind,
+					Outstanding:   outstanding,
+				}
+			} else {
+				if existing.Kind != "closed" {
+					existing.Amount = sumMoneyPtr(existing.Amount, slice.amount)
+				}
+				existing.Outstanding = outstanding
+				if slice.kind == "open" {
+					existing.Kind, existing.Start, existing.Close = slice.kind, slice.start, slice.close
+				}
+			}
 			continue
 		}
 		s.Paychecks[owner].Statements = append(s.Paychecks[owner].Statements, types.SafeSpendingPaycheckStatement{
@@ -208,6 +253,15 @@ func assignStatements(st *cutState, statements []statementSlice) {
 			Outstanding:   slice.outstanding,
 		})
 	}
+}
+
+// sumMoneyPtr adds two known amounts in cents; either unknown leaves the
+// merged amount unknown.
+func sumMoneyPtr(a, b *float64) *float64 {
+	if a == nil || b == nil {
+		return nil
+	}
+	return money(*a + *b)
 }
 
 // assignBills totals the direct bills dated inside each paycheck period. A

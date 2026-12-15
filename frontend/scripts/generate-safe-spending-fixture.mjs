@@ -37,9 +37,7 @@ function billLiteral(bill) {
 	const fields = [
 		"id",
 		"transactionId",
-		"actualDate",
 		"scheduleId",
-		"accountId",
 		"name",
 		"date",
 		"amount",
@@ -127,7 +125,6 @@ export function summaryFixture(
 	overrides: Partial<SafeSpendingSummary> = {},
 ): SafeSpendingSummary {
 	return {
-		revision: "synthetic",
 		cashAsOf: ${literal(summary.cashAsOf)},
 		reasons: ${JSON.stringify(summary.reasons ?? [])},
 		cash: {
@@ -149,6 +146,9 @@ export function summaryFixture(
 		effectiveIncomeScheduleIds: ${JSON.stringify(summary.effectiveIncomeScheduleIds ?? [])},
 		candidateBillScheduleIds: ${JSON.stringify(summary.candidateBillScheduleIds ?? [])},
 		candidateIncomeScheduleIds: ${JSON.stringify(summary.candidateIncomeScheduleIds ?? [])},
+		candidateCardAccountIds: ${JSON.stringify(summary.candidateCardAccountIds ?? [])},
+		candidateCashAccountIds: ${JSON.stringify(summary.candidateCashAccountIds ?? [])},
+		shownPaychecks: ${JSON.stringify(summary.shownPaychecks ?? [])},
 		plannedPurchases: ${JSON.stringify(summary.plannedPurchases ?? [])},
 		...overrides,
 	};

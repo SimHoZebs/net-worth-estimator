@@ -16,7 +16,11 @@ import {
 } from "@/components/ui/tabs.tsx";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { PaycheckSection } from "@/pages/outlook/safe-spending/PaycheckSection.tsx";
-import { closingDayMissingText } from "@/pages/outlook/safe-spending/safeSpendingLabels.ts";
+import {
+	closingDayMissingText,
+	reasonNoteMessages,
+} from "@/pages/outlook/safe-spending/safeSpendingLabels.ts";
+import { SafeSpendingReasonNote } from "@/pages/outlook/safe-spending/SafeSpendingReasonNote.tsx";
 import type { Account, PlannedPurchase } from "../../domain/model.ts";
 import { buildPurchasePlannerModel } from "./purchase.adapter.ts";
 import type {
@@ -179,6 +183,9 @@ export function PurchasePlanner({
 						</TabsTrigger>
 					</TabsList>
 					<TabsContent value="paychecks" className="space-y-5">
+						<SafeSpendingReasonNote
+							messages={reasonNoteMessages(summary?.reasons, "purchases")}
+						/>
 						{model.paychecks.map((card) => (
 							<PaycheckCardView
 								key={card.paycheck.date}

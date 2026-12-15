@@ -1,6 +1,8 @@
 package safespending
 
 import (
+	"time"
+
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -47,7 +49,7 @@ func buildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 	today := st.s.CashAsOf
 	horizon := domain.AddMonthsClamped(today, 12)
 
-	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultSafeSpendingPaydayDay)
+	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultCardPayoffDay)
 	// The summary carries the effective selections the server used, so the
 	// frontend reads them as the single source instead of recomputing
 	// fallbacks. They echo for every summary, even without income.
@@ -57,33 +59,33 @@ func buildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 	st.s.EffectiveIncomeScheduleIDs = effectiveIncomeScheduleIDs(model, st.settings, st.selected)
 	st.s.CandidateBillScheduleIDs = candidateBillScheduleIDs(model, st.settings, st.selected)
 	st.s.CandidateIncomeScheduleIDs = candidateIncomeScheduleIDs(model, st.settings, st.selected)
+	st.s.CandidateCardAccountIDs = candidateCardAccountIDs(model)
+	st.s.CandidateCashAccountIDs = candidateCashAccountIDs(model, st.latest)
 	forecasts, _ := forecastLedgerPaydays(st, today, horizon)
 	if len(forecasts) > 0 {
-		// The ledger starts with the latest paycheck on or before the
-		// cash cut, or with the first upcoming one when no paycheck has
-		// been received yet. The bills window still starts at the cash
-		// cut then, so an unlinked bill due before that paycheck stays
-		// visible instead of rendering a backwards range.
-		first := 0
-		for i := range forecasts {
-			if forecasts[i].date <= today {
-				first = i
-			}
-		}
-		st.s.PeriodStart = forecasts[first].date
-		if forecasts[first].date > today {
+		// forecastLedgerPaydays already trims the forecast to its anchor:
+		// the latest paycheck on or before the cash cut, or the first
+		// upcoming one when no paycheck has been received yet. It is
+		// forecasts[0], computed once here. The window floor is that
+		// anchor date, or the cash cut when the anchor is upcoming, so an
+		// unlinked bill due before that paycheck stays visible instead of
+		// rendering a backwards range.
+		st.s.PeriodStart = forecasts[0].date
+		if forecasts[0].date > today {
 			st.s.PeriodStart = today
 		}
 		second := ""
-		if first+1 < len(forecasts) {
-			second = forecasts[first+1].date
+		if len(forecasts) > 1 {
+			second = forecasts[1].date
 		}
 		st.periodEnd = receivedPeriodEnd(second, horizon)
 		// The next paycheck is the first ledger date after the cash cut:
-		// the ledger start itself when no paycheck has been received.
+		// the ledger start itself when no paycheck has been received. A
+		// ledger with exactly one paycheck has no next paycheck, so the
+		// cash check stays empty.
 		nextDate := second
-		if forecasts[first].date > today {
-			nextDate = forecasts[first].date
+		if forecasts[0].date > today {
+			nextDate = forecasts[0].date
 		}
 		if nextDate != "" {
 			next := nextDate
@@ -92,12 +94,17 @@ func buildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		// Unlinked occurrences from before the anchor period stay outside
 		// the forecast: only in-period occurrences, plus linked or pending
 		// evidence, count.
-		buildObligations(st, model, settings, horizon, forecasts[0].date)
+		buildObligations(st, model, settings, horizon)
 		statements := buildLedgerStatements(st, payoffDay, horizon, forecasts)
 		// Card repayments net the statements above, then leave the served
 		// rows: the ledger, cash check and timeline below read direct bills.
 		compactCardRepayments(st)
 		buildPaycheckLedger(st, forecasts, statements, horizon)
+		// The Per-paycheck breakdown's range is ledger semantics, so the
+		// ledger owner serves it: the same month-end cutoff the card uses
+		// for its itemized bill rows decides whether the latest received
+		// paycheck carries a visible bill row into the range.
+		st.s.ShownPaychecks = shownPaycheckDates(st.s.Paychecks, firstOfNextMonth(today))
 		// Planned purchases are draws on the paycheck ledger; placement reads
 		// the base timeline and reapplies accepted draws.
 		base := baseCashFlow(st, forecasts, statements, horizon)
@@ -134,6 +141,78 @@ func billsThroughReceivedPeriod(bills []types.SafeSpendingBill, periodStart, per
 		kept = append(kept, bill)
 	}
 	return kept[:sortedBillsThrough(kept, periodEnd)]
+}
+
+// shownPaycheckDates is the Per-paycheck breakdown range over the served
+// paycheck ledger: a contiguous slice from the earliest of the first
+// paycheck paying an open statement, the default paycheck (the first not
+// yet received, or the last published one when all are received), and the
+// latest received paycheck when any of its bill rows is visible under
+// visibleBefore, through the later of the same inclusions. Closed and
+// scheduled statements do not extend the range. An empty visibleBefore
+// disables the cutoff, so any served bill row counts.
+func shownPaycheckDates(paychecks []types.SafeSpendingPaycheck, visibleBefore string) []string {
+	if len(paychecks) == 0 {
+		return []string{}
+	}
+	hasOpen := func(paycheck types.SafeSpendingPaycheck) bool {
+		for _, statement := range paycheck.Statements {
+			if statement.Kind == "open" {
+				return true
+			}
+		}
+		return false
+	}
+	firstOpen, lastOpen := -1, -1
+	defaultIndex := -1
+	latestReceived := -1
+	for i, paycheck := range paychecks {
+		if hasOpen(paycheck) {
+			if firstOpen == -1 {
+				firstOpen = i
+			}
+			lastOpen = i
+		}
+		if !paycheck.Received && defaultIndex == -1 {
+			defaultIndex = i
+		}
+		if paycheck.Received {
+			latestReceived = i
+		}
+	}
+	if defaultIndex == -1 {
+		defaultIndex = len(paychecks) - 1
+	}
+	first, last := defaultIndex, defaultIndex
+	if firstOpen != -1 {
+		first = min(firstOpen, defaultIndex)
+		last = max(lastOpen, defaultIndex)
+	}
+	if latestReceived != -1 {
+		visible := false
+		for _, bill := range paychecks[latestReceived].Bills {
+			if visibleBefore == "" || bill.Date < visibleBefore {
+				visible = true
+				break
+			}
+		}
+		if visible {
+			first = min(first, latestReceived)
+			last = max(last, latestReceived)
+		}
+	}
+	dates := []string{}
+	for i := first; i <= last; i++ {
+		dates = append(dates, paychecks[i].Date)
+	}
+	return dates
+}
+
+// firstOfNextMonth is the first day of the month after date: bill rows dated
+// on or after it are outside the month-end display cutoff.
+func firstOfNextMonth(date string) string {
+	anchor := domain.MustParseIsoDate(date)
+	return domain.FormatIsoDate(time.Date(anchor.Year(), anchor.Month()+1, 1, 0, 0, 0, 0, time.UTC))
 }
 
 func calendarDay(value, fallback int) int {

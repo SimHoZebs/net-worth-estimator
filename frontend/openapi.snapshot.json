@@ -6670,12 +6670,6 @@
 			"SafeSpendingBill": {
 				"additionalProperties": false,
 				"properties": {
-					"accountId": {
-						"type": "string"
-					},
-					"actualDate": {
-						"type": ["string", "null"]
-					},
 					"amount": {
 						"format": "double",
 						"type": ["number", "null"]
@@ -6703,9 +6697,7 @@
 				"required": [
 					"id",
 					"transactionId",
-					"actualDate",
 					"scheduleId",
-					"accountId",
 					"name",
 					"date",
 					"amount",
@@ -7048,6 +7040,20 @@
 						},
 						"type": ["array", "null"]
 					},
+					"candidateCardAccountIds": {
+						"description": "Every eligible card account id offered in Configure",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"candidateCashAccountIds": {
+						"description": "Every eligible cash account id offered in Configure",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
 					"candidateIncomeScheduleIds": {
 						"description": "Every eligible income schedule id offered in Configure",
 						"items": {
@@ -7121,12 +7127,15 @@
 						},
 						"type": ["array", "null"]
 					},
-					"revision": {
-						"type": "string"
+					"shownPaychecks": {
+						"description": "Dates of the paychecks the Per-paycheck breakdown shows, in ledger order; never null",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
 					}
 				},
 				"required": [
-					"revision",
 					"cashAsOf",
 					"reasons",
 					"cash",
@@ -7140,6 +7149,9 @@
 					"effectiveIncomeScheduleIds",
 					"candidateBillScheduleIds",
 					"candidateIncomeScheduleIds",
+					"candidateCardAccountIds",
+					"candidateCashAccountIds",
+					"shownPaychecks",
 					"plannedPurchases"
 				],
 				"type": "object"

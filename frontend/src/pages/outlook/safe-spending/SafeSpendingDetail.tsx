@@ -95,6 +95,8 @@ export function SafeSpendingDetail({
 				income: summary.effectiveIncomeScheduleIds ?? [],
 				candidateBills: summary.candidateBillScheduleIds ?? [],
 				candidateIncome: summary.candidateIncomeScheduleIds ?? [],
+				candidateCards: summary.candidateCardAccountIds ?? [],
+				candidateCash: summary.candidateCashAccountIds ?? [],
 			}
 		: emptySafeSpendingAutomatic;
 	const draft = useSafeSpendingDraft({

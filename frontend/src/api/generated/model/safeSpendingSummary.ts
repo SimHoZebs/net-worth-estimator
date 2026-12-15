@@ -17,6 +17,16 @@ export interface SafeSpendingSummary {
      */
   candidateBillScheduleIds: string[] | null;
   /**
+     * Every eligible card account id offered in Configure
+     * @nullable
+     */
+  candidateCardAccountIds: string[] | null;
+  /**
+     * Every eligible cash account id offered in Configure
+     * @nullable
+     */
+  candidateCashAccountIds: string[] | null;
+  /**
      * Every eligible income schedule id offered in Configure
      * @nullable
      */
@@ -62,5 +72,9 @@ export interface SafeSpendingSummary {
   plannedPurchases: PlannedPurchaseSummary[] | null;
   /** @nullable */
   reasons: string[] | null;
-  revision: string;
+  /**
+     * Dates of the paychecks the Per-paycheck breakdown shows, in ledger order; never null
+     * @nullable
+     */
+  shownPaychecks: string[] | null;
 }

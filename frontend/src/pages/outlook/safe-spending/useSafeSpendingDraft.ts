@@ -227,9 +227,10 @@ export function useSafeSpendingDraft({
 		);
 		try {
 			const pending = updateSettings(next, { retry: false });
-			if (!pending) throw new Error("Budget settings are not ready.");
+			if (!pending) throw new Error("Safe spending settings are not ready.");
 			const result = await pending;
-			if (result === null) throw new Error("Budget settings were not saved.");
+			if (result === null)
+				throw new Error("Safe spending settings were not saved.");
 			// Saved: unsaved changes and typed input clear against the new baseline.
 			setState({ overrides: emptyOverrides, inputOverrides: {} });
 		} catch {

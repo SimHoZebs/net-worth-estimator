@@ -22,10 +22,8 @@ function bill(
 		date,
 		amount,
 		status,
-		accountId: "checking",
 		scheduleId: null,
 		transactionId: null,
-		actualDate: null,
 	};
 }
 
@@ -348,7 +346,7 @@ describe("paycheck breakdown bar rendering", () => {
 	it("describes the paycheck bar with exact values and draws every share", () => {
 		const html = renderPaycheckMarkup(novemberPaycheck());
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,449.65. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal share $500.00. Left $95.52."',
+			'aria-label="Nov 30 paycheck $7,449.65. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
 		);
 		// Scope to the paycheck bar; other bars on the page draw their own shares.
 		const graphStart = html.indexOf('data-testid="paycheck-graph-2026-11-30"');
@@ -370,7 +368,7 @@ describe("paycheck breakdown bar rendering", () => {
 			["card-b", "card-a"],
 		);
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,449.65. Card B · Oct 20 – Nov 19 $2,615.01. Card A · Oct 18 – Nov 17 $275.55. Bills scheduled $3,963.57. Savings goal share $500.00. Left $95.52."',
+			'aria-label="Nov 30 paycheck $7,449.65. Card B · Oct 20 – Nov 19 $2,615.01. Card A · Oct 18 – Nov 17 $275.55. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
 		);
 	});
 
@@ -402,14 +400,12 @@ describe("paycheck breakdown bar rendering", () => {
 		expect(html).toContain('data-testid="paycheck-graph-2026-11-30"');
 		expect(html).not.toContain("data-boundary-marker");
 		expect(html).not.toContain("Paycheck · $7,244.13");
-		expect(html).toContain(
-			"Savings goal share · $500.00 ($110.00 not covered)",
-		);
+		expect(html).toContain("Savings goal · $500.00 ($110.00 not covered)");
 		expect(html).toContain(
 			'data-testid="paycheck-short-2026-11-30">Short $110.00',
 		);
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,244.13. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal share $500.00 ($110.00 not covered). Short $110.00."',
+			'aria-label="Nov 30 paycheck $7,244.13. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00 ($110.00 not covered). Short $110.00."',
 		);
 		// four drawn shares fill the paycheck; no Left segment draws
 		const graphStart = html.indexOf('data-testid="paycheck-graph-2026-11-30"');

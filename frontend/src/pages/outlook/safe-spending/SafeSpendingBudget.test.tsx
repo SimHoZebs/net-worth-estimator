@@ -21,7 +21,7 @@ const render = (overrides: Partial<SafeSpendingSummary> = {}) =>
 		/>,
 	);
 
-/** The Spare cash reserve block, separated from the paycheck section below. */
+/** The Spare cash block, separated from the paycheck section below. */
 const topSection = (html: string): string => {
 	const start = html.indexOf('aria-label="Spare cash"');
 	expect(start).toBeGreaterThan(-1);
@@ -184,7 +184,7 @@ describe("safe spending per-paycheck card cycles", () => {
 		expect(html).not.toContain("before a later payment");
 	});
 
-	it("shows unknown cash without a zero and names a missing baseline", () => {
+	it("shows unknown cash without a zero, keeps the slot Unavailable, and explains the missing baseline in a note", () => {
 		const html = render({
 			cash: {
 				dueItems: [],
@@ -195,7 +195,10 @@ describe("safe spending per-paycheck card cycles", () => {
 			},
 			reasons: ["cash-baseline-missing"],
 		});
-		expect(html).toContain('data-testid="spare-cash">Cash balance missing');
+		expect(html).toContain('data-testid="spare-cash">Unavailable');
+		expect(html).toContain(
+			"Cash is unknown because a selected cash account has no balance check, so add a balance check for that account.",
+		);
 		expect(html).toContain(
 			'Cash Unavailable · Due before <time dateTime="2026-11-30">Nov 30</time> Unavailable',
 		);
@@ -354,7 +357,7 @@ describe("safe spending per-paycheck bills", () => {
 	});
 });
 
-describe("safe spending paycheck budget spare-cash reserve block", () => {
+describe("safe spending paycheck budget spare-cash block", () => {
 	it("renders the November fixture cash check", () => {
 		const html = render();
 		expect(html).toContain("Spare cash");
@@ -366,7 +369,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		expect(html).not.toContain("—");
 	});
 
-	it("labels the reserve source with the latest received paycheck", () => {
+	it("labels the Spare cash source with the latest received paycheck", () => {
 		const html = render({
 			paychecks: [
 				paycheck({
@@ -385,12 +388,12 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		expect(top).toContain("From the");
 		expect(top).toContain('<time dateTime="2026-10-30">Oct 30</time>');
 		expect(top).not.toContain("Sep 30 paycheck");
-		// reserve label + formatted date
+		// Spare cash source label + formatted date
 		expect(top).toContain("From the <time");
 		expect(top).toMatch(/From the <time[^>]*>Oct 30<\/time> paycheck/);
 	});
 
-	it("omits the reserve-source label and bills in the top block when no paycheck has been received", () => {
+	it("omits the Spare cash source label and bills in the top block when no paycheck has been received", () => {
 		const html = render({
 			paychecks: [
 				paycheck({

@@ -134,7 +134,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		if _, err := s.SetPinnedEvaluations([]string{eval.InstanceID}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay}); err != nil {
+		if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultCardPayoffDay}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetLastSyncTime("before"); err != nil {

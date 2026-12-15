@@ -45,19 +45,19 @@ func (st *cutState) monthlySavingsGoal() float64 {
 // helpers below advance it through checkpoint selection, confirmed-fact application,
 // baseline derivation and the final availability gate.
 type cutState struct {
-	s              *types.SafeSpendingSummary
-	model          *types.FinancialModel
-	settings       *types.SafeSpendingSettings
-	profile        *types.FinancialProfile
-	latest         map[string]types.Checkpoint
-	selected       map[string]bool
-	balances       map[string]float64
-	transactions   []types.Transaction
-	ctx            *amounts
-	claims         claimStateResult
-	reconciliation incomeReconciliation
-	balanceViews   map[int64]cardstatements.RecordedBalance
-	cut            int64
+	s                *types.SafeSpendingSummary
+	model            *types.FinancialModel
+	settings         *types.SafeSpendingSettings
+	profile          *types.FinancialProfile
+	latest           map[string]types.Checkpoint
+	selected         map[string]bool
+	balances         map[string]float64
+	transactions     []types.Transaction
+	ctx              *amounts
+	claims           claimStateResult
+	paycheckReceipts paycheckReceipts
+	balanceViews     map[int64]cardstatements.RecordedBalance
+	cut              int64
 	// periodEnd bounds the first ledger period: the day before the second
 	// ledger paycheck, or the horizon when the ledger holds one paycheck.
 	periodEnd      string
@@ -82,11 +82,11 @@ type cutState struct {
 
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {
 	day := domain.FormatIsoDate(time.Unix(cut, 0))
-	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}, Paychecks: []types.SafeSpendingPaycheck{}, PlannedPurchases: []types.PlannedPurchaseSummary{}, Cash: types.SafeSpendingCash{DueItems: []types.SafeSpendingDueItem{}}}
+	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}, Paychecks: []types.SafeSpendingPaycheck{}, ShownPaychecks: []string{}, PlannedPurchases: []types.PlannedPurchaseSummary{}, Cash: types.SafeSpendingCash{DueItems: []types.SafeSpendingDueItem{}}}
 	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, cut: cut, uncovered: map[string]*float64{}}
 	st.claims = claimState(model, cut)
 	st.applyConfirmedFacts()
-	st.reconciliation = st.reconcileIncome()
+	st.paycheckReceipts = st.collectPaycheckReceipts()
 	st.deriveBaselines()
 	return st
 }

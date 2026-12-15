@@ -201,7 +201,7 @@ export function updateSettingsForScope(scope: UserScope = getUserScope()) {
 				if (scope !== getUserScope()) return;
 				notifyError(
 					"safe-spending-settings",
-					`Budget settings were not saved. ${error instanceof Error ? error.message : "Unknown error"}`,
+					`Safe spending settings were not saved. ${error instanceof Error ? error.message : "Unknown error"}`,
 					retry
 						? {
 								label: "Retry save",

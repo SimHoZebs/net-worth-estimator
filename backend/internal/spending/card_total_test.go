@@ -55,3 +55,20 @@ func TestCardTotalForUneffectiveCard(t *testing.T) {
 		t.Fatalf("period start = %q, want fallback %q", total.PeriodStart, input.Summary.PeriodStart)
 	}
 }
+
+// A merged shared-payoff statement keeps its open February display, so the
+// spending review's open-start lookup still finds the card's window start.
+func TestOpenStatementStartsFindsMergedOpenStatement(t *testing.T) {
+	paychecks := []types.SafeSpendingPaycheck{
+		{
+			Date: "2026-03-30",
+			Statements: []types.SafeSpendingPaycheckStatement{
+				{CardAccountID: cardID, Start: "2026-01-29", Close: "2026-02-28", Kind: "open"},
+			},
+		},
+	}
+	starts := openStatementStarts(paychecks)
+	if starts[cardID] != "2026-01-29" {
+		t.Fatalf("open starts = %v, want %s at 2026-01-29", starts, cardID)
+	}
+}

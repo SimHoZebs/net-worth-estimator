@@ -54,7 +54,7 @@ export function SafeSpendingDetailShell({
 					{caption && <p className="mb-2 type-eyebrow">{caption}</p>}
 					<SheetTitle>{title}</SheetTitle>
 					<SheetDescription className="sr-only">
-						SafeSpending detail view
+						{labels.detailView}
 					</SheetDescription>
 					{headerStatus && (
 						<div className="text-xs text-muted-foreground">{headerStatus}</div>
@@ -74,7 +74,7 @@ export function SafeSpendingDetailShell({
 						<TabsList
 							variant="line"
 							scrollable
-							aria-label="SafeSpending detail view"
+							aria-label={labels.detailView}
 							activateOnFocus
 							className="mb-4 shrink-0 gap-6 max-sm:gap-5"
 						>
