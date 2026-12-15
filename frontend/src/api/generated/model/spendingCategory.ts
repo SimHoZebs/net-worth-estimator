@@ -8,11 +8,8 @@ import type { SpendingAllocation } from './spendingAllocation.ts';
 import type { SpendingCategoryCategory } from './spendingCategoryCategory.ts';
 
 export interface SpendingCategory {
-  /**
-     * Partial allocations: one entry per transaction whose allocated amount differs from its full transaction amount
-     * @nullable
-     */
-  allocations?: SpendingAllocation[] | null;
+  /** Partial allocations: one entry per transaction whose allocated amount differs from its full transaction amount */
+  allocations?: SpendingAllocation[];
   /**
      * Mean allocated amount per transaction in dollars; null when total is null
      * @nullable
@@ -26,11 +23,8 @@ export interface SpendingCategory {
      * @nullable
      */
   total: number | null;
-  /**
-     * Counting transactions in this category, in activity order
-     * @nullable
-     */
-  transactionIds: string[] | null;
+  /** Counting transactions in this category, in activity order */
+  transactionIds: string[];
   /**
      * Median of the preceding periods' category totals in dollars; null below three preceding periods
      * @nullable

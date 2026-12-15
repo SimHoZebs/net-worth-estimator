@@ -11,11 +11,8 @@ import type { SafeSpendingPaycheckStatement } from './safeSpendingPaycheckStatem
 export interface SafeSpendingPaycheck {
   /** @nullable */
   amount: number | null;
-  /**
-     * In-period direct bills behind billsPaid/billsScheduled, in date order; never null
-     * @nullable
-     */
-  bills: SafeSpendingBill[] | null;
+  /** In-period direct bills behind billsPaid/billsScheduled, in date order; never null */
+  bills: SafeSpendingBill[];
   /**
      * In-period direct bills already paid or held
      * @nullable
@@ -34,13 +31,11 @@ export interface SafeSpendingPaycheck {
   date: string;
   /** @nullable */
   left: number | null;
-  /** @nullable */
-  purchases: PlannedPurchaseDraw[] | null;
+  purchases: PlannedPurchaseDraw[];
   /** @nullable */
   purchasesTotal: number | null;
   /** Whether the paycheck date is on or before the cash cut */
   received: boolean;
   savingsGoal: number;
-  /** @nullable */
-  statements: SafeSpendingPaycheckStatement[] | null;
+  statements: SafeSpendingPaycheckStatement[];
 }

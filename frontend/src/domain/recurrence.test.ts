@@ -100,7 +100,6 @@ describe("current schedule recurrence reader", () => {
 		{ unit: "day", interval: 1.5 },
 		{ unit: "day", interval: "1" },
 		{ unit: "week", interval: 1 },
-		{ unit: "week", interval: 1, weekdays: null },
 		{ unit: "week", interval: 1, weekdays: [] },
 		{ unit: "week", interval: 1, weekdays: [2, 2] },
 		{ unit: "week", interval: 1, weekdays: [2, 7] },

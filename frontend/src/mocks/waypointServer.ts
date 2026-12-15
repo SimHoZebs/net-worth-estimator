@@ -1164,7 +1164,7 @@ export function stubTestServer(
 		}
 		if (path === "/v1/payment-terms" && method === "GET") {
 			return ok({
-				paymentTerms: structuredClone(current.paymentTerms ?? []),
+				paymentTerms: structuredClone(current.paymentTerms),
 				revision: revisionValue,
 			});
 		}
@@ -1185,7 +1185,7 @@ export function stubTestServer(
 			const [, accountId] = match;
 			return write(() => {
 				current.paymentTerms = (
-					(current.paymentTerms ?? []) as unknown as Record<string, unknown>[]
+					current.paymentTerms as unknown as Record<string, unknown>[]
 				).filter(
 					(row) => row.accountId !== decodeURIComponent(accountId!),
 				) as unknown as typeof current.paymentTerms;

@@ -27,7 +27,7 @@ function pinsOptions() {
 				const data = (await getPinnedEvaluations({ signal })).data;
 				assertCurrentScope(scope, signal, "The active resource changed.");
 				dismissKey("evaluation-pins");
-				return data.instanceIds ?? [];
+				return data.instanceIds;
 			} catch (error) {
 				if (scope === getUserScope() && !signal.aborted)
 					notifyError(
@@ -75,8 +75,7 @@ export async function togglePin(id: string): Promise<boolean> {
 			cache.setQueryData(key, next);
 			try {
 				const data = (await setPinnedEvaluations({ instanceIds: next })).data;
-				if (scope === getUserScope())
-					cache.setQueryData(key, data.instanceIds ?? []);
+				if (scope === getUserScope()) cache.setQueryData(key, data.instanceIds);
 			} catch (error) {
 				if (scope === getUserScope()) cache.setQueryData(key, previous);
 				throw error;

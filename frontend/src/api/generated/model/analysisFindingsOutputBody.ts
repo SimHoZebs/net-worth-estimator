@@ -9,7 +9,6 @@ import type { AnalysisFinding } from './analysisFinding.ts';
 export interface AnalysisFindingsOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  findings: AnalysisFinding[] | null;
+  findings: AnalysisFinding[];
   nextCursor: string;
 }

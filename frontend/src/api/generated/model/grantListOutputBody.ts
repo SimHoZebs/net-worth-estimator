@@ -9,6 +9,5 @@ import type { SharingGrant } from './sharingGrant.ts';
 export interface GrantListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  grants: SharingGrant[] | null;
+  grants: SharingGrant[];
 }

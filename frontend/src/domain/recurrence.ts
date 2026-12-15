@@ -20,7 +20,7 @@ export interface Recurrence {
 	/** Repeat step, 1..99. */
 	interval: number;
 	/** Weekly only: 0=Sun..6=Sat. Must include the start-date weekday. */
-	weekdays?: number[] | null;
+	weekdays?: number[];
 	/** Monthly only: calendar-date anchor or nth-weekday anchor. */
 	monthlyMode?: MonthlyMode;
 }
@@ -258,10 +258,9 @@ export function recurrenceFromScheduleLike(
 	const unit = parseUnion(value.unit, RECURRENCE_UNITS);
 	const interval = validInterval(value.interval);
 	if (unit === null || interval === null) return null;
-	let weekdays: number[] | null | undefined;
-	if (value.weekdays !== undefined) {
-		if (value.weekdays === null) weekdays = null;
-		else if (validWeekdays(value.weekdays)) weekdays = value.weekdays;
+	let weekdays: number[] | undefined;
+	if (value.weekdays !== undefined && value.weekdays !== null) {
+		if (validWeekdays(value.weekdays)) weekdays = value.weekdays;
 		else return null;
 	}
 	let monthlyMode: MonthlyMode | undefined;

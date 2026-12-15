@@ -156,7 +156,7 @@ describe("remote projection mapping and SSE", () => {
 	it("accepts transaction events without account deltas", () => {
 		const model = modelFixture();
 		const result = projectionResultFixture();
-		result.transactionEvents![0]!.accountDeltas = null;
+		result.transactionEvents![0]!.accountDeltas = [];
 		const local = projectionResultToLocal(result, model);
 		expect(local.transactions[0]).toMatchObject({
 			transactionId: "salary",

@@ -11,6 +11,5 @@ export interface GroupDetailOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   group: Group;
-  /** @nullable */
-  members: GroupMember[] | null;
+  members: GroupMember[];
 }

@@ -425,12 +425,14 @@ type TransactionClaim struct {
 // same-key settlement fills the real posted time. Transactions
 // never repeat; repetition is owned by Schedule, which expands into occurrences at projection time. A
 // transaction with a Claim is an actual recorded against one scheduled
-// occurrence of its rule.
+// occurrence of its rule. Destinations is genuinely nullable: nil means
+// the external counterparty receives the money, which is distinct from an
+// empty list.
 type Transaction struct {
 	ID              string                      `json:"id"`
 	Name            string                      `json:"name"`
 	SourceAccountID *string                     `json:"sourceAccountId"`
-	Destinations    []string                    `json:"destinations"`
+	Destinations    []string                    `json:"destinations" nullable:"true"`
 	Amount          TransactionAmountResolution `json:"amount"`
 	PostedTime      int64                       `json:"postedTime"`
 	TransactionTime int64                       `json:"transactionTime"`
@@ -460,12 +462,13 @@ type Transaction struct {
 // produces occurrences that execute exactly like transactions. Rate behavior
 // (occurrence-rate, growth-factor, volatility) lives in the amount inputs,
 // the same descriptors one-time transactions use; the rule contributes only
-// schedule context (frequency divisor, start date).
+// schedule context (frequency divisor, start date). Destinations follows
+// the transaction rule: nil is the external counterparty.
 type Schedule struct {
 	ID              string                      `json:"id"`
 	Name            string                      `json:"name"`
 	SourceAccountID *string                     `json:"sourceAccountId"`
-	Destinations    []string                    `json:"destinations"`
+	Destinations    []string                    `json:"destinations" nullable:"true"`
 	Amount          TransactionAmountResolution `json:"amount"`
 	Recurrence      Recurrence                  `json:"recurrence"`
 	StartDate       IsoDate                     `json:"startDate"`
@@ -485,6 +488,30 @@ type FinancialModel struct {
 	Schedules        []Schedule        `json:"schedules"`
 	PaymentTerms     []PaymentTerms    `json:"paymentTerms"`
 	PlannedPurchases []PlannedPurchase `json:"plannedPurchases,omitempty"`
+}
+
+// MarshalJSON encodes every list field as [] rather than null: the wire
+// contract marks these arrays non-nullable, and a nil slice would
+// otherwise emit null (for example a loaded model with no payment terms).
+func (m FinancialModel) MarshalJSON() ([]byte, error) {
+	type financialModelWire FinancialModel
+	wire := financialModelWire(m)
+	if wire.Accounts == nil {
+		wire.Accounts = []Account{}
+	}
+	if wire.Checkpoints == nil {
+		wire.Checkpoints = []Checkpoint{}
+	}
+	if wire.Transactions == nil {
+		wire.Transactions = []Transaction{}
+	}
+	if wire.Schedules == nil {
+		wire.Schedules = []Schedule{}
+	}
+	if wire.PaymentTerms == nil {
+		wire.PaymentTerms = []PaymentTerms{}
+	}
+	return json.Marshal(wire)
 }
 
 // PaymentTerms is mechanism config linked to one debt account. Accounts
@@ -512,6 +539,32 @@ type ModelOverrides struct {
 	DisabledAccountIDs     []string      `json:"disabledAccountIds"`
 	DisabledTransactionIDs []string      `json:"disabledTransactionIds"`
 	DisabledScheduleIDs    []string      `json:"disabledScheduleIds"`
+}
+
+// MarshalJSON encodes every list field as [] rather than null, matching
+// the non-nullable array contract.
+func (o ModelOverrides) MarshalJSON() ([]byte, error) {
+	type modelOverridesWire ModelOverrides
+	wire := modelOverridesWire(o)
+	if wire.AddedAccounts == nil {
+		wire.AddedAccounts = []Account{}
+	}
+	if wire.AddedTransactions == nil {
+		wire.AddedTransactions = []Transaction{}
+	}
+	if wire.AddedRules == nil {
+		wire.AddedRules = []Schedule{}
+	}
+	if wire.DisabledAccountIDs == nil {
+		wire.DisabledAccountIDs = []string{}
+	}
+	if wire.DisabledTransactionIDs == nil {
+		wire.DisabledTransactionIDs = []string{}
+	}
+	if wire.DisabledScheduleIDs == nil {
+		wire.DisabledScheduleIDs = []string{}
+	}
+	return json.Marshal(wire)
 }
 
 func EmptyModelOverrides() ModelOverrides {

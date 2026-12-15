@@ -7,8 +7,7 @@
 import type { AmountFieldSpec } from './amountFieldSpec.ts';
 
 export interface AmountProviderInfo {
-  /** @nullable */
-  argFields?: AmountFieldSpec[] | null;
+  argFields?: AmountFieldSpec[];
   description: string;
   name: string;
   volatile?: boolean;

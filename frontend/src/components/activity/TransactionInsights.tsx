@@ -198,7 +198,7 @@ function suggestionEvidence(suggestion: InsightSuggestion): string {
 		return `${suggestion.candidates.length} posted charges match this hold. Pick the one it posted as.`;
 	}
 	if (suggestion.kind === "bnpl") {
-		const reasons = (suggestion.finding.evidence ?? [])
+		const reasons = suggestion.finding.evidence
 			.map((item) => item.reason)
 			.filter(Boolean);
 		if (reasons.length) return reasons.join(" ");

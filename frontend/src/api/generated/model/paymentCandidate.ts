@@ -12,8 +12,7 @@ export interface PaymentCandidate {
   amountDelta?: number;
   currency: string;
   dayGapToDue?: number;
-  /** @nullable */
-  evidence: PaymentEvidence[] | null;
+  evidence: PaymentEvidence[];
   name: string;
   postedDate: string;
   transactionId: string;

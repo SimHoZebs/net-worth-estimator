@@ -211,7 +211,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AccountBalanceRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"asOf": {
 						"type": "string"
@@ -330,7 +330,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"syncBatchId": {
 						"type": "string"
@@ -388,13 +388,13 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"signals": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"syncBatchId": {
 						"type": "string"
@@ -430,7 +430,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AccountClassificationNotice"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"syncBatchId": {
 						"type": "string"
@@ -469,7 +469,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -488,7 +488,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AccountComponent"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"interestScheduleId": {
 						"type": "string"
@@ -733,13 +733,13 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"matches": {
 						"items": {
 							"$ref": "#/components/schemas/Transaction"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"patternKey": {
 						"type": "string"
@@ -859,7 +859,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AmountFieldSpec"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"description": {
 						"type": "string"
@@ -881,7 +881,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AmountFieldSpec"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"description": {
 						"type": "string"
@@ -909,13 +909,13 @@
 						"items": {
 							"$ref": "#/components/schemas/AmountProviderInfo"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"resolvers": {
 						"items": {
 							"$ref": "#/components/schemas/AmountResolverInfo"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["resolvers", "providers"],
@@ -986,7 +986,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AnalysisEvidence"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"judgment": {
 						"$ref": "#/components/schemas/AnalysisJudgment"
@@ -1060,7 +1060,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["code", "reason", "transactionIds"],
@@ -1193,7 +1193,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AnalysisEvidence"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"feedbackRevision": {
 						"format": "int64",
@@ -1295,7 +1295,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AnalysisFinding"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"nextCursor": {
 						"type": "string"
@@ -1352,7 +1352,7 @@
 						"items": {
 							"$ref": "#/components/schemas/TransactionFacts"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -1490,7 +1490,7 @@
 						"items": {
 							"$ref": "#/components/schemas/StatementAllocationRead"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["statements", "revision"],
@@ -1557,7 +1557,7 @@
 						"items": {
 							"$ref": "#/components/schemas/CardTotalShare"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["shares"],
@@ -1623,7 +1623,7 @@
 						"items": {
 							"$ref": "#/components/schemas/Checkpoint"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -1646,7 +1646,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ProfileCity"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["cities"],
@@ -1668,7 +1668,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AccountClassification"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"syncBatchId": {
 						"type": "string"
@@ -1693,7 +1693,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AccountClassificationNoticeBatch"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["batches"],
@@ -1815,7 +1815,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"patternKey": {
 						"type": "string"
@@ -1863,7 +1863,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PositionAccount"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"asOfDate": {
 						"type": "string"
@@ -1887,7 +1887,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"budget": {
 						"format": "double",
@@ -2069,7 +2069,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"result": {
 						"$ref": "#/components/schemas/ProjectionResult"
@@ -2244,7 +2244,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"fromAddress": {
 						"type": "string"
@@ -2355,7 +2355,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ErrorDetail"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"instance": {
 						"description": "A URI reference that identifies the specific occurrence of the problem.",
@@ -2397,13 +2397,13 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"relatedTransactionIds": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"severity": {
 						"enum": ["info", "warning", "error"],
@@ -2434,7 +2434,7 @@
 									"items": {
 										"$ref": "#/components/schemas/EvaluationDiagnostic"
 									},
-									"type": ["array", "null"]
+									"type": "array"
 								},
 								"instanceId": {
 									"type": "string"
@@ -2461,7 +2461,7 @@
 							],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"cycleFulfillment": {
 						"items": {
@@ -2481,7 +2481,7 @@
 									"items": {
 										"$ref": "#/components/schemas/EvaluationDiagnostic"
 									},
-									"type": ["array", "null"]
+									"type": "array"
 								},
 								"instanceId": {
 									"type": "string"
@@ -2508,7 +2508,7 @@
 							],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"financialIndependence": {
 						"items": {
@@ -2528,7 +2528,7 @@
 									"items": {
 										"$ref": "#/components/schemas/EvaluationDiagnostic"
 									},
-									"type": ["array", "null"]
+									"type": "array"
 								},
 								"instanceId": {
 									"type": "string"
@@ -2562,7 +2562,7 @@
 							],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"netWorthThreshold": {
 						"items": {
@@ -2582,7 +2582,7 @@
 									"items": {
 										"$ref": "#/components/schemas/EvaluationDiagnostic"
 									},
-									"type": ["array", "null"]
+									"type": "array"
 								},
 								"instanceId": {
 									"type": "string"
@@ -2609,7 +2609,7 @@
 							],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"transactionFulfillment": {
 						"items": {
@@ -2629,7 +2629,7 @@
 									"items": {
 										"$ref": "#/components/schemas/EvaluationDiagnostic"
 									},
-									"type": ["array", "null"]
+									"type": "array"
 								},
 								"instanceId": {
 									"type": "string"
@@ -2656,7 +2656,7 @@
 							],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -2722,7 +2722,7 @@
 							"required": ["instanceId", "name", "enabled", "config"],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"cycleFulfillment": {
 						"items": {
@@ -2734,7 +2734,7 @@
 											"items": {
 												"type": "string"
 											},
-											"type": ["array", "null"]
+											"type": "array"
 										},
 										"budget": {
 											"format": "double",
@@ -2759,7 +2759,7 @@
 							"required": ["instanceId", "name", "enabled", "config"],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"financialIndependence": {
 						"items": {
@@ -2782,7 +2782,7 @@
 											"items": {
 												"type": "string"
 											},
-											"type": ["array", "null"]
+											"type": "array"
 										},
 										"evaluationYears": {
 											"type": "number"
@@ -2820,7 +2820,7 @@
 												},
 												"type": "object"
 											},
-											"type": ["array", "null"]
+											"type": "array"
 										},
 										"withdrawalRate": {
 											"format": "double",
@@ -2842,7 +2842,7 @@
 							"required": ["instanceId", "name", "enabled", "config"],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"netWorthThreshold": {
 						"items": {
@@ -2870,7 +2870,7 @@
 							"required": ["instanceId", "name", "enabled", "config"],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"transactionFulfillment": {
 						"items": {
@@ -2900,7 +2900,7 @@
 							"required": ["instanceId", "name", "enabled", "config"],
 							"type": "object"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -2971,13 +2971,13 @@
 						"items": {
 							"$ref": "#/components/schemas/FIRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"runOutcomes": {
 						"items": {
 							"$ref": "#/components/schemas/FIRunOutcome"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["milestones", "rows", "runOutcomes"],
@@ -3031,7 +3031,7 @@
 						"items": {
 							"$ref": "#/components/schemas/FIBalanceTrajectoryAccount"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"date": {
 						"type": "string"
@@ -3047,7 +3047,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"date": {
 						"type": "string"
@@ -3060,7 +3060,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"requestedAmount": {
 						"format": "double",
@@ -3135,7 +3135,7 @@
 						"items": {
 							"$ref": "#/components/schemas/FIAssetContribution"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"coverageRatio": {
 						"format": "double",
@@ -3191,17 +3191,10 @@
 				"additionalProperties": false,
 				"properties": {
 					"balanceTrajectory": {
-						"anyOf": [
-							{
-								"items": {
-									"$ref": "#/components/schemas/FIBalanceTrajectoryPoint"
-								},
-								"type": "array"
-							},
-							{
-								"type": "null"
-							}
-						]
+						"items": {
+							"$ref": "#/components/schemas/FIBalanceTrajectoryPoint"
+						},
+						"type": "array"
 					},
 					"candidateDate": {
 						"type": "string"
@@ -3327,13 +3320,13 @@
 						"items": {
 							"$ref": "#/components/schemas/Account"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"checkpoints": {
 						"items": {
 							"$ref": "#/components/schemas/Checkpoint"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"evaluations": {
 						"$ref": "#/components/schemas/EvaluationTables"
@@ -3342,19 +3335,19 @@
 						"items": {
 							"$ref": "#/components/schemas/PaymentTerms"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"plannedPurchases": {
 						"items": {
 							"$ref": "#/components/schemas/PlannedPurchase"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"schedules": {
 						"items": {
 							"$ref": "#/components/schemas/Schedule"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"sourcePath": {
 						"type": "string"
@@ -3363,7 +3356,7 @@
 						"items": {
 							"$ref": "#/components/schemas/Transaction"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -3393,7 +3386,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"model": {
 						"$ref": "#/components/schemas/FinancialModel"
@@ -3403,7 +3396,7 @@
 							"items": {
 								"type": "string"
 							},
-							"type": ["array", "null"]
+							"type": "array"
 						},
 						"type": "object"
 					},
@@ -3520,13 +3513,13 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"unobservedAccounts": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["observedAccounts", "unobservedAccounts"],
@@ -3554,7 +3547,7 @@
 						"items": {
 							"$ref": "#/components/schemas/FlowSourceRecord"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"to": {
 						"type": "string"
@@ -3573,7 +3566,7 @@
 						"items": {
 							"$ref": "#/components/schemas/FlowEdge"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"endDate": {
 						"type": "string"
@@ -3582,7 +3575,7 @@
 						"items": {
 							"$ref": "#/components/schemas/FlowNode"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"reconciliation": {
 						"$ref": "#/components/schemas/FlowReconciliation"
@@ -3597,7 +3590,7 @@
 						"items": {
 							"$ref": "#/components/schemas/FlowUnmatchedEvent"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -3785,7 +3778,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"type": "object"
@@ -3801,7 +3794,7 @@
 						"items": {
 							"$ref": "#/components/schemas/FundingGapLedgerEntry"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"fundingAccountId": {
 						"type": "string"
@@ -3998,7 +3991,7 @@
 						"items": {
 							"$ref": "#/components/schemas/EmailReceipt"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["receipts", "nextCursor"],
@@ -4063,7 +4056,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SharingGrant"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["grants"],
@@ -4130,7 +4123,7 @@
 						"items": {
 							"$ref": "#/components/schemas/GroupMember"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["group", "members"],
@@ -4159,7 +4152,7 @@
 						"items": {
 							"$ref": "#/components/schemas/GroupFeedAudience"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"fixedAmount": {
 						"description": "Fixed amount through the shared fixed-amount rule; absent when calculated",
@@ -4203,7 +4196,7 @@
 						"items": {
 							"$ref": "#/components/schemas/GroupFeedItem"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"page": {
 						"$ref": "#/components/schemas/FeedPage"
@@ -4294,7 +4287,7 @@
 						"items": {
 							"$ref": "#/components/schemas/Group"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["groups"],
@@ -4371,7 +4364,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -4493,7 +4486,7 @@
 						"items": {
 							"$ref": "#/components/schemas/GroupInvite"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["invites"],
@@ -4579,7 +4572,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"typicalAmount": {
 						"type": "string"
@@ -4607,13 +4600,13 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"excludeSignals": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"label": {
 						"type": "string"
@@ -4622,7 +4615,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"suggestWithoutSignal": {
 						"type": "boolean"
@@ -4631,7 +4624,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -4698,7 +4691,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AccountLink"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["links"],
@@ -4720,7 +4713,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AnalysisStatus"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["analyses"],
@@ -4742,7 +4735,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PlannedPurchase"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -4770,7 +4763,7 @@
 						"items": {
 							"$ref": "#/components/schemas/Receipt"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["receipts", "extractionAvailable"],
@@ -4792,7 +4785,7 @@
 						"items": {
 							"$ref": "#/components/schemas/TransferLink"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["links"],
@@ -4918,7 +4911,7 @@
 						"items": {
 							"$ref": "#/components/schemas/GroupMember"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["members"],
@@ -4948,37 +4941,37 @@
 						"items": {
 							"$ref": "#/components/schemas/Account"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"addedSchedules": {
 						"items": {
 							"$ref": "#/components/schemas/Schedule"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"addedTransactions": {
 						"items": {
 							"$ref": "#/components/schemas/Transaction"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"disabledAccountIds": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"disabledScheduleIds": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"disabledTransactionIds": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -5002,7 +4995,7 @@
 					},
 					"path": {
 						"items": {},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"severity": {
 						"enum": ["error", "warning"],
@@ -5152,7 +5145,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PatternOccurrence"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"cadence": {
 						"type": "string"
@@ -5238,7 +5231,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PatternOccurrence"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"patternKey": {
 						"type": "string"
@@ -5256,7 +5249,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PatternDatedAmount"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -5299,7 +5292,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PaymentEvidence"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"name": {
 						"type": "string"
@@ -5370,7 +5363,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PaymentTerms"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -5395,7 +5388,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["instanceIds"],
@@ -5417,7 +5410,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["instanceIds"],
@@ -5587,7 +5580,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"enabled": {
 						"type": "boolean"
@@ -5661,7 +5654,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"result": {
 						"$ref": "#/components/schemas/CurrentPosition"
@@ -5707,7 +5700,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AmountPreset"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["presets"],
@@ -5727,7 +5720,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"saved": {
 						"type": "boolean"
@@ -5914,7 +5907,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ProjectionAccountSummary"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"evaluations": {
 						"$ref": "#/components/schemas/EvaluationResultTables"
@@ -5935,7 +5928,7 @@
 						"items": {
 							"$ref": "#/components/schemas/TransactionEventWire"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -5987,7 +5980,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ProjectionRowWire"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["rows"],
@@ -6023,7 +6016,7 @@
 						"items": {
 							"$ref": "#/components/schemas/AccountSnapshotWire"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"date": {
 						"type": "string"
@@ -6070,7 +6063,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"fallbackProjectionStartDate": {
 						"type": "string"
@@ -6093,7 +6086,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"enabled": {
 						"type": "boolean"
@@ -6227,7 +6220,7 @@
 							"$ref": "#/components/schemas/ReceiptItem"
 						},
 						"maxItems": 200,
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"merchant": {
 						"maxLength": 200,
@@ -6277,7 +6270,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"provenance": {
 						"$ref": "#/components/schemas/ReceiptProvenance"
@@ -6376,7 +6369,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"receipt": {
 						"$ref": "#/components/schemas/Receipt"
@@ -6441,7 +6434,7 @@
 							"format": "int64",
 							"type": "integer"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["unit", "interval"],
@@ -6748,7 +6741,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SafeSpendingDueItem"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"paycheckToday": {
 						"format": "double",
@@ -6835,7 +6828,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SafeSpendingBill"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"billsPaid": {
 						"description": "In-period direct bills already paid or held",
@@ -6863,7 +6856,7 @@
 						"items": {
 							"$ref": "#/components/schemas/PlannedPurchaseDraw"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"purchasesTotal": {
 						"format": "double",
@@ -6881,7 +6874,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SafeSpendingPaycheckStatement"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -7015,28 +7008,28 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"candidateCardAccountIds": {
 						"description": "Every eligible card account id offered in Configure",
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"candidateCashAccountIds": {
 						"description": "Every eligible cash account id offered in Configure",
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"candidateIncomeScheduleIds": {
 						"description": "Every eligible income schedule id offered in Configure",
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"cash": {
 						"$ref": "#/components/schemas/SafeSpendingCash"
@@ -7050,28 +7043,28 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"effectiveCardAccountIds": {
 						"description": "Tracked card ids the server used; the single source for activity filtering",
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"effectiveCashAccountIds": {
 						"description": "Cash account ids the server used; the single source for activity filtering",
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"effectiveIncomeScheduleIds": {
 						"description": "Income schedule ids the server used",
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"forecastCashRoom": {
 						"description": "Lowest projected cash balance; signed",
@@ -7086,7 +7079,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SafeSpendingPaycheck"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"periodStart": {
 						"description": "Inclusive UTC start date of the window for bills and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming",
@@ -7096,20 +7089,20 @@
 						"items": {
 							"$ref": "#/components/schemas/PlannedPurchaseSummary"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"reasons": {
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"shownPaychecks": {
 						"description": "Dates of the paychecks the Per-paycheck breakdown shows, in ledger order; never null",
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": [
@@ -7519,7 +7512,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -7644,7 +7637,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ScheduleRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["schedules", "revision"],
@@ -7666,7 +7659,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"scheduleId": {
 						"type": "string"
@@ -7700,7 +7693,7 @@
 							"format": "int64",
 							"type": "integer"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["unit", "interval"],
@@ -7746,7 +7739,7 @@
 									"format": "int64",
 									"type": "integer"
 								},
-								"type": ["array", "null"]
+								"type": "array"
 							}
 						},
 						"required": ["unit", "interval"],
@@ -7992,7 +7985,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SettleCandidateRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"transactionId": {
 						"type": "string"
@@ -8080,7 +8073,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SharedCardTotal"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["totals"],
@@ -8102,7 +8095,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SharedTransactionRef"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["shared"],
@@ -8185,7 +8178,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"enabled": {
 						"type": "boolean"
@@ -8229,7 +8222,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"eligibleTransactions": {
 						"format": "int64",
@@ -8279,14 +8272,14 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingByCard"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"cashPayments": {
 						"description": "Outgoing cash legs of structural transfers, newest first",
 						"items": {
 							"$ref": "#/components/schemas/SpendingActivityRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"cashPaymentsTotal": {
 						"description": "Cash-payment total in dollars; null when any cash-payment amount is unknown",
@@ -8303,7 +8296,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingActivityRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"total": {
 						"description": "Spending-row total in dollars; null when any spending amount is unknown",
@@ -8403,7 +8396,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"direction": {
 						"enum": ["in", "out"],
@@ -8504,7 +8497,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingAllocation"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"average": {
 						"description": "Mean allocated amount per transaction in dollars; null when total is null",
@@ -8582,7 +8575,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"typical": {
 						"description": "Median of the preceding periods' category totals in dollars; null below three preceding periods",
@@ -8613,7 +8606,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingCategory"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"count": {
 						"description": "Distinct transactions allocating to this group",
@@ -8646,7 +8639,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingAllocation"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"needsCategoryCount": {
 						"description": "Distinct transactions with a needs-a-category allocation",
@@ -8662,7 +8655,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"total": {
 						"description": "Group total in dollars including needs-a-category rows; null when any contributing amount is unknown",
@@ -8674,7 +8667,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"typical": {
 						"description": "Median of the preceding periods' group totals in dollars; null below three preceding periods",
@@ -8721,7 +8714,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["merchantKey", "name", "total", "count", "transactionIds"],
@@ -8845,7 +8838,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingActivityRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"cashAsOf": {
 						"description": "UTC calendar date of the cash evidence cut",
@@ -8861,14 +8854,14 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingGroup"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"merchants": {
 						"description": "Counting transactions grouped by normalized merchant key, largest total first",
 						"items": {
 							"$ref": "#/components/schemas/SpendingMerchant"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"periodEnd": {
 						"description": "Inclusive UTC end of the anchored period",
@@ -8888,7 +8881,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingRecurringCharge"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -8934,7 +8927,7 @@
 						"items": {
 							"$ref": "#/components/schemas/SpendingAllocation"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"average": {
 						"description": "Mean allocated amount per transaction in dollars; null when total is null",
@@ -8956,7 +8949,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"typical": {
 						"description": "Median of the preceding periods' uncategorized totals in dollars; null below three preceding periods",
@@ -9074,7 +9067,7 @@
 						"items": {
 							"$ref": "#/components/schemas/StatementAllocation"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"remaining": {
 						"format": "double",
@@ -9119,7 +9112,7 @@
 						"items": {
 							"$ref": "#/components/schemas/StatementPaymentSuggestion"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -9251,7 +9244,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"manualAccountId": {
 						"type": "string"
@@ -9585,7 +9578,7 @@
 						"items": {
 							"$ref": "#/components/schemas/Item"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -9775,7 +9768,7 @@
 						"items": {
 							"$ref": "#/components/schemas/TransactionAccountDeltaWire"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"availableAmount": {
 						"format": "double",
@@ -9783,7 +9776,7 @@
 					},
 					"bindingConstraints": {
 						"items": {},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"date": {
 						"type": "string"
@@ -9936,7 +9929,7 @@
 						"items": {
 							"$ref": "#/components/schemas/TransactionRow"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					}
 				},
 				"required": ["transactions", "revision"],
@@ -10153,7 +10146,7 @@
 						"items": {
 							"type": "string"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"recognizedBusinessKey": {
 						"description": "Curated merchant-logo key recognized from bank evidence or the transaction name",
@@ -10282,7 +10275,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -10313,7 +10306,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -10344,7 +10337,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -10375,7 +10368,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -10406,7 +10399,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -10437,7 +10430,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ModelValidationIssue"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"revision": {
 						"type": "string"
@@ -15031,7 +15024,7 @@
 							"items": {
 								"type": "string"
 							},
-							"type": ["array", "null"]
+							"type": "array"
 						}
 					},
 					{
@@ -15042,7 +15035,7 @@
 							"items": {
 								"type": "string"
 							},
-							"type": ["array", "null"]
+							"type": "array"
 						}
 					},
 					{

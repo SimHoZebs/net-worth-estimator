@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AnalysisEvidence } from "@/api/generated/model/analysisEvidence.ts";
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
 import { findingStateLabel, groupPaymentPatterns } from "./paymentFindings.ts";
 
@@ -13,6 +14,7 @@ describe("payment classifications", () => {
 		stale: false,
 		feedbackRevision: 0,
 		strength: "strong",
+		evidence: [] as AnalysisEvidence[],
 		pattern: {
 			patternId: "shared",
 			currency: "USD",

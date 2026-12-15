@@ -11,8 +11,7 @@ import type { FIProbabilisticResult } from './fIProbabilisticResult.ts';
 
 export type EvaluationResultTablesFinancialIndependenceItem = {
   deterministic: FIAnalysisResult | null;
-  /** @nullable */
-  diagnostics: EvaluationDiagnostic[] | null;
+  diagnostics: EvaluationDiagnostic[];
   instanceId: string;
   probabilistic: FIProbabilisticResult | null;
   status: EvaluationResultTablesFinancialIndependenceItemStatus;

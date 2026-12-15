@@ -10,8 +10,6 @@ import type { AmountResolverInfo } from './amountResolverInfo.ts';
 export interface AmountResolversOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  providers: AmountProviderInfo[] | null;
-  /** @nullable */
-  resolvers: AmountResolverInfo[] | null;
+  providers: AmountProviderInfo[];
+  resolvers: AmountResolverInfo[];
 }

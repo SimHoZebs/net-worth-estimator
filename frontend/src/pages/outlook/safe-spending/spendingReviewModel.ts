@@ -71,7 +71,7 @@ export function orderedSpendingGroups(
 export function buildSpendingSections(
 	review: SpendingReview,
 ): SpendingSection[] {
-	return orderedSpendingGroups(review.groups ?? []).map((group) => {
+	return orderedSpendingGroups(review.groups).map((group) => {
 		const needsCount = group.needsCategoryCount ?? 0;
 		return {
 			group: group.group,
@@ -80,7 +80,7 @@ export function buildSpendingSections(
 			count: group.count,
 			average: group.average,
 			typical: group.typical,
-			categories: (group.categories ?? []).map((category) => ({
+			categories: group.categories.map((category) => ({
 				key: `category:${category.category}`,
 				label: transactionCategoryLabels[category.category],
 				categoryKey: category.category,
@@ -88,7 +88,7 @@ export function buildSpendingSections(
 				count: category.count,
 				average: category.average,
 				typical: category.typical,
-				transactionIds: category.transactionIds ?? [],
+				transactionIds: category.transactionIds,
 				allocations: allocationAmounts(category.allocations),
 			})),
 			needsCategory:
@@ -101,7 +101,7 @@ export function buildSpendingSections(
 							count: needsCount,
 							average: null,
 							typical: null,
-							transactionIds: group.needsCategoryTransactionIds ?? [],
+							transactionIds: group.needsCategoryTransactionIds,
 							allocations: allocationAmounts(group.needsCategoryAllocations),
 						}
 					: null,
@@ -123,7 +123,7 @@ export function uncategorizedDisplayRow(
 		count: row.count,
 		average: row.average,
 		typical: row.typical,
-		transactionIds: row.transactionIds ?? [],
+		transactionIds: row.transactionIds,
 		allocations: allocationAmounts(row.allocations),
 	};
 }

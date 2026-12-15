@@ -9,6 +9,5 @@ import type { SharedTransactionRef } from './sharedTransactionRef.ts';
 export interface SharedListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  shared: SharedTransactionRef[] | null;
+  shared: SharedTransactionRef[];
 }

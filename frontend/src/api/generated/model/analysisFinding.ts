@@ -16,8 +16,7 @@ export interface AnalysisFinding {
   analyzerVersion: string;
   closingDay?: number;
   dismissed: boolean;
-  /** @nullable */
-  evidence: AnalysisEvidence[] | null;
+  evidence: AnalysisEvidence[];
   feedbackRevision: number;
   firstDetectedAt: number;
   id: string;

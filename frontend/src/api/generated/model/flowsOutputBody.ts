@@ -12,6 +12,5 @@ export interface FlowsOutputBody {
   readonly $schema?: string;
   error?: string;
   graph?: FlowGraph;
-  /** @nullable */
-  issues?: ModelValidationIssue[] | null;
+  issues?: ModelValidationIssue[];
 }

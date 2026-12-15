@@ -9,7 +9,6 @@ import type { ModelValidationIssueSeverity } from './modelValidationIssueSeverit
 export interface ModelValidationIssue {
   code: string;
   message: string;
-  /** @nullable */
-  path: unknown[] | null;
+  path: unknown[];
   severity: ModelValidationIssueSeverity;
 }

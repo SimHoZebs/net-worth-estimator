@@ -6,12 +6,10 @@
  */
 
 export interface FIFirstShortfall {
-  /** @nullable */
-  constraints: string[] | null;
+  constraints: string[];
   date: string;
   realizedAmount: number;
-  /** @nullable */
-  relatedAccountIds: string[] | null;
+  relatedAccountIds: string[];
   requestedAmount: number;
   shortfallAmount: number;
 }

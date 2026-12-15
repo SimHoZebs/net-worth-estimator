@@ -10,6 +10,5 @@ export interface GmailReceiptsOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   nextCursor: string;
-  /** @nullable */
-  receipts: EmailReceipt[] | null;
+  receipts: EmailReceipt[];
 }

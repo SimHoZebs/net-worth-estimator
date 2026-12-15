@@ -13,18 +13,12 @@ import type { Schedule } from './schedule.ts';
 import type { Transaction } from './transaction.ts';
 
 export interface FinancialModel {
-  /** @nullable */
-  accounts: Account[] | null;
-  /** @nullable */
-  checkpoints: Checkpoint[] | null;
+  accounts: Account[];
+  checkpoints: Checkpoint[];
   evaluations: EvaluationTables;
-  /** @nullable */
-  paymentTerms: PaymentTerms[] | null;
-  /** @nullable */
-  plannedPurchases?: PlannedPurchase[] | null;
-  /** @nullable */
-  schedules: Schedule[] | null;
+  paymentTerms: PaymentTerms[];
+  plannedPurchases?: PlannedPurchase[];
+  schedules: Schedule[];
   sourcePath: string;
-  /** @nullable */
-  transactions: Transaction[] | null;
+  transactions: Transaction[];
 }

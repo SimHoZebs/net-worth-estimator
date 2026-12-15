@@ -9,6 +9,5 @@ import type { ProfileCity } from './profileCity.ts';
 export interface CitySearchResult {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  cities: ProfileCity[] | null;
+  cities: ProfileCity[];
 }

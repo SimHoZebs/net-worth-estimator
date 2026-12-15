@@ -6,8 +6,6 @@
  */
 
 export interface FlowCoverage {
-  /** @nullable */
-  observedAccounts: string[] | null;
-  /** @nullable */
-  unobservedAccounts: string[] | null;
+  observedAccounts: string[];
+  unobservedAccounts: string[];
 }

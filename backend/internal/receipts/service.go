@@ -67,8 +67,30 @@ func receiptDetailsEqual(a, b types.ReceiptDetails) bool {
 	return reflect.DeepEqual(normalize(a), normalize(b))
 }
 
+// normalizeReceiptLists substitutes [] for nil item and diagnostic lists
+// on every details payload the receipt carries.
+func normalizeReceiptLists(receipt *types.Receipt) {
+	if receipt.Extraction != nil {
+		if receipt.Extraction.Details.Items == nil {
+			receipt.Extraction.Details.Items = []types.ReceiptItem{}
+		}
+		if receipt.Extraction.Diagnostics == nil {
+			receipt.Extraction.Diagnostics = []string{}
+		}
+	}
+	for _, details := range []*types.ReceiptDetails{receipt.Draft, receipt.Confirmed} {
+		if details != nil && details.Items == nil {
+			details.Items = []types.ReceiptItem{}
+		}
+	}
+}
+
 // receiptView derives recovery state without a write or a provider request.
+// It also normalizes legacy stored payloads whose item lists decode as
+// nil: the wire contract marks items and diagnostics non-nullable, so a
+// stored null must never reach the client.
 func receiptView(receipt types.Receipt, transaction types.Transaction) types.Receipt {
+	normalizeReceiptLists(&receipt)
 	receipt.Stale = receipt.TransactionFingerprint != store.TransactionReceiptFingerprint(transaction)
 	if receipt.Status == "extracting" && time.Since(time.UnixMilli(receipt.ExtractionStartedAt)) >= extractionLease {
 		receipt.Status = "interrupted"
@@ -87,7 +109,11 @@ func (s *Service) Attach(ctx context.Context, transactionID, filename string, im
 }
 
 func (s *Service) ReplaceImage(ctx context.Context, id string, revision int64, filename string, image types.ReceiptImage) (types.Receipt, error) {
-	return s.repository.ReplaceReceiptImage(ctx, id, revision, receiptFilename(filename), image)
+	receipt, err := s.repository.ReplaceReceiptImage(ctx, id, revision, receiptFilename(filename), image)
+	if err == nil {
+		normalizeReceiptLists(&receipt)
+	}
+	return receipt, err
 }
 
 func receiptFilename(filename string) string {
@@ -239,6 +265,9 @@ func (s *Service) Extract(ctx context.Context, id string) (types.Receipt, error)
 			current.Extraction = &types.ReceiptExtraction{Details: result.Details, Provenance: s.source.identity, Confidence: result.Confidence, Diagnostics: result.Diagnostics}
 			if current.Extraction.Diagnostics == nil {
 				current.Extraction.Diagnostics = []string{}
+			}
+			if current.Extraction.Details.Items == nil {
+				current.Extraction.Details.Items = []types.ReceiptItem{}
 			}
 		}
 		saved, err := s.repository.SaveReceipt(current, current.Revision)

@@ -9,7 +9,6 @@ import type { Item } from './item.ts';
 export interface TransactionCatalogOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  items: Item[] | null;
+  items: Item[];
   revision: string;
 }

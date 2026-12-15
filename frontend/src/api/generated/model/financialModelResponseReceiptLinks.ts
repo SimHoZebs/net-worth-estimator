@@ -5,4 +5,4 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type FinancialModelResponseReceiptLinks = {[key: string]: string[] | null};
+export type FinancialModelResponseReceiptLinks = {[key: string]: string[]};

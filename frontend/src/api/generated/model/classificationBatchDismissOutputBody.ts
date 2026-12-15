@@ -9,7 +9,6 @@ import type { AccountClassification } from './accountClassification.ts';
 export interface ClassificationBatchDismissOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  dismissed: AccountClassification[] | null;
+  dismissed: AccountClassification[];
   syncBatchId: string;
 }

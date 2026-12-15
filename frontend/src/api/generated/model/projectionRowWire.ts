@@ -7,8 +7,7 @@
 import type { AccountSnapshotWire } from './accountSnapshotWire.ts';
 
 export interface ProjectionRowWire {
-  /** @nullable */
-  accountSnapshots: AccountSnapshotWire[] | null;
+  accountSnapshots: AccountSnapshotWire[];
   date: string;
   externalInflowAmount: number;
   externalOutflowAmount: number;

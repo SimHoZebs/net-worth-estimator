@@ -10,8 +10,7 @@ import type { EvaluationResultTablesCycleFulfillmentItemStatus } from './evaluat
 
 export type EvaluationResultTablesCycleFulfillmentItem = {
   deterministic: CycleFulfillmentPathResult | null;
-  /** @nullable */
-  diagnostics: EvaluationDiagnostic[] | null;
+  diagnostics: EvaluationDiagnostic[];
   instanceId: string;
   /** @nullable */
   probabilistic: null;

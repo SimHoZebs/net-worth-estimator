@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AnalysisEvidence } from "@/api/generated/model/analysisEvidence.ts";
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
 import {
 	activeBNPLFinding,
@@ -14,6 +15,7 @@ const finding = {
 	status: "active",
 	stale: false,
 	dismissed: false,
+	evidence: [] as AnalysisEvidence[],
 } as AnalysisFinding;
 
 describe("BNPL transaction flags", () => {
@@ -33,7 +35,9 @@ describe("BNPL transaction flags", () => {
 	});
 	it("keeps certainty explicit", () => {
 		expect(findingLabel(finding)).toBe("Likely BNPL");
-		expect(findingLabel({ strength: "moderate" })).toBe("Possible BNPL");
+		expect(findingLabel({ ...finding, strength: "moderate" })).toBe(
+			"Possible BNPL",
+		);
 	});
 	it("reads Not BNPL in both columns for a rejected strong finding", () => {
 		const rejected = {

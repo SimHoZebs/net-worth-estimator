@@ -9,8 +9,7 @@ import type { ModelValidationIssue } from './modelValidationIssue.ts';
 export interface SupersedeOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  issues: ModelValidationIssue[] | null;
+  issues: ModelValidationIssue[];
   manualAccountId: string;
   revision: string;
   saved: boolean;

@@ -18,8 +18,7 @@ export interface SpendingActivityRow {
   claimOccurrenceDate?: string;
   /** UTC calendar day of the transaction */
   date: string;
-  /** @nullable */
-  destinations: string[] | null;
+  destinations: string[];
   direction: SpendingActivityRowDirection;
   flow: SpendingActivityRowFlow;
   /** Normalized merchant key of the transaction name */

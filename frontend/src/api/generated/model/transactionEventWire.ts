@@ -10,11 +10,9 @@ import type { TransactionFulfillment } from './transactionFulfillment.ts';
 import type { TransactionOrigin } from './transactionOrigin.ts';
 
 export interface TransactionEventWire {
-  /** @nullable */
-  accountDeltas: TransactionAccountDeltaWire[] | null;
+  accountDeltas: TransactionAccountDeltaWire[];
   availableAmount?: number;
-  /** @nullable */
-  bindingConstraints?: unknown[] | null;
+  bindingConstraints?: unknown[];
   date: string;
   fulfillment?: TransactionFulfillment;
   fundingGap?: FundingGapEvidence;

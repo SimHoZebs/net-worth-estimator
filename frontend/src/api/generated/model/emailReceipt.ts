@@ -13,8 +13,7 @@ export interface EmailReceipt {
   confidence?: number;
   correction?: EmailReceiptCorrection;
   currency?: string;
-  /** @nullable */
-  diagnostics?: string[] | null;
+  diagnostics?: string[];
   fromAddress?: string;
   gmailMessageId: string;
   id: string;

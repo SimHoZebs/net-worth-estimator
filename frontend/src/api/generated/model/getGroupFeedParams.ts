@@ -8,10 +8,8 @@
 export type GetGroupFeedParams = {
   startDate?: string;
   endDate?: string;
-  /** @nullable */
-  member?: string[] | null;
-  /** @nullable */
-  direction?: string[] | null;
+  member?: string[];
+  direction?: string[];
   limit?: string;
   cursor?: string;
 };

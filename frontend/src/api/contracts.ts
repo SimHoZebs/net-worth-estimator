@@ -11,9 +11,12 @@
  * Nullability decisions (applied at every call site through the adapters at
  * the bottom of this file):
  *
- * - A generated `null` array means "no rows of this kind". The client alias
- *   keeps the non-null array the UI expects and the adapter maps a client
- *   `undefined` optional array back to generated `null`, never to `[]`.
+ * - Arrays are non-nullable on the wire: a client `undefined` optional
+ *   array is sent as `[]`, and a read `null` (legacy payloads) decodes as
+ *   `[]`. The few genuinely nullable arrays keep `null` semantics:
+ *   destinations (null is the external counterparty), Safe Spending
+ *   selection lists (null is automatic selection), and fulfillment
+ *   `transactionIds` (null is all transactions).
  * - A generated `null` scalar where the client used `null` too (account
  *   colors, funding account, balance bounds) is carried through unchanged.
  * - A client `null` for a generated optional scalar (recipe summary/whenUse)
@@ -463,7 +466,7 @@ export type TransactionEvent = Omit<
 	GeneratedTransactionEvent,
 	"accountDeltas" | "bindingConstraints" | "fundingGap"
 > & {
-	accountDeltas: TransactionAccountDelta[] | null;
+	accountDeltas: TransactionAccountDelta[];
 	bindingConstraints?: JsonValue[];
 	fundingGap?: FundingGapEvidence | null;
 };
@@ -753,7 +756,7 @@ function toGeneratedRecurrence(
 	return {
 		unit: recurrence.unit,
 		interval: recurrence.interval,
-		weekdays: recurrence.weekdays ?? null,
+		weekdays: recurrence.weekdays ?? undefined,
 		monthlyMode: recurrence.monthlyMode ?? undefined,
 	};
 }
@@ -779,7 +782,7 @@ function toGeneratedEvaluationTables(
 ): GeneratedEvaluationTables {
 	const generated = {} as GeneratedEvaluationTables;
 	for (const kind of EVALUATION_KINDS) {
-		generated[kind] = (tables[kind] ?? []).map((row) => ({
+		generated[kind] = tables[kind].map((row) => ({
 			...row,
 		})) as unknown as GeneratedEvaluationTables[typeof kind];
 	}
@@ -832,9 +835,8 @@ export function toGeneratedFinancialModel(
 		evaluations: toGeneratedEvaluationTables(model.evaluations),
 		transactions: model.transactions.map(toGeneratedTransaction),
 		schedules: model.schedules.map(toGeneratedSchedule),
-		paymentTerms: model.paymentTerms ?? null,
-		plannedPurchases:
-			model.plannedPurchases?.map(toGeneratedPlannedPurchase) ?? null,
+		paymentTerms: model.paymentTerms ?? [],
+		plannedPurchases: model.plannedPurchases?.map(toGeneratedPlannedPurchase),
 	};
 }
 
@@ -969,7 +971,7 @@ export function normalizeCitySearchResult(
 		throw new Error("The server returned an invalid city search result.");
 	return {
 		// A null city list means no matches were reported.
-		cities: (result.cities ?? []).map(normalizeProfileCity),
+		cities: result.cities.map(normalizeProfileCity),
 	};
 }
 
@@ -987,7 +989,7 @@ export function normalizeCurrentPosition(
 		netWorth: result.netWorth,
 		// A null account list means no positions were reported; the dialog
 		// renders it exactly like an empty list.
-		accounts: result.accounts ?? [],
+		accounts: result.accounts,
 		...(result.changeSinceFirstSync
 			? {
 					changeSinceFirstSync: {
@@ -1106,18 +1108,19 @@ function requiredBoolean(value: unknown): boolean {
 	return value;
 }
 
-/** A schema-required nullable array: present, and either null or built items. */
+/** A schema-required array: present, and either a legacy null (decoded as
+ * empty, since arrays are non-nullable on the wire) or built items. */
 function nullableArray<Item>(
 	value: unknown,
 	build: (item: unknown) => Item,
-): Item[] | null {
-	if (value === null) return null;
+): Item[] {
+	if (value === null) return [];
 	if (!Array.isArray(value)) throw new Error(ENVELOPE_ERROR);
 	return value.map(build);
 }
 
-function nullableStringArray(value: unknown): string[] | null {
-	if (value === null) return null;
+function nullableStringArray(value: unknown): string[] {
+	if (value === null) return [];
 	if (!Array.isArray(value) || value.some((item) => typeof item !== "string"))
 		throw new Error(ENVELOPE_ERROR);
 	return [...(value as string[])];
@@ -1142,7 +1145,7 @@ function optionalNullableString(value: unknown): string | null | undefined {
 function optionalNullableArray<Item>(
 	value: unknown,
 	build: (item: unknown) => Item,
-): Item[] | null | undefined {
+): Item[] | undefined {
 	if (value === undefined) return undefined;
 	return nullableArray(value, build);
 }
@@ -1631,7 +1634,7 @@ function normalizeTransactionEvent(value: unknown): TransactionEvent {
 		realizedAmount: projectionFiniteNumber(event.realizedAmount),
 		accountDeltas:
 			event.accountDeltas === null
-				? null
+				? []
 				: (event.accountDeltas as unknown[]).map((delta) => {
 						const record = projectionRecord(delta);
 						return {

@@ -106,7 +106,7 @@ export function setServerModelFixture(
 		revision,
 	});
 	serverQueryClient().setQueryData(userResourceKey("terms"), {
-		paymentTerms: model.paymentTerms ?? [],
+		paymentTerms: model.paymentTerms,
 		revision,
 	});
 	// Presence is a status flag. Keep an explicit fixture when a test has

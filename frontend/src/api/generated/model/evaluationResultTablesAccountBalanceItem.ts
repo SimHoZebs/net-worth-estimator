@@ -10,8 +10,7 @@ import type { ReachedDatePathResult } from './reachedDatePathResult.ts';
 
 export type EvaluationResultTablesAccountBalanceItem = {
   deterministic: ReachedDatePathResult | null;
-  /** @nullable */
-  diagnostics: EvaluationDiagnostic[] | null;
+  diagnostics: EvaluationDiagnostic[];
   instanceId: string;
   /** @nullable */
   probabilistic: null;

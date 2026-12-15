@@ -124,15 +124,15 @@ type FIRunOutcome struct {
 	Withdrawals                      *FIWithdrawalSummary        `json:"withdrawals,omitempty"`
 }
 
-// TransformSchema makes the two FIRunOutcome fields that can marshal as
-// null nullable while keeping them optional: firstShortfallDate is a
-// **IsoDate that summary outcomes emit as explicit null when there is no
-// shortfall date, and balanceTrajectory is a *[] that marshals null for a
-// nil slice. The other conditional pointer fields marshal a scalar value
+// TransformSchema makes firstShortfallDate nullable while keeping it
+// optional: it is a **IsoDate that summary outcomes emit as explicit null
+// when there is no shortfall date. balanceTrajectory is a *[] whose
+// producers always point at a non-nil slice, so it encodes as [] rather
+// than null. The other conditional pointer fields marshal a scalar value
 // whenever present, and withdrawals is omitted rather than null when
 // absent, so their generated schemas already match the bytes.
 func (FIRunOutcome) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schema {
-	for _, key := range []string{"firstShortfallDate", "balanceTrajectory"} {
+	for _, key := range []string{"firstShortfallDate"} {
 		if property, ok := schema.Properties[key]; ok {
 			schema.Properties[key] = nullableProperty(property)
 		}

@@ -6,8 +6,7 @@
  */
 
 export interface CycleFulfillmentPathResult {
-  /** @nullable */
-  accountIds: string[] | null;
+  accountIds: string[];
   budget: number;
   cycleEnd: string;
   cycleStart: string;

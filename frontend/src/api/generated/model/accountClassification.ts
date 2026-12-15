@@ -26,8 +26,7 @@ export interface AccountClassification {
   /** @nullable */
   outcomeKind: AccountClassificationOutcomeKind;
   ruleVersion: string;
-  /** @nullable */
-  signals: string[] | null;
+  signals: string[];
   syncBatchId: string;
   toKind: AccountClassificationToKind;
 }

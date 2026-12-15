@@ -1,6 +1,9 @@
 package types
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // AccountDisplay identifies one visible account backed by model accounts.
 // Its identity is the primary backing account ID, never an extra balance.
@@ -9,6 +12,16 @@ type AccountDisplay struct {
 	Components         []AccountComponent `json:"components"`
 	InterestScheduleID string             `json:"interestScheduleId"`
 	PaymentScheduleID  string             `json:"paymentScheduleId"`
+}
+
+// MarshalJSON encodes components as [] rather than null.
+func (d AccountDisplay) MarshalJSON() ([]byte, error) {
+	type accountDisplayWire AccountDisplay
+	wire := accountDisplayWire(d)
+	if wire.Components == nil {
+		wire.Components = []AccountComponent{}
+	}
+	return json.Marshal(wire)
 }
 
 // AccountComponent is one backing account in a visible account.

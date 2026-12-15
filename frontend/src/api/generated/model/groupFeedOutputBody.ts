@@ -12,8 +12,7 @@ export interface GroupFeedOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   groupId: string;
-  /** @nullable */
-  items: GroupFeedItem[] | null;
+  items: GroupFeedItem[];
   page: FeedPage;
   totals: GroupFeedTotals;
 }

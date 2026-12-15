@@ -12,8 +12,8 @@ export interface RecurringPattern {
 function evidenceIds(finding: AnalysisFinding): string[] {
 	const seen = new Set<string>();
 	const ordered: string[] = [];
-	for (const evidence of finding.evidence ?? [])
-		for (const id of evidence.transactionIds ?? []) {
+	for (const evidence of finding.evidence)
+		for (const id of evidence.transactionIds) {
 			if (id && !seen.has(id)) {
 				seen.add(id);
 				ordered.push(id);

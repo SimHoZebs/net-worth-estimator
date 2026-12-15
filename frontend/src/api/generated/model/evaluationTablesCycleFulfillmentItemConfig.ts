@@ -6,8 +6,7 @@
  */
 
 export type EvaluationTablesCycleFulfillmentItemConfig = {
-  /** @nullable */
-  accountIds?: string[] | null;
+  accountIds?: string[];
   budget?: number;
   statementDay?: number;
 };

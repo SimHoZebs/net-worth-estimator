@@ -12,8 +12,7 @@ import type { AnalysisPaymentPattern } from './analysisPaymentPattern.ts';
 export interface AnalysisDetection {
   accountId?: string;
   closingDay?: number;
-  /** @nullable */
-  evidence: AnalysisEvidence[] | null;
+  evidence: AnalysisEvidence[];
   judgment?: AnalysisJudgment;
   judgmentInput?: AnalysisJudgmentInput;
   kind: string;

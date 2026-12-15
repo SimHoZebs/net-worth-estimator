@@ -11,8 +11,7 @@ export interface StatementPaymentSuggestionsOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   current?: StatementAllocation;
-  /** @nullable */
-  matches: StatementPaymentSuggestion[] | null;
+  matches: StatementPaymentSuggestion[];
   revision: string;
   transactionId: string;
 }

@@ -41,7 +41,7 @@ export function useAnalysisFindingsFeed({
 						)
 					).data;
 					assertCurrentScope(scope, signal);
-					findings.push(...(result.findings ?? []));
+					findings.push(...result.findings);
 					cursor = result.nextCursor ?? "";
 				} while (cursor);
 				return findings;

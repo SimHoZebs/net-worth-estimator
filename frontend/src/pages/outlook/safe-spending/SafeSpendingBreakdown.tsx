@@ -77,15 +77,15 @@ export function SafeSpendingBreakdown({
 		purchaseNames.get(purchaseId) ?? purchaseId;
 
 	const cash = summary.cash;
-	const dueItems = cash.dueItems ?? [];
+	const dueItems = cash.dueItems;
 	const billsVisibleBefore = firstOfNextMonth(summary.cashAsOf);
 	// The ledger owner serves which paychecks this breakdown shows; the
 	// month-end cutoff above only filters itemized bill rows inside them.
-	const shownDates = new Set(summary.shownPaychecks ?? []);
-	const paychecks = (summary.paychecks ?? []).filter((paycheck) =>
+	const shownDates = new Set(summary.shownPaychecks);
+	const paychecks = summary.paychecks.filter((paycheck) =>
 		shownDates.has(paycheck.date),
 	);
-	const cardOrder = summary.effectiveCardAccountIds ?? [];
+	const cardOrder = summary.effectiveCardAccountIds;
 	const dueBefore = cash.dueBeforeNextPaycheck;
 	const spare = cash.spare;
 	// The bar splits cash now into due + spare; it draws only when every

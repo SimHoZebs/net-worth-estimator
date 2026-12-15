@@ -160,6 +160,7 @@ function finding(
 		stale: false,
 		dismissed: false,
 		strength: "strong",
+		evidence: [],
 		...extra,
 	};
 }

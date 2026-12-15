@@ -6,14 +6,10 @@
  */
 
 export interface JudgmentQuestion {
-  /** @nullable */
-  candidateSignals: string[] | null;
-  /** @nullable */
-  excludeSignals: string[] | null;
+  candidateSignals: string[];
+  excludeSignals: string[];
   label: string;
-  /** @nullable */
-  requiredSignals?: string[] | null;
+  requiredSignals?: string[];
   suggestWithoutSignal: boolean;
-  /** @nullable */
-  supportSignals: string[] | null;
+  supportSignals: string[];
 }

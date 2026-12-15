@@ -16,7 +16,6 @@ export interface JudgmentPattern {
   merchant: string;
   occurrenceCount: number;
   recencyDays: number;
-  /** @nullable */
-  signals: string[] | null;
+  signals: string[];
   typicalAmount: string;
 }

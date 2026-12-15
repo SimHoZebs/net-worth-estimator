@@ -9,6 +9,5 @@ import type { AnalysisStatus } from './analysisStatus.ts';
 export interface ListAnalysesResponse {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  analyses: AnalysisStatus[] | null;
+  analyses: AnalysisStatus[];
 }

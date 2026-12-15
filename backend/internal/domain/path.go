@@ -121,6 +121,8 @@ func roundWireEvent(event types.TransactionEventWire) types.TransactionEventWire
 			deltas[index] = types.TransactionAccountDeltaWire{AccountID: delta.AccountID, Delta: roundCurrency(delta.Delta)}
 		}
 		event.AccountDeltas = deltas
+	} else {
+		event.AccountDeltas = []types.TransactionAccountDeltaWire{}
 	}
 	if event.AvailableAmount != nil {
 		available := roundCurrency(*event.AvailableAmount)
@@ -144,6 +146,8 @@ func roundWireEvent(event types.TransactionEventWire) types.TransactionEventWire
 				entries[index].Amount = roundCurrency(entry.Amount)
 			}
 			gap.Entries = entries
+		} else {
+			gap.Entries = []types.FundingGapLedgerEntry{}
 		}
 		event.FundingGap = &gap
 	}
@@ -172,6 +176,7 @@ func publicTransactionEvents(path *types.ProjectionPath) []types.TransactionEven
 			Origin:          source.Origin,
 			RequestedAmount: roundCurrency(source.RequestedAmount),
 			RealizedAmount:  roundCurrency(source.RealizedAmount),
+			AccountDeltas:   []types.TransactionAccountDeltaWire{},
 		}
 		if source.AccountDeltas != nil {
 			deltas := make([]types.TransactionAccountDeltaWire, len(source.AccountDeltas))

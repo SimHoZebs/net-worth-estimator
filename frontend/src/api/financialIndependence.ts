@@ -34,7 +34,7 @@ function mapOutcome(raw: FIRunOutcome): IndependenceOutcome | null {
 	if (!kind) return null;
 	const first = raw.withdrawals?.firstShortfall ?? null;
 	const trajectory = (raw.balanceTrajectory ?? []).flatMap((row) => {
-		const accounts = row.accounts ?? [];
+		const accounts = row.accounts;
 		return row.date && accounts.length
 			? [
 					{
@@ -70,8 +70,8 @@ function mapOutcome(raw: FIRunOutcome): IndependenceOutcome | null {
 					requested: first.requestedAmount,
 					realized: first.realizedAmount,
 					shortfall: first.shortfallAmount,
-					constraints: first.constraints ?? [],
-					accountIds: first.relatedAccountIds ?? [],
+					constraints: first.constraints,
+					accountIds: first.relatedAccountIds,
 				}
 			: null,
 		startingBalance: raw.startingSelectedAssetBalance ?? null,
@@ -97,7 +97,7 @@ function mapCandidate(
 		coverage: raw.coverageRatio,
 		covered: raw.isCovered,
 		outcome,
-		assets: (raw.assetContributions ?? []).map((asset) => ({
+		assets: raw.assetContributions.map((asset) => ({
 			accountId: asset.accountId,
 			capacity: asset.annualWithdrawalCapacity,
 			balance: asset.balance,
@@ -175,7 +175,7 @@ function mapAnalysis(
 		accountNames: Object.fromEntries(
 			(model?.accounts ?? []).map((account) => [account.id, account.name]),
 		),
-		incomeNames: (config.sources ?? [])
+		incomeNames: config.sources
 			.filter(
 				(
 					source,
@@ -190,7 +190,7 @@ function mapAnalysis(
 					source.transactionId ??
 					"",
 			),
-		continuingNames: (config.continuingTransactionIds ?? []).map(
+		continuingNames: config.continuingTransactionIds.map(
 			(id) => transactions.get(id) ?? id,
 		),
 	};

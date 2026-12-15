@@ -10,8 +10,7 @@ export interface AccountDeleteBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   deletedId: string;
-  /** @nullable */
-  issues: ModelValidationIssue[] | null;
+  issues: ModelValidationIssue[];
   revision: string;
   saved: boolean;
 }

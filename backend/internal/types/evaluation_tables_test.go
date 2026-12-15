@@ -205,7 +205,7 @@ func TestEvaluationTablesSchemaKeepsParentProperties(t *testing.T) {
 		}
 		for _, kind := range EvaluationTypeOrder {
 			property, ok := schema.Properties[kind]
-			if !ok || property.Type != huma.TypeArray || !property.Nullable || property.Items == nil {
+			if !ok || property.Type != huma.TypeArray || property.Nullable || property.Items == nil {
 				t.Fatalf("%s property %q = %+v", name, kind, property)
 			}
 		}

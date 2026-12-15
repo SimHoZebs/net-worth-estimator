@@ -91,7 +91,7 @@ type scheduleCreateBody struct {
 	ID              *string            `json:"id,omitempty"`
 	Name            string             `json:"name"`
 	SourceAccountID *string            `json:"sourceAccountId,omitempty"`
-	Destinations    []string           `json:"destinations,omitempty"`
+	Destinations    []string           `json:"destinations,omitempty" nullable:"true"`
 	Amount          amountInput        `json:"amount"`
 	Recurrence      ScheduleRecurrence `json:"recurrence"`
 	StartDate       types.IsoDate      `json:"startDate"`

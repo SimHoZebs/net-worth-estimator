@@ -9,6 +9,5 @@ import type { SharedCardTotal } from './sharedCardTotal.ts';
 export interface SharedCardTotalsOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  totals: SharedCardTotal[] | null;
+  totals: SharedCardTotal[];
 }

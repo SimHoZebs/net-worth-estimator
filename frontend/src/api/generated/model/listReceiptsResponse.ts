@@ -10,6 +10,5 @@ export interface ListReceiptsResponse {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   extractionAvailable: boolean;
-  /** @nullable */
-  receipts: Receipt[] | null;
+  receipts: Receipt[];
 }

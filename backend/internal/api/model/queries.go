@@ -292,7 +292,7 @@ type transactionRow struct {
 	ID              string                            `json:"id"`
 	Name            string                            `json:"name"`
 	SourceAccountID *string                           `json:"sourceAccountId"`
-	Destinations    []string                          `json:"destinations"`
+	Destinations    []string                          `json:"destinations" nullable:"true"`
 	Amount          types.TransactionAmountResolution `json:"amount"`
 	StartDate       types.IsoDate                     `json:"startDate"`
 	EndDate         *types.IsoDate                    `json:"endDate"`
@@ -443,7 +443,7 @@ type scheduleRow struct {
 	ID                    string                            `json:"id"`
 	Name                  string                            `json:"name"`
 	SourceAccountID       *string                           `json:"sourceAccountId"`
-	Destinations          []string                          `json:"destinations"`
+	Destinations          []string                          `json:"destinations" nullable:"true"`
 	Amount                types.TransactionAmountResolution `json:"amount"`
 	Recurrence            types.Recurrence                  `json:"recurrence"`
 	StartDate             types.IsoDate                     `json:"startDate"`

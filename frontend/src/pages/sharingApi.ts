@@ -151,7 +151,7 @@ export async function listSharingGrants(
 	const response = await waypointFetch<GrantsResponse>("/v1/shared/grants", {
 		signal,
 	});
-	return response.data.grants ?? [];
+	return response.data.grants;
 }
 
 export async function grantSharedTransaction(
@@ -244,7 +244,7 @@ export async function listCardTotalShares(
 		cardTotalSharesPath(groupId),
 		{ signal },
 	);
-	return response.data.shares ?? [];
+	return response.data.shares;
 }
 
 /** Share one credit card's total spent (only) with the group's members. */
@@ -282,5 +282,5 @@ export async function listSharedCardTotals(
 		"/v1/shared/card-totals",
 		{ signal },
 	);
-	return response.data.totals ?? [];
+	return response.data.totals;
 }

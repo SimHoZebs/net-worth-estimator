@@ -13,6 +13,16 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+// nonNilStrings encodes a signal list as [] rather than null: the wire
+// contract marks these arrays non-nullable, and most category questions
+// declare no candidate or exclude list.
+func nonNilStrings(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
+}
+
 // categoryDescriptorSignals extends the keyword classifier's vocabulary for
 // ML hypotheses only. Each entry emits its signal ID when any needle appears,
 // unless a `without` needle also appears: those carve-outs keep a brand
@@ -227,10 +237,10 @@ func CategoryJudgmentRequests(input Input) []types.AnalysisJudgmentInput {
 		request := types.AnalysisJudgmentInput{
 			Kind: "category:" + key, PatternID: hex.EncodeToString(patternID[:]), Samples: samples,
 			Question: types.JudgmentQuestion{Label: key,
-				SupportSignals: support, CandidateSignals: candidate, ExcludeSignals: exclude},
+				SupportSignals: nonNilStrings(support), CandidateSignals: nonNilStrings(candidate), ExcludeSignals: nonNilStrings(exclude)},
 			Pattern: types.JudgmentPattern{
 				Merchant: merchant, Currency: currency, TypicalAmount: typical,
-				OccurrenceCount: 1, Direction: direction, Signals: observed,
+				OccurrenceCount: 1, Direction: direction, Signals: nonNilStrings(observed),
 			},
 		}
 		data, _ := json.Marshal(request) // The struct holds only finite values.

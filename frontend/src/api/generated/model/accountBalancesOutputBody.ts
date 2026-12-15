@@ -9,8 +9,7 @@ import type { AccountBalanceRow } from './accountBalanceRow.ts';
 export interface AccountBalancesOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  accounts: AccountBalanceRow[] | null;
+  accounts: AccountBalanceRow[];
   asOf: string;
   revision: string;
 }

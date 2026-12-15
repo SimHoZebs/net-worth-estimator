@@ -10,6 +10,5 @@ export interface ScheduleListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   revision: string;
-  /** @nullable */
-  schedules: ScheduleRow[] | null;
+  schedules: ScheduleRow[];
 }

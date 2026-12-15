@@ -15,7 +15,7 @@ function finding(): AnalysisFinding {
 			{
 				code: "card-issuer",
 				reason: "The issuer name matches a card provider.",
-				transactionIds: null,
+				transactionIds: [],
 			},
 		],
 		feedbackRevision: 0,

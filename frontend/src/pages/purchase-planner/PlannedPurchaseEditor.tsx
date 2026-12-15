@@ -73,7 +73,7 @@ export function previewSentence(
 	purchaseId: string,
 	setAsidePerPaycheck: number | null,
 ): { text: string; tone: PurchaseStatusTone } {
-	const paychecks = summary.paychecks ?? [];
+	const paychecks = summary.paychecks;
 	const placement = (summary.plannedPurchases ?? []).find(
 		(entry) => entry.purchaseId === purchaseId,
 	);
@@ -93,7 +93,7 @@ export function previewSentence(
 	}
 	if (placement.status === "saving") {
 		const setAsides = paychecks.flatMap((entry) =>
-			(entry.purchases ?? []).filter(
+			entry.purchases.filter(
 				(draw) => draw.purchaseId === purchaseId && draw.kind === "set-aside",
 			),
 		);
@@ -371,7 +371,7 @@ export function PlannedPurchaseEditor({
 						purchaseId,
 						resultDraft.setAsidePerPaycheck ?? null,
 					);
-					const paychecks = summary.paychecks ?? [];
+					const paychecks = summary.paychecks;
 					const placement =
 						(summary.plannedPurchases ?? []).find(
 							(entry) => entry.purchaseId === purchaseId,

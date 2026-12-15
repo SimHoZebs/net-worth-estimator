@@ -37,7 +37,7 @@ export async function listGroups(signal?: AbortSignal): Promise<UserGroup[]> {
 	const response = await waypointFetch<GroupsResponse>("/v1/groups", {
 		signal,
 	});
-	return response.data.groups ?? [];
+	return response.data.groups;
 }
 
 export async function createGroup(name: string): Promise<UserGroup> {
@@ -80,7 +80,7 @@ export async function listInvites(
 		`/v1/groups/${encodeURIComponent(groupId)}/invites`,
 		{ signal },
 	);
-	return response.data.invites ?? [];
+	return response.data.invites;
 }
 
 export async function createInvite(

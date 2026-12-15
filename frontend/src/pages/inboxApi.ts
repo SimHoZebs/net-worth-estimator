@@ -32,7 +32,7 @@ export async function listInbox(
 		{ signal },
 	);
 	return {
-		items: response.data.items ?? [],
+		items: response.data.items,
 		pendingCount: response.data.pendingCount ?? 0,
 	};
 }

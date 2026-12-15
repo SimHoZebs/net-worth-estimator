@@ -10,10 +10,8 @@ import type { Transaction } from './transaction.ts';
 export interface AddPatternToExistingScheduleResponse {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  issues: ModelValidationIssue[] | null;
-  /** @nullable */
-  matches: Transaction[] | null;
+  issues: ModelValidationIssue[];
+  matches: Transaction[];
   patternKey: string;
   revision: string;
   saved: boolean;

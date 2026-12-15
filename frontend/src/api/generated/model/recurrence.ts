@@ -11,6 +11,5 @@ export interface Recurrence {
   interval: number;
   monthlyMode?: RecurrenceMonthlyMode;
   unit: RecurrenceUnit;
-  /** @nullable */
-  weekdays?: number[] | null;
+  weekdays?: number[];
 }

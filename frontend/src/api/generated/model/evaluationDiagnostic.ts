@@ -9,9 +9,7 @@ import type { EvaluationDiagnosticSeverity } from './evaluationDiagnosticSeverit
 export interface EvaluationDiagnostic {
   code: string;
   message: string;
-  /** @nullable */
-  relatedAccountIds?: string[] | null;
-  /** @nullable */
-  relatedTransactionIds?: string[] | null;
+  relatedAccountIds?: string[];
+  relatedTransactionIds?: string[];
   severity: EvaluationDiagnosticSeverity;
 }

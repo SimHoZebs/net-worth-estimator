@@ -281,7 +281,7 @@ export async function activateConstructedModel(
 			if (scope !== getUserScope()) return false;
 			if (result.data.saved === false)
 				throw new Error(
-					(result.data.issues ?? [])
+					result.data.issues
 						.map((issue) => issue.message)
 						.filter(Boolean)
 						.join(" "),

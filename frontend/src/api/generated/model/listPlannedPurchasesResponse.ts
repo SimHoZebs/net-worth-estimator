@@ -9,7 +9,6 @@ import type { PlannedPurchase } from './plannedPurchase.ts';
 export interface ListPlannedPurchasesResponse {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  plannedPurchases: PlannedPurchase[] | null;
+  plannedPurchases: PlannedPurchase[];
   revision: string;
 }

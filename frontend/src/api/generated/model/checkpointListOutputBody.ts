@@ -9,7 +9,6 @@ import type { Checkpoint } from './checkpoint.ts';
 export interface CheckpointListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  checkpoints: Checkpoint[] | null;
+  checkpoints: Checkpoint[];
   revision: string;
 }

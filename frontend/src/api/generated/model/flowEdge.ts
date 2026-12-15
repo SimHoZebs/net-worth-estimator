@@ -13,7 +13,6 @@ export interface FlowEdge {
   from: string;
   kind: FlowEdgeKind;
   movement: FlowEdgeMovement;
-  /** @nullable */
-  sources: FlowSourceRecord[] | null;
+  sources: FlowSourceRecord[];
   to: string;
 }

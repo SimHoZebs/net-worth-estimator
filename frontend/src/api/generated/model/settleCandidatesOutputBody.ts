@@ -9,7 +9,6 @@ import type { SettleCandidateRow } from './settleCandidateRow.ts';
 export interface SettleCandidatesOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  candidates: SettleCandidateRow[] | null;
+  candidates: SettleCandidateRow[];
   transactionId: string;
 }

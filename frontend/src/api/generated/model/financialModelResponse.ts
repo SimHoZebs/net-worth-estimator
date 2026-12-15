@@ -11,8 +11,7 @@ import type { ModelValidationIssue } from './modelValidationIssue.ts';
 export interface FinancialModelResponse {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  issues: ModelValidationIssue[] | null;
+  issues: ModelValidationIssue[];
   model: FinancialModel;
   receiptLinks?: FinancialModelResponseReceiptLinks;
   revision?: string;

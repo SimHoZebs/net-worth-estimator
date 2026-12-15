@@ -352,7 +352,7 @@ function buildAccount(row: FinancialModelPreviewRow): BackendAccount {
 		display = {
 			components:
 				componentsValue === undefined || componentsValue === null
-					? null
+					? []
 					: (componentsValue as unknown[]).map((component) => {
 							if (!isRecord(component))
 								constructionError(`${owner} has an invalid display.`);
@@ -498,7 +498,7 @@ function buildSchedule(row: FinancialModelPreviewRow): BackendSchedule {
 	)
 		constructionError(`${owner} has an invalid recurrence unit.`);
 	const weekdaysValue = recurrenceRecord.weekdays;
-	let weekdays: number[] | null = null;
+	let weekdays: number[] | undefined;
 	if (weekdaysValue !== undefined && weekdaysValue !== null) {
 		if (!Array.isArray(weekdaysValue) || !weekdaysValue.every(finiteNumber))
 			constructionError(`${owner} has invalid recurrence weekdays.`);

@@ -9,6 +9,5 @@ import type { GroupInvite } from './groupInvite.ts';
 export interface InviteListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  invites: GroupInvite[] | null;
+  invites: GroupInvite[];
 }

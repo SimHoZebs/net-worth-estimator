@@ -165,7 +165,7 @@ async function runOperations(
 			data?: WriteEnvelope;
 		};
 		if (response.data?.saved === false) {
-			return { saved: false, issues: response.data.issues ?? [] };
+			return { saved: false, issues: response.data.issues };
 		}
 	}
 	return { saved: true, issues: [] };

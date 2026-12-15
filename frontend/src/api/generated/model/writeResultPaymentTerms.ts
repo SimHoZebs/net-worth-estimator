@@ -10,8 +10,7 @@ import type { PaymentTerms } from './paymentTerms.ts';
 export interface WriteResultPaymentTerms {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  issues: ModelValidationIssue[] | null;
+  issues: ModelValidationIssue[];
   revision: string;
   saved: boolean;
   value: PaymentTerms;

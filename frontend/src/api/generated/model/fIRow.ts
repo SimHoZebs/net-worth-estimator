@@ -10,8 +10,7 @@ export interface FIRow {
   annualDirectIncome: number;
   annualExpenseTarget: number;
   annualWithdrawalCapacity: number;
-  /** @nullable */
-  assetContributions: FIAssetContribution[] | null;
+  assetContributions: FIAssetContribution[];
   coverageRatio: number;
   date: string;
   isCovered: boolean;

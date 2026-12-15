@@ -13,14 +13,11 @@ import type { FlowUnmatchedEvent } from './flowUnmatchedEvent.ts';
 
 export interface FlowGraph {
   coverage: FlowCoverage;
-  /** @nullable */
-  edges: FlowEdge[] | null;
+  edges: FlowEdge[];
   endDate: string;
-  /** @nullable */
-  nodes: FlowNode[] | null;
+  nodes: FlowNode[];
   reconciliation: FlowReconciliation;
   startDate: string;
   totals: FlowTotals;
-  /** @nullable */
-  unmatched: FlowUnmatchedEvent[] | null;
+  unmatched: FlowUnmatchedEvent[];
 }

@@ -229,11 +229,11 @@ export function NewScheduleDialog({
 				) : (
 					<div className="space-y-4">
 						<ForecastRows plan={plan} title={title} accountName={accountName} />
-						{(plan.upcoming ?? []).length > 0 && plan.schedule && (
+						{plan.upcoming.length > 0 && plan.schedule && (
 							<div>
 								<h3 className="text-sm font-semibold">Upcoming</h3>
 								<ul className="mb-0 mt-1 space-y-1 pl-4 text-sm text-muted-foreground">
-									{(plan.upcoming ?? []).map((item) => (
+									{plan.upcoming.map((item) => (
 										<li key={item.date}>
 											{item.date} · {item.amount} {plan.currency}
 										</li>
@@ -291,7 +291,7 @@ export function NewScheduleDialog({
 }
 
 function evidenceSummary(plan: PatternToNewSchedulePreview): string {
-	const occurrences = plan.occurrences ?? [];
+	const occurrences = plan.occurrences;
 	const dates = occurrences.map((item) => item.date).sort();
 	const range =
 		dates.length > 1
@@ -558,7 +558,7 @@ export function ExistingScheduleLink({
 											{
 												onSuccess: (result) => {
 													setFailed(false);
-													setAdded((result.matches ?? []).length);
+													setAdded(result.matches.length);
 													setAddedSchedule(plan.scheduleName);
 												},
 												onError: () => setFailed(true),

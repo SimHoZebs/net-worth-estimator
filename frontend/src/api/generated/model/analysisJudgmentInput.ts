@@ -14,6 +14,5 @@ export interface AnalysisJudgmentInput {
   pattern: JudgmentPattern;
   patternId: string;
   question: JudgmentQuestion;
-  /** @nullable */
-  samples: TransactionFacts[] | null;
+  samples: TransactionFacts[];
 }

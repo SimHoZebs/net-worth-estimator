@@ -70,7 +70,7 @@ function linksOptions(scope = getUserScope()) {
 		queryFn: async (context: { signal: AbortSignal }) => {
 			const data = await fetchLinks(context);
 			dismissKey("sync-links");
-			return (data.links ?? []) as AccountLink[];
+			return data.links as AccountLink[];
 		},
 	};
 }

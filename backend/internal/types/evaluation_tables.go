@@ -280,9 +280,8 @@ func evaluationResultKindSchema(registry huma.Registry, wire evaluationWireTypes
 			"deterministic": nullableRefSchema(registry, wire.deterministic),
 			"probabilistic": probabilisticKindSchema(registry, wire.probabilistic),
 			"diagnostics": {
-				Type:     huma.TypeArray,
-				Nullable: true,
-				Items:    registry.Schema(reflect.TypeFor[EvaluationDiagnostic](), true, ""),
+				Type:  huma.TypeArray,
+				Items: registry.Schema(reflect.TypeFor[EvaluationDiagnostic](), true, ""),
 			},
 		},
 	}
@@ -300,9 +299,8 @@ func evaluationTablesSchema(registry huma.Registry, itemFor func(huma.Registry, 
 	required := make([]string, len(EvaluationTypeOrder))
 	for index, kind := range EvaluationTypeOrder {
 		properties[kind] = &huma.Schema{
-			Type:     huma.TypeArray,
-			Nullable: true,
-			Items:    itemFor(registry, kind),
+			Type:  huma.TypeArray,
+			Items: itemFor(registry, kind),
 		}
 		required[index] = kind
 	}

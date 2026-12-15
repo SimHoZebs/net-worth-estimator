@@ -90,7 +90,7 @@ export function projectionTransactions(
 		)
 		.map((event) => {
 			const source = sources.get(event.origin.transactionId);
-			const deltas = event.accountDeltas ?? [];
+			const deltas = event.accountDeltas;
 			const constraints = Array.isArray(event.bindingConstraints)
 				? event.bindingConstraints
 				: [];

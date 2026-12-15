@@ -23,6 +23,17 @@ func paymentPatternID(owner, group, cadence string) string {
 // reserved candidate-leg cache entry next to the stream entries.
 const PaymentStreamIdentityVersion = 2
 
+// nonNilStrings encodes a signal list as [] rather than null: the wire
+// contract marks these arrays non-nullable, and a classification that
+// declares no list of a kind (income has no ExcludeSignals) must not
+// regress to a null on the wire.
+func nonNilStrings(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
+}
+
 func (pat *classifiedPayment) judgmentInput() *types.AnalysisJudgmentInput {
 	// A bounded sample provides inspectable evidence for models or human queues.
 	// Pattern statistics describe all occurrences. No engine-specific scaling,
@@ -44,15 +55,15 @@ func (pat *classifiedPayment) judgmentInput() *types.AnalysisJudgmentInput {
 		Kind: pat.classification.ID, PatternID: pat.patternID, Samples: samples,
 		Question: types.JudgmentQuestion{Label: pat.classification.Label,
 			RequiredSignals: required,
-			SupportSignals:  pat.classification.SupportSignals, CandidateSignals: pat.classification.CandidateSignals,
-			ExcludeSignals: pat.classification.ExcludeSignals, SuggestWithoutSignal: pat.classification.SuggestWithoutSignal},
+			SupportSignals:  nonNilStrings(pat.classification.SupportSignals), CandidateSignals: nonNilStrings(pat.classification.CandidateSignals),
+			ExcludeSignals: nonNilStrings(pat.classification.ExcludeSignals), SuggestWithoutSignal: pat.classification.SuggestWithoutSignal},
 		Pattern: types.JudgmentPattern{
 			Merchant: pat.merchant, Cadence: pat.cadence, Currency: pat.currency,
 			TypicalAmount:      strconv.FormatFloat(money.Round(pat.typical), 'f', 2, 64),
 			AnnualizedEstimate: annualized,
 			OccurrenceCount:    len(pat.occurrences), CadenceDays: pat.cadenceDays,
 			AmountVariation: pat.amountCV, IntervalVariation: pat.gapCV, RecencyDays: pat.recencyDays,
-			Direction: pat.direction, Signals: pat.signals,
+			Direction: pat.direction, Signals: nonNilStrings(pat.signals),
 		},
 	}
 	data, _ := json.Marshal(request) // Pattern construction admits only finite numeric values.

@@ -59,17 +59,31 @@ export const emptyReceiptItem = (): ReceiptItemDraft => ({
 	category: "",
 });
 
-export function receiptDraft(details?: ReceiptDetails): ReceiptDraft {
+const emptyReceiptDetails: ReceiptDetails = {
+	currency: "USD",
+	date: "",
+	discountCents: null,
+	items: [],
+	merchant: "",
+	subtotalCents: null,
+	taxCents: null,
+	tipCents: null,
+	totalCents: null,
+};
+
+export function receiptDraft(
+	details: ReceiptDetails = emptyReceiptDetails,
+): ReceiptDraft {
 	return {
-		merchant: details?.merchant ?? "",
-		date: details?.date ?? "",
-		currency: details?.currency ?? "USD",
-		total: receiptMoney(details?.totalCents),
-		subtotal: receiptMoney(details?.subtotalCents),
-		tax: receiptMoney(details?.taxCents),
-		tip: receiptMoney(details?.tipCents),
-		discount: receiptMoney(details?.discountCents),
-		items: (details?.items ?? []).map((item) => ({
+		merchant: details.merchant,
+		date: details.date,
+		currency: details.currency,
+		total: receiptMoney(details.totalCents),
+		subtotal: receiptMoney(details.subtotalCents),
+		tax: receiptMoney(details.taxCents),
+		tip: receiptMoney(details.tipCents),
+		discount: receiptMoney(details.discountCents),
+		items: details.items.map((item) => ({
 			description: item.description,
 			quantity: item.quantity == null ? "" : String(item.quantity),
 			unitPrice: receiptMoney(item.unitPriceCents),

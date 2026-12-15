@@ -10,6 +10,5 @@ export interface TransactionListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   revision: string;
-  /** @nullable */
-  transactions: TransactionRow[] | null;
+  transactions: TransactionRow[];
 }

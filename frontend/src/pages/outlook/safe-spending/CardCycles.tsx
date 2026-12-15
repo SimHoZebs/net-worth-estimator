@@ -76,10 +76,7 @@ function PaycheckCycles({
 					))}
 				</ul>
 			)}
-			<PaycheckBills
-				bills={paycheck.bills ?? []}
-				visibleBefore={visibleBefore}
-			/>
+			<PaycheckBills bills={paycheck.bills} visibleBefore={visibleBefore} />
 		</section>
 	);
 }

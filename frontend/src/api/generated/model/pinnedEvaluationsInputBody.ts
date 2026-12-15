@@ -8,6 +8,5 @@
 export interface PinnedEvaluationsInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  instanceIds: string[] | null;
+  instanceIds: string[];
 }

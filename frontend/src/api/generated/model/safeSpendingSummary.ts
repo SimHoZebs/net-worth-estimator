@@ -11,49 +11,25 @@ import type { SafeSpendingPaycheck } from './safeSpendingPaycheck.ts';
 export interface SafeSpendingSummary {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /**
-     * Every eligible bill schedule id offered in Configure
-     * @nullable
-     */
-  candidateBillScheduleIds: string[] | null;
-  /**
-     * Every eligible card account id offered in Configure
-     * @nullable
-     */
-  candidateCardAccountIds: string[] | null;
-  /**
-     * Every eligible cash account id offered in Configure
-     * @nullable
-     */
-  candidateCashAccountIds: string[] | null;
-  /**
-     * Every eligible income schedule id offered in Configure
-     * @nullable
-     */
-  candidateIncomeScheduleIds: string[] | null;
+  /** Every eligible bill schedule id offered in Configure */
+  candidateBillScheduleIds: string[];
+  /** Every eligible card account id offered in Configure */
+  candidateCardAccountIds: string[];
+  /** Every eligible cash account id offered in Configure */
+  candidateCashAccountIds: string[];
+  /** Every eligible income schedule id offered in Configure */
+  candidateIncomeScheduleIds: string[];
   cash: SafeSpendingCash;
   /** UTC calendar date of the cash evidence cut */
   cashAsOf: string;
-  /**
-     * Bill schedule ids the server used
-     * @nullable
-     */
-  effectiveBillScheduleIds: string[] | null;
-  /**
-     * Tracked card ids the server used; the single source for activity filtering
-     * @nullable
-     */
-  effectiveCardAccountIds: string[] | null;
-  /**
-     * Cash account ids the server used; the single source for activity filtering
-     * @nullable
-     */
-  effectiveCashAccountIds: string[] | null;
-  /**
-     * Income schedule ids the server used
-     * @nullable
-     */
-  effectiveIncomeScheduleIds: string[] | null;
+  /** Bill schedule ids the server used */
+  effectiveBillScheduleIds: string[];
+  /** Tracked card ids the server used; the single source for activity filtering */
+  effectiveCardAccountIds: string[];
+  /** Cash account ids the server used; the single source for activity filtering */
+  effectiveCashAccountIds: string[];
+  /** Income schedule ids the server used */
+  effectiveIncomeScheduleIds: string[];
   /**
      * Lowest projected cash balance; signed
      * @nullable
@@ -64,17 +40,11 @@ export interface SafeSpendingSummary {
      * @nullable
      */
   nextPaycheck: string | null;
-  /** @nullable */
-  paychecks: SafeSpendingPaycheck[] | null;
+  paychecks: SafeSpendingPaycheck[];
   /** Inclusive UTC start date of the window for bills and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming */
   periodStart: string;
-  /** @nullable */
-  plannedPurchases: PlannedPurchaseSummary[] | null;
-  /** @nullable */
-  reasons: string[] | null;
-  /**
-     * Dates of the paychecks the Per-paycheck breakdown shows, in ledger order; never null
-     * @nullable
-     */
-  shownPaychecks: string[] | null;
+  plannedPurchases: PlannedPurchaseSummary[];
+  reasons: string[];
+  /** Dates of the paychecks the Per-paycheck breakdown shows, in ledger order; never null */
+  shownPaychecks: string[];
 }

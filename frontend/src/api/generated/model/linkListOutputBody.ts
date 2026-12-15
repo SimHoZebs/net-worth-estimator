@@ -9,6 +9,5 @@ import type { AccountLink } from './accountLink.ts';
 export interface LinkListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  links: AccountLink[] | null;
+  links: AccountLink[];
 }

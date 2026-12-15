@@ -8,8 +8,7 @@ import type { Recurrence } from './recurrence.ts';
 
 export interface ProposedNewSchedule {
   amount: string;
-  /** @nullable */
-  destinations?: string[] | null;
+  destinations?: string[];
   enabled: boolean;
   name: string;
   recurrence: Recurrence;

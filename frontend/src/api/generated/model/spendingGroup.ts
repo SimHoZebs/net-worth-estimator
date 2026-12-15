@@ -14,19 +14,13 @@ export interface SpendingGroup {
      * @nullable
      */
   average: number | null;
-  /**
-     * Assignable categories present in this group
-     * @nullable
-     */
-  categories: SpendingCategory[] | null;
+  /** Assignable categories present in this group */
+  categories: SpendingCategory[];
   /** Distinct transactions allocating to this group */
   count: number;
   group: SpendingGroupGroup;
-  /**
-     * Partial needs-a-category allocations: one entry per transaction whose allocated amount differs from its full transaction amount
-     * @nullable
-     */
-  needsCategoryAllocations?: SpendingAllocation[] | null;
+  /** Partial needs-a-category allocations: one entry per transaction whose allocated amount differs from its full transaction amount */
+  needsCategoryAllocations?: SpendingAllocation[];
   /** Distinct transactions with a needs-a-category allocation */
   needsCategoryCount: number;
   /**
@@ -34,18 +28,14 @@ export interface SpendingGroup {
      * @nullable
      */
   needsCategoryTotal: number | null;
-  /** @nullable */
-  needsCategoryTransactionIds: string[] | null;
+  needsCategoryTransactionIds: string[];
   /**
      * Group total in dollars including needs-a-category rows; null when any contributing amount is unknown
      * @nullable
      */
   total: number | null;
-  /**
-     * Every counting transaction in this group, in activity order
-     * @nullable
-     */
-  transactionIds: string[] | null;
+  /** Every counting transaction in this group, in activity order */
+  transactionIds: string[];
   /**
      * Median of the preceding periods' group totals in dollars; null below three preceding periods
      * @nullable

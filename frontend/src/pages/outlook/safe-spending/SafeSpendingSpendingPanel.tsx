@@ -154,8 +154,8 @@ export function SafeSpendingSpendingPanel({
 	);
 	const sections = buildSpendingSections(review);
 	const uncategorized = uncategorizedDisplayRow(review);
-	const merchants = (review.merchants ?? []).slice(0, 5);
-	const recurring = review.recurring ?? [];
+	const merchants = review.merchants.slice(0, 5);
+	const recurring = review.recurring;
 
 	const drill = (row: SpendingDisplayRow, caption: string) => (
 		<TransactionSectionView
@@ -287,7 +287,7 @@ export function SafeSpendingSpendingPanel({
 									count: merchant.count,
 									average: null,
 									typical: null,
-									transactionIds: merchant.transactionIds ?? [],
+									transactionIds: merchant.transactionIds,
 									allocations: new Map(),
 								};
 								return (

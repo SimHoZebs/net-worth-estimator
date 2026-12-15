@@ -9,6 +9,5 @@ import type { AccountClassificationNoticeBatch } from './accountClassificationNo
 export interface ClassificationNoticesOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  batches: AccountClassificationNoticeBatch[] | null;
+  batches: AccountClassificationNoticeBatch[];
 }

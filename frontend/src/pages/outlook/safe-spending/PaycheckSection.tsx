@@ -77,11 +77,8 @@ export function PaycheckSection({
 }) {
 	const dateLabel = budgetDate(paycheck.date) ?? paycheck.date;
 	const heading = `${dateLabel} paycheck`;
-	const statements = sortStatementsByCardOrder(
-		paycheck.statements ?? [],
-		cardOrder,
-	);
-	const draws = paycheck.purchases ?? [];
+	const statements = sortStatementsByCardOrder(paycheck.statements, cardOrder);
+	const draws = paycheck.purchases;
 	const purchasesTotal = paycheck.purchasesTotal ?? 0;
 	let purchaseSegments: PurchaseSegmentInput[] = [];
 	if (purchasesTotal > 0) {
@@ -217,7 +214,7 @@ export function PaycheckSection({
 				</dl>
 			)}
 			<PaycheckBills
-				bills={paycheck.bills ?? []}
+				bills={paycheck.bills}
 				visibleBefore={billsVisibleBefore}
 			/>
 			{children}

@@ -10,8 +10,6 @@ import type { FIRunOutcome } from './fIRunOutcome.ts';
 
 export interface FIAnalysisResult {
   milestones: FIMilestones;
-  /** @nullable */
-  rows: FIRow[] | null;
-  /** @nullable */
-  runOutcomes: FIRunOutcome[] | null;
+  rows: FIRow[];
+  runOutcomes: FIRunOutcome[];
 }

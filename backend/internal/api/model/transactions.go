@@ -61,7 +61,7 @@ type transactionRecordBody struct {
 	ID              *string                 `json:"id,omitempty" format:"uuid"`
 	Name            string                  `json:"name"`
 	SourceAccountID *string                 `json:"sourceAccountId,omitempty"`
-	Destinations    []string                `json:"destinations,omitempty"`
+	Destinations    []string                `json:"destinations,omitempty" nullable:"true"`
 	Amount          amountInput             `json:"amount"`
 	Date            types.IsoDate           `json:"date"`
 	Time            *string                 `json:"time,omitempty"`

@@ -17,9 +17,6 @@ export type ScheduleRescheduleBodyRecurrence = {
   monthlyMode?: string;
   /** Calendar step: day, week, month, or year. */
   unit: ScheduleRescheduleBodyRecurrenceUnit;
-  /**
-     * Sunday-first weekdays for weekly schedules only, 0=Sunday through 6=Saturday.
-     * @nullable
-     */
-  weekdays?: number[] | null;
+  /** Sunday-first weekdays for weekly schedules only, 0=Sunday through 6=Saturday. */
+  weekdays?: number[];
 };

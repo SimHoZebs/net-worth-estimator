@@ -11,7 +11,6 @@ export interface ReceiptExtraction {
   /** @nullable */
   confidence: number | null;
   details: ReceiptDetails;
-  /** @nullable */
-  diagnostics: string[] | null;
+  diagnostics: string[];
   provenance: ReceiptProvenance;
 }

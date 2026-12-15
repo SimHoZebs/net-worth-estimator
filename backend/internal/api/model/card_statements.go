@@ -157,6 +157,9 @@ func (s *handler) statementReadsFrom(model *types.FinancialModel, accountID stri
 	reads := make([]types.StatementAllocationRead, 0, len(statements))
 	for _, statement := range statements {
 		allocations := byStatement[statement.ID]
+		if allocations == nil {
+			allocations = []types.StatementAllocation{}
+		}
 		balanceCents := int64(0)
 		if statement.Balance != nil {
 			balanceCents = domain.MoneyCents(*statement.Balance)

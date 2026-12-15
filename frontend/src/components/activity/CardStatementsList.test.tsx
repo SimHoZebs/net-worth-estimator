@@ -36,7 +36,7 @@ function statement(
 ): StatementAllocationRead {
 	return {
 		allocated: 0,
-		allocations: null,
+		allocations: [],
 		remaining: 125.55,
 		statement: {
 			accountId: "card-a",

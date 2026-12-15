@@ -7,8 +7,7 @@
 import type { AccountComponent } from './accountComponent.ts';
 
 export interface AccountDisplay {
-  /** @nullable */
-  components: AccountComponent[] | null;
+  components: AccountComponent[];
   interestScheduleId: string;
   name: string;
   paymentScheduleId: string;

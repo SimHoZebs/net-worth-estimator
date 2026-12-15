@@ -9,16 +9,10 @@ import type { Schedule } from './schedule.ts';
 import type { Transaction } from './transaction.ts';
 
 export interface ModelOverrides {
-  /** @nullable */
-  addedAccounts: Account[] | null;
-  /** @nullable */
-  addedSchedules: Schedule[] | null;
-  /** @nullable */
-  addedTransactions: Transaction[] | null;
-  /** @nullable */
-  disabledAccountIds: string[] | null;
-  /** @nullable */
-  disabledScheduleIds: string[] | null;
-  /** @nullable */
-  disabledTransactionIds: string[] | null;
+  addedAccounts: Account[];
+  addedSchedules: Schedule[];
+  addedTransactions: Transaction[];
+  disabledAccountIds: string[];
+  disabledScheduleIds: string[];
+  disabledTransactionIds: string[];
 }

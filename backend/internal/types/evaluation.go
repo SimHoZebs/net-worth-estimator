@@ -50,7 +50,7 @@ type AccountBalanceConfig struct {
 }
 
 type TransactionFulfillmentConfig struct {
-	TransactionIDs []string `json:"transactionIds"` // nil = null (all)
+	TransactionIDs []string `json:"transactionIds" nullable:"true"` // nil = null (all)
 }
 
 // CycleFulfillmentConfig targets a statement cycle shared across a

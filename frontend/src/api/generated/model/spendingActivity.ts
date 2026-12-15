@@ -8,16 +8,10 @@ import type { SpendingActivityRow } from './spendingActivityRow.ts';
 import type { SpendingByCard } from './spendingByCard.ts';
 
 export interface SpendingActivity {
-  /**
-     * Spending total per tracked card, in effective card order
-     * @nullable
-     */
-  byCard: SpendingByCard[] | null;
-  /**
-     * Outgoing cash legs of structural transfers, newest first
-     * @nullable
-     */
-  cashPayments: SpendingActivityRow[] | null;
+  /** Spending total per tracked card, in effective card order */
+  byCard: SpendingByCard[];
+  /** Outgoing cash legs of structural transfers, newest first */
+  cashPayments: SpendingActivityRow[];
   /**
      * Cash-payment total in dollars; null when any cash-payment amount is unknown
      * @nullable
@@ -25,11 +19,8 @@ export interface SpendingActivity {
   cashPaymentsTotal: number | null;
   /** Spending rows plus cash-payment rows */
   count: number;
-  /**
-     * Non-transfer spending rows, newest first
-     * @nullable
-     */
-  spending: SpendingActivityRow[] | null;
+  /** Non-transfer spending rows, newest first */
+  spending: SpendingActivityRow[];
   /**
      * Spending-row total in dollars; null when any spending amount is unknown
      * @nullable

@@ -17,12 +17,10 @@ export interface PatternToNewSchedulePreview {
   existingScheduleId?: string;
   findingId: string;
   merchant: string;
-  /** @nullable */
-  occurrences: PatternOccurrence[] | null;
+  occurrences: PatternOccurrence[];
   patternKey: string;
   reason?: string;
   schedule?: ProposedNewSchedule;
   typicalAmount: string;
-  /** @nullable */
-  upcoming: PatternDatedAmount[] | null;
+  upcoming: PatternDatedAmount[];
 }

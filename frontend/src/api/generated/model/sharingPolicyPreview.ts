@@ -6,8 +6,7 @@
  */
 
 export interface SharingPolicyPreview {
-  /** @nullable */
-  accountIds: string[] | null;
+  accountIds: string[];
   eligibleTransactions: number;
   enabled: boolean;
   endDate?: string;

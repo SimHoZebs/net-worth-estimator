@@ -43,7 +43,7 @@ export function groupPaymentPatterns(
 }
 
 export function isMainIncome(finding: AnalysisFinding) {
-	return (finding.evidence ?? []).some((evidence) =>
+	return finding.evidence.some((evidence) =>
 		evidence.code?.startsWith("income.main-inflow"),
 	);
 }

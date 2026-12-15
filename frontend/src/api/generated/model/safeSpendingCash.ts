@@ -11,11 +11,8 @@ export interface SafeSpendingCash {
   available: number | null;
   /** @nullable */
   dueBeforeNextPaycheck: number | null;
-  /**
-     * Every counted contribution to dueBeforeNextPaycheck in date order; known-zero contributions are omitted; never null
-     * @nullable
-     */
-  dueItems: SafeSpendingDueItem[] | null;
+  /** Every counted contribution to dueBeforeNextPaycheck in date order; known-zero contributions are omitted; never null */
+  dueItems: SafeSpendingDueItem[];
   /** @nullable */
   paycheckToday: number | null;
   /** @nullable */

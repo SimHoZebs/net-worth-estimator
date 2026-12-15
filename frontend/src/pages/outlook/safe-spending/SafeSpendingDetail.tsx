@@ -89,14 +89,14 @@ export function SafeSpendingDetail({
 	// unknown: toggles still work, but pressed states cannot reflect them.
 	const automatic: SafeSpendingAutomatic = summary
 		? {
-				cards: summary.effectiveCardAccountIds ?? [],
-				cash: summary.effectiveCashAccountIds ?? [],
-				bills: summary.effectiveBillScheduleIds ?? [],
-				income: summary.effectiveIncomeScheduleIds ?? [],
-				candidateBills: summary.candidateBillScheduleIds ?? [],
-				candidateIncome: summary.candidateIncomeScheduleIds ?? [],
-				candidateCards: summary.candidateCardAccountIds ?? [],
-				candidateCash: summary.candidateCashAccountIds ?? [],
+				cards: summary.effectiveCardAccountIds,
+				cash: summary.effectiveCashAccountIds,
+				bills: summary.effectiveBillScheduleIds,
+				income: summary.effectiveIncomeScheduleIds,
+				candidateBills: summary.candidateBillScheduleIds,
+				candidateIncome: summary.candidateIncomeScheduleIds,
+				candidateCards: summary.candidateCardAccountIds,
+				candidateCash: summary.candidateCashAccountIds,
 			}
 		: emptySafeSpendingAutomatic;
 	const draft = useSafeSpendingDraft({

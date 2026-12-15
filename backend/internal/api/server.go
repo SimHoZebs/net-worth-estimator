@@ -100,6 +100,11 @@ func New(st store.Store, serverConfig Config) http.Handler {
 // kill switch and the per-user write check both derive from the shared
 // operation effect classification (see read_only.go).
 func buildAPI(router *chi.Mux, st store.Store, serverConfig Config, receiptService *receipts.Service) huma.API {
+	// Arrays are non-nullable by default: backend encoders substitute []
+	// for empty lists, so a null array is only ever sent by a field that
+	// declares nullable:"true" (or a custom schema) because null itself
+	// carries meaning there.
+	huma.DefaultArrayNullable = false
 	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
 	// Registry naming must satisfy the OpenAPI Components key rule or code
 	// generators reject the served spec. Name at registration so every $ref

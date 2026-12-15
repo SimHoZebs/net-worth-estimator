@@ -136,7 +136,7 @@ function fundingGapsFromEvidence(
 				availableAmount: evidence.availableAmount,
 				unfulfilledAmount: evidence.unfulfilledAmount,
 				windowStartDate: evidence.windowStartDate,
-				transactions: (evidence.entries ?? []).map((entry) => ({
+				transactions: evidence.entries.map((entry) => ({
 					id: entry.id,
 					date: entry.date,
 					name: entry.name,

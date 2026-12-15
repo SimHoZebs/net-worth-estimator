@@ -11,14 +11,9 @@ import type { EvaluationResultTablesNetWorthThresholdItem } from './evaluationRe
 import type { EvaluationResultTablesTransactionFulfillmentItem } from './evaluationResultTablesTransactionFulfillmentItem.ts';
 
 export interface EvaluationResultTables {
-  /** @nullable */
-  accountBalance: EvaluationResultTablesAccountBalanceItem[] | null;
-  /** @nullable */
-  cycleFulfillment: EvaluationResultTablesCycleFulfillmentItem[] | null;
-  /** @nullable */
-  financialIndependence: EvaluationResultTablesFinancialIndependenceItem[] | null;
-  /** @nullable */
-  netWorthThreshold: EvaluationResultTablesNetWorthThresholdItem[] | null;
-  /** @nullable */
-  transactionFulfillment: EvaluationResultTablesTransactionFulfillmentItem[] | null;
+  accountBalance: EvaluationResultTablesAccountBalanceItem[];
+  cycleFulfillment: EvaluationResultTablesCycleFulfillmentItem[];
+  financialIndependence: EvaluationResultTablesFinancialIndependenceItem[];
+  netWorthThreshold: EvaluationResultTablesNetWorthThresholdItem[];
+  transactionFulfillment: EvaluationResultTablesTransactionFulfillmentItem[];
 }

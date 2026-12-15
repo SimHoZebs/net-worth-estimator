@@ -7,8 +7,7 @@
 import type { AmountFieldSpec } from './amountFieldSpec.ts';
 
 export interface AmountResolverInfo {
-  /** @nullable */
-  configFields?: AmountFieldSpec[] | null;
+  configFields?: AmountFieldSpec[];
   description: string;
   name: string;
 }

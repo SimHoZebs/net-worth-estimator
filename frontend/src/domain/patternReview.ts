@@ -182,8 +182,8 @@ export function patternMemberTransactions(
 	const ids = new Set<string>();
 	for (const finding of row.findings) {
 		if (finding.transactionId) ids.add(finding.transactionId);
-		for (const evidence of finding.evidence ?? []) {
-			for (const id of evidence.transactionIds ?? []) {
+		for (const evidence of finding.evidence) {
+			for (const id of evidence.transactionIds) {
 				if (id) ids.add(id);
 			}
 		}

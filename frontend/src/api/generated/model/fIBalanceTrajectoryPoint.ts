@@ -7,7 +7,6 @@
 import type { FIBalanceTrajectoryAccount } from './fIBalanceTrajectoryAccount.ts';
 
 export interface FIBalanceTrajectoryPoint {
-  /** @nullable */
-  accounts: FIBalanceTrajectoryAccount[] | null;
+  accounts: FIBalanceTrajectoryAccount[];
   date: string;
 }

@@ -8,8 +8,7 @@
 export interface PolicyInput {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  accountIds?: string[] | null;
+  accountIds?: string[];
   enabled?: boolean;
   endDate?: string;
   startDate?: string;

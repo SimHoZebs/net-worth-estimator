@@ -11,8 +11,7 @@ export interface ScheduleEndOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   endedScheduleId: string;
-  /** @nullable */
-  issues: ModelValidationIssue[] | null;
+  issues: ModelValidationIssue[];
   revision: string;
   saved: boolean;
   value: Transaction;

@@ -9,6 +9,5 @@ import type { AmountPreset } from './amountPreset.ts';
 export interface PresetListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  presets: AmountPreset[] | null;
+  presets: AmountPreset[];
 }

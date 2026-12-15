@@ -10,8 +10,7 @@ import type { TransactionFulfillmentPathResult } from './transactionFulfillmentP
 
 export type EvaluationResultTablesTransactionFulfillmentItem = {
   deterministic: TransactionFulfillmentPathResult | null;
-  /** @nullable */
-  diagnostics: EvaluationDiagnostic[] | null;
+  diagnostics: EvaluationDiagnostic[];
   instanceId: string;
   /** @nullable */
   probabilistic: null;

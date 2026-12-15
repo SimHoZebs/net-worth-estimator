@@ -9,7 +9,6 @@ import type { PaymentTerms } from './paymentTerms.ts';
 export interface PaymentTermsList {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  paymentTerms: PaymentTerms[] | null;
+  paymentTerms: PaymentTerms[];
   revision?: string;
 }

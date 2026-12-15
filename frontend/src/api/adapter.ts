@@ -69,7 +69,7 @@ export function balanceRowToDisplay(row: AccountBalanceRow): Account {
 	const bounds = balanceRowBounds(row);
 	return {
 		display: row.display
-			? { ...row.display, components: row.display.components ?? [] }
+			? { ...row.display, components: row.display.components }
 			: undefined,
 		id: row.id,
 		name: row.name || row.id,

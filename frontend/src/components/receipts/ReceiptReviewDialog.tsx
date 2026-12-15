@@ -294,7 +294,7 @@ function ReceiptEditor({
 								<AlertDescription>
 									<ul className="list-disc space-y-2 pl-4 text-sm">
 										{[
-											...(payload.diagnostics ?? []),
+											...payload.diagnostics,
 											...(receipt.extraction?.diagnostics ?? []),
 										].map((message, index) => (
 											<li key={index}>{message}</li>

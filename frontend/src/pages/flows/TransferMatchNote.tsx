@@ -54,8 +54,8 @@ export function transferFindingsForEdge(
 export function transferPeers(finding: AnalysisFinding): string[] {
 	const seen = new Set([finding.transactionId]);
 	const peers: string[] = [];
-	for (const evidence of finding.evidence ?? [])
-		for (const id of evidence.transactionIds ?? [])
+	for (const evidence of finding.evidence)
+		for (const id of evidence.transactionIds)
 			if (!seen.has(id)) {
 				seen.add(id);
 				peers.push(id);

@@ -9,8 +9,7 @@ import type { StatementAllocation } from './statementAllocation.ts';
 
 export interface StatementAllocationRead {
   allocated: number;
-  /** @nullable */
-  allocations: StatementAllocation[] | null;
+  allocations: StatementAllocation[];
   remaining: number;
   statement: DerivedStatement;
 }

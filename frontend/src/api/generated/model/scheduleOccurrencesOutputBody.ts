@@ -8,7 +8,6 @@
 export interface ScheduleOccurrencesOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  occurrences: string[] | null;
+  occurrences: string[];
   scheduleId: string;
 }

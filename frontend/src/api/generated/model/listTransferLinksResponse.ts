@@ -9,6 +9,5 @@ import type { TransferLink } from './transferLink.ts';
 export interface ListTransferLinksResponse {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  links: TransferLink[] | null;
+  links: TransferLink[];
 }

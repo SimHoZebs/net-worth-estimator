@@ -72,7 +72,7 @@ function setAsideProgress(
 		{ paycheckDate: string; amount: number }[]
 	>();
 	for (const paycheck of paychecks) {
-		for (const draw of paycheck.purchases ?? []) {
+		for (const draw of paycheck.purchases) {
 			if (draw.kind !== "set-aside") continue;
 			const list = drawsByPurchase.get(draw.purchaseId) ?? [];
 			list.push({ paycheckDate: paycheck.date, amount: draw.amount });
@@ -137,7 +137,7 @@ export function buildPurchasePlannerModel({
 
 	const cards: PaycheckCard[] = shown.map((paycheck) => ({
 		paycheck,
-		draws: (paycheck.purchases ?? []).flatMap((draw): PurchaseDrawRow[] => {
+		draws: paycheck.purchases.flatMap((draw): PurchaseDrawRow[] => {
 			const item = itemById.get(draw.purchaseId);
 			// Every draw references a saved queued purchase.
 			if (!item) return [];

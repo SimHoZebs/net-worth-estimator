@@ -198,7 +198,7 @@ export function AccountClassificationNotices() {
 							role="list"
 							aria-label={`Account notices synced ${at(batch.decidedAt)}`}
 						>
-							{(batch.notices ?? []).map((notice) => {
+							{batch.notices.map((notice) => {
 								const busyAction = pending[notice.classificationId];
 								const busy = busyAction !== undefined;
 								const currentKind = noticeKind(notice);

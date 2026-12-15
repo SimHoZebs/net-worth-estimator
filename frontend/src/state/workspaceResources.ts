@@ -302,7 +302,7 @@ export function balancesOptions(scope = getUserScope(), asOf?: string) {
 					await listAccountBalances({ asOf: currentDate }, { signal })
 				).data;
 				return {
-					accounts: result.accounts ?? [],
+					accounts: result.accounts,
 					asOf: result.asOf ?? "",
 					revision: result.revision ?? null,
 				};
@@ -329,7 +329,7 @@ export function transactionsOptions(
 					})
 				).data;
 				return {
-					transactions: result.transactions ?? [],
+					transactions: result.transactions,
 					revision: result.revision ?? null,
 				};
 			},
@@ -353,7 +353,7 @@ export function schedulesOptions(
 					await listSchedules(accountId ? { accountId } : {}, { signal })
 				).data;
 				return {
-					schedules: result.schedules ?? [],
+					schedules: result.schedules,
 					revision: result.revision ?? null,
 				};
 			},
@@ -391,7 +391,7 @@ export function catalogOptions(scope = getUserScope()) {
 			fetch: async (signal): Promise<TransactionCatalog> => {
 				const result = (await listTransactionCatalog({ signal })).data;
 				return {
-					items: result.items ?? [],
+					items: result.items,
 					revision: result.revision ?? null,
 				};
 			},
@@ -415,7 +415,7 @@ export function paymentTermsOptions(scope = getUserScope()) {
 			fetch: async (signal): Promise<PaymentTermsList> => {
 				const result = (await listPaymentTerms({ signal })).data;
 				return {
-					paymentTerms: result.paymentTerms ?? [],
+					paymentTerms: result.paymentTerms,
 					revision: result.revision ?? null,
 				};
 			},
@@ -588,7 +588,7 @@ export function checkpointsOptions(
 					)
 				).data;
 				return {
-					checkpoints: result.checkpoints ?? [],
+					checkpoints: result.checkpoints,
 					revision: result.revision ?? null,
 				};
 			},
@@ -611,7 +611,7 @@ export function evalSummaryOptions(scope = getUserScope()) {
 				const evaluations = {} as EvaluationTables;
 				const out = evaluations as unknown as Record<string, unknown>;
 				for (const kind of EVALUATION_KINDS) {
-					out[kind] = tables[kind] ?? [];
+					out[kind] = tables[kind];
 				}
 				return {
 					evaluations,

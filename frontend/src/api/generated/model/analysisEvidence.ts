@@ -8,6 +8,5 @@
 export interface AnalysisEvidence {
   code: string;
   reason: string;
-  /** @nullable */
-  transactionIds: string[] | null;
+  transactionIds: string[];
 }

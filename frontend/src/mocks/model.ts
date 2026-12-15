@@ -108,7 +108,7 @@ export function fixtureModel(
 			enabled: row.enabled,
 			setAsidePerPaycheck: row.setAsidePerPaycheck,
 		})),
-		paymentTerms: data.paymentTerms ?? [],
+		paymentTerms: data.paymentTerms,
 		evaluations: {
 			financialIndependence: [],
 			transactionFulfillment: [],

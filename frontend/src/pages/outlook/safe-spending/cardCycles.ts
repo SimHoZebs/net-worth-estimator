@@ -33,7 +33,7 @@ export function dateLabel(value: string): string {
 }
 
 function statementsOf(paycheck: SafeSpendingPaycheck) {
-	return paycheck.statements ?? [];
+	return paycheck.statements;
 }
 
 function hasOpenStatement(paycheck: SafeSpendingPaycheck): boolean {
@@ -80,8 +80,8 @@ export function buildCardCyclePaychecks(
 	summary: SafeSpendingSummary,
 	accounts: readonly Account[],
 ): CardCyclePaycheck[] {
-	const cardOrder = summary.effectiveCardAccountIds ?? [];
-	return (summary.paychecks ?? []).filter(hasOpenStatement).map((paycheck) => ({
+	const cardOrder = summary.effectiveCardAccountIds;
+	return summary.paychecks.filter(hasOpenStatement).map((paycheck) => ({
 		paycheck,
 		left: paycheck.left,
 		cycles: statementsOf(paycheck)

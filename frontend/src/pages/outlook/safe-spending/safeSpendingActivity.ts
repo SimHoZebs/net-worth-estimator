@@ -153,11 +153,11 @@ export function toSafeSpendingActivity({
 			accounts,
 		});
 	return {
-		spending: sortRows((activity.spending ?? []).map(adapt), order),
-		cashPayments: sortRows((activity.cashPayments ?? []).map(adapt), order),
+		spending: sortRows(activity.spending.map(adapt), order),
+		cashPayments: sortRows(activity.cashPayments.map(adapt), order),
 		summary: {
 			total: activity.total,
-			byCard: (activity.byCard ?? []).map((card) => ({
+			byCard: activity.byCard.map((card) => ({
 				id: card.id,
 				name: card.name,
 				amount: card.amount,
@@ -188,9 +188,9 @@ export function reviewTransactionsById({
 	const savedById = new Map(savedTransactions.map((row) => [row.id, row]));
 	const byId = new Map<string, AccountTransaction>();
 	for (const list of [
-		review.activity.spending ?? [],
-		review.activity.cashPayments ?? [],
-		review.anchoredActivity ?? [],
+		review.activity.spending,
+		review.activity.cashPayments,
+		review.anchoredActivity,
 	]) {
 		for (const row of list) {
 			byId.set(

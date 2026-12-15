@@ -13,11 +13,8 @@ export interface ReceiptDetails {
   date: string;
   /** @nullable */
   discountCents: number | null;
-  /**
-     * @maxItems 200
-     * @nullable
-     */
-  items: ReceiptItem[] | null;
+  /** @maxItems 200 */
+  items: ReceiptItem[];
   /** @maxLength 200 */
   merchant: string;
   /** @nullable */

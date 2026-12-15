@@ -11,7 +11,6 @@ export interface DeterministicOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   error?: string;
-  /** @nullable */
-  issues?: ModelValidationIssue[] | null;
+  issues?: ModelValidationIssue[];
   result?: ProjectionResult;
 }

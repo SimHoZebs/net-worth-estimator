@@ -9,7 +9,6 @@ import type { Receipt } from './receipt.ts';
 export interface ReceiptOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  diagnostics: string[] | null;
+  diagnostics: string[];
   receipt: Receipt;
 }

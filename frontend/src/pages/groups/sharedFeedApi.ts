@@ -86,7 +86,7 @@ export async function fetchGroupFeed(
 	const body = response.data;
 	return {
 		groupId: body.groupId,
-		items: (body.items ?? []).map((item) => ({
+		items: body.items.map((item) => ({
 			...item,
 			transaction: {
 				...item.transaction,

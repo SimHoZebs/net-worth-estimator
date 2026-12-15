@@ -27,8 +27,7 @@ export interface TransactionRow {
   pending?: boolean;
   postedTime?: number;
   priority?: number;
-  /** @nullable */
-  receiptIds?: string[] | null;
+  receiptIds?: string[];
   /** Curated merchant-logo key recognized from bank evidence or the transaction name */
   recognizedBusinessKey?: string;
   /** @nullable */

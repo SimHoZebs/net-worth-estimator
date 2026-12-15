@@ -8,7 +8,6 @@ import type { AccountClassificationNotice } from './accountClassificationNotice.
 
 export interface AccountClassificationNoticeBatch {
   decidedAt: number;
-  /** @nullable */
-  notices: AccountClassificationNotice[] | null;
+  notices: AccountClassificationNotice[];
   syncBatchId: string;
 }

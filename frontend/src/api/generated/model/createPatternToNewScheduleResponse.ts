@@ -10,8 +10,7 @@ import type { Schedule } from './schedule.ts';
 export interface CreatePatternToNewScheduleResponse {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  issues: ModelValidationIssue[] | null;
+  issues: ModelValidationIssue[];
   patternKey: string;
   revision: string;
   saved: boolean;

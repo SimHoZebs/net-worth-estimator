@@ -8,8 +8,7 @@ import type { FundingGapLedgerEntry } from './fundingGapLedgerEntry.ts';
 
 export interface FundingGapEvidence {
   availableAmount: number;
-  /** @nullable */
-  entries: FundingGapLedgerEntry[] | null;
+  entries: FundingGapLedgerEntry[];
   fundingAccountId: string;
   fundingAccountName: string;
   openingBalance: number;

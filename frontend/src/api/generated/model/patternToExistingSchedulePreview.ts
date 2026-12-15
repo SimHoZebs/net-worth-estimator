@@ -8,8 +8,7 @@ import type { PatternOccurrence } from './patternOccurrence.ts';
 
 export interface PatternToExistingSchedulePreview {
   accountId: string;
-  /** @nullable */
-  assignments: PatternOccurrence[] | null;
+  assignments: PatternOccurrence[];
   cadence: string;
   claimable: boolean;
   conflict?: boolean;

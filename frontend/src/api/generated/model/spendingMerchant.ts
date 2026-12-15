@@ -16,9 +16,6 @@ export interface SpendingMerchant {
      * @nullable
      */
   total: number | null;
-  /**
-     * Counting transactions for this merchant, in activity order
-     * @nullable
-     */
-  transactionIds: string[] | null;
+  /** Counting transactions for this merchant, in activity order */
+  transactionIds: string[];
 }

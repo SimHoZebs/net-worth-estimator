@@ -41,7 +41,7 @@ export function SafeSpendingBudget({
 }) {
 	const { cash, forecastCashRoom } = summary;
 	const nextPaycheckLabel = budgetDate(summary.nextPaycheck);
-	const paychecks = summary.paychecks ?? [];
+	const paychecks = summary.paychecks;
 	// The spare cash block names the latest received paycheck and captions
 	// cash now with the served amount due before the next paycheck (unpaid
 	// bills, card payoffs and placed purchases). Card spending lives in the

@@ -19,36 +19,24 @@ export interface SpendingReview {
   activity: SpendingActivity;
   /** Period anchor date in YYYY-MM-DD form; defaults to cashAsOf */
   anchor: string;
-  /**
-     * Server-selected activity rows for the anchored period's counting transactions
-     * @nullable
-     */
-  anchoredActivity: SpendingActivityRow[] | null;
+  /** Server-selected activity rows for the anchored period's counting transactions */
+  anchoredActivity: SpendingActivityRow[];
   /** UTC calendar date of the cash evidence cut */
   cashAsOf: string;
   /** Number of distinct transactions counted in the anchored period */
   count: number;
-  /**
-     * Category groups present in the anchored period
-     * @nullable
-     */
-  groups: SpendingGroup[] | null;
-  /**
-     * Counting transactions grouped by normalized merchant key, largest total first
-     * @nullable
-     */
-  merchants: SpendingMerchant[] | null;
+  /** Category groups present in the anchored period */
+  groups: SpendingGroup[];
+  /** Counting transactions grouped by normalized merchant key, largest total first */
+  merchants: SpendingMerchant[];
   /** Inclusive UTC end of the anchored period */
   periodEnd: string;
   /** Whether the anchored period follows the paycheck ledger or the calendar */
   periodKind: SpendingReviewPeriodKind;
   /** Inclusive UTC start of the anchored period */
   periodStart: string;
-  /**
-     * Counting transactions claimed by an enabled schedule; overlaps totals, never added
-     * @nullable
-     */
-  recurring: SpendingRecurringCharge[] | null;
+  /** Counting transactions claimed by an enabled schedule; overlaps totals, never added */
+  recurring: SpendingRecurringCharge[];
   revision: string;
   /** Inclusive UTC day through which rows are counted; periodEnd truncated to cashAsOf */
   through: string;

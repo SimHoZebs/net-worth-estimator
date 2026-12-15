@@ -7,8 +7,7 @@
 
 export interface ProjectionRuntimeSettings {
   asOfInstant?: number;
-  /** @nullable */
-  evaluationIds?: string[] | null;
+  evaluationIds?: string[];
   fallbackProjectionStartDate: string;
   horizonYears: number;
 }

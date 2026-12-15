@@ -7,6 +7,5 @@
 import type { ProjectionRowWire } from './projectionRowWire.ts';
 
 export interface ProjectionResultTimelineStruct {
-  /** @nullable */
-  rows: ProjectionRowWire[] | null;
+  rows: ProjectionRowWire[];
 }

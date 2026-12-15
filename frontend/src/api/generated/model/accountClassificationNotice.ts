@@ -16,10 +16,8 @@ export interface AccountClassificationNotice {
   color: string | null;
   decidedAt: number;
   enabled: boolean;
-  /** @nullable */
-  reasons: string[] | null;
-  /** @nullable */
-  signals: string[] | null;
+  reasons: string[];
+  signals: string[];
   syncBatchId: string;
   toKind: AccountClassificationNoticeToKind;
 }

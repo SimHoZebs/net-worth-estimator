@@ -9,6 +9,5 @@ import type { Group } from './group.ts';
 export interface GroupListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @nullable */
-  groups: Group[] | null;
+  groups: Group[];
 }

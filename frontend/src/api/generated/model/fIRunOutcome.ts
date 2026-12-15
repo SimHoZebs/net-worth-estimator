@@ -8,7 +8,7 @@ import type { FIBalanceTrajectoryPoint } from './fIBalanceTrajectoryPoint.ts';
 import type { FIWithdrawalSummary } from './fIWithdrawalSummary.ts';
 
 export interface FIRunOutcome {
-  balanceTrajectory?: FIBalanceTrajectoryPoint[] | null;
+  balanceTrajectory?: FIBalanceTrajectoryPoint[];
   candidateDate: string;
   cycleEstablished: boolean;
   endingRealSelectedAssetBalance?: number;

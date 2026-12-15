@@ -8,8 +8,7 @@ import type { GroupFeedAudience } from './groupFeedAudience.ts';
 import type { Transaction } from './transaction.ts';
 
 export interface GroupFeedItem {
-  /** @nullable */
-  audiences: GroupFeedAudience[] | null;
+  audiences: GroupFeedAudience[];
   /** Fixed amount through the shared fixed-amount rule; absent when calculated */
   fixedAmount?: number;
   ownerUserId: string;

@@ -10,13 +10,11 @@ export type EvaluationTablesFinancialIndependenceItemConfig = {
   annualExpenseGrowthRate?: number;
   annualExpenseTarget?: number;
   annualExpenseTargetBasis?: string;
-  /** @nullable */
-  continuingTransactionIds?: string[] | null;
+  continuingTransactionIds?: string[];
   evaluationYears?: number;
   minimumNetWorth?: number;
   principalPolicy?: string;
   requiredConfidence?: number;
-  /** @nullable */
-  sources?: EvaluationTablesFinancialIndependenceItemConfigSourcesItem[] | null;
+  sources?: EvaluationTablesFinancialIndependenceItemConfigSourcesItem[];
   withdrawalRate?: number;
 };

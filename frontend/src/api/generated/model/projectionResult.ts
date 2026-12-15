@@ -13,13 +13,11 @@ import type { ProjectionResultTotalsStruct } from './projectionResultTotalsStruc
 import type { TransactionEventWire } from './transactionEventWire.ts';
 
 export interface ProjectionResult {
-  /** @nullable */
-  accountSummaries: ProjectionAccountSummary[] | null;
+  accountSummaries: ProjectionAccountSummary[];
   evaluations: EvaluationResultTables;
   milestones: ProjectionResultMilestonesStruct;
   summary: ProjectionResultSummaryStruct;
   timeline: ProjectionResultTimelineStruct;
   totals: ProjectionResultTotalsStruct;
-  /** @nullable */
-  transactionEvents?: TransactionEventWire[] | null;
+  transactionEvents?: TransactionEventWire[];
 }
