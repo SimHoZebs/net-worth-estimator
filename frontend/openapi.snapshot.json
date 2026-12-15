@@ -107,6 +107,7 @@
 						"$ref": "#/components/schemas/AccountDisplay"
 					},
 					"displayBasis": {
+						"enum": ["available", "posted"],
 						"type": "string"
 					},
 					"enabled": {
@@ -122,6 +123,7 @@
 						"type": "string"
 					},
 					"kind": {
+						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": "string"
 					},
 					"kindSource": {
@@ -239,6 +241,7 @@
 						"type": "string"
 					},
 					"displayBasis": {
+						"enum": ["available", "posted"],
 						"type": "string"
 					},
 					"enabled": {
@@ -248,6 +251,7 @@
 						"type": "string"
 					},
 					"kind": {
+						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": "string"
 					},
 					"maxBalance": {
@@ -298,6 +302,7 @@
 						"type": ["integer", "null"]
 					},
 					"fromKind": {
+						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": ["string", "null"]
 					},
 					"id": {
@@ -315,6 +320,7 @@
 						"type": ["integer", "null"]
 					},
 					"outcomeKind": {
+						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": ["string", "null"]
 					},
 					"ruleVersion": {
@@ -330,6 +336,7 @@
 						"type": "string"
 					},
 					"toKind": {
+						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": "string"
 					}
 				},
@@ -358,6 +365,7 @@
 						"type": "string"
 					},
 					"accountKind": {
+						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": "string"
 					},
 					"accountName": {
@@ -392,6 +400,7 @@
 						"type": "string"
 					},
 					"toKind": {
+						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": "string"
 					}
 				},
@@ -4819,6 +4828,7 @@
 						"type": "string"
 					},
 					"interestFrequency": {
+						"enum": ["daily", "weekly", "monthly", "quarterly", "annual"],
 						"type": "string"
 					},
 					"interestStartDate": {
@@ -4841,6 +4851,7 @@
 						"type": "number"
 					},
 					"paymentFrequency": {
+						"enum": ["daily", "weekly", "monthly", "quarterly", "annual"],
 						"type": "string"
 					},
 					"paymentStartDate": {
@@ -4994,6 +5005,7 @@
 						"type": ["array", "null"]
 					},
 					"severity": {
+						"enum": ["error", "warning"],
 						"type": "string"
 					}
 				},
@@ -7828,6 +7840,7 @@
 					},
 					"interestFrequency": {
 						"description": "Interest frequency when the stored recurrence expresses one; absent when it cannot",
+						"enum": ["daily", "weekly", "monthly", "quarterly", "annual"],
 						"type": "string"
 					},
 					"interestStartDate": {
@@ -7841,6 +7854,7 @@
 					},
 					"paymentFrequency": {
 						"description": "Payment frequency when the stored recurrence expresses one; absent when it cannot",
+						"enum": ["daily", "weekly", "monthly", "quarterly", "annual"],
 						"type": "string"
 					},
 					"paymentStartDate": {

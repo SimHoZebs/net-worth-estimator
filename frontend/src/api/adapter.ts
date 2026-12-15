@@ -9,13 +9,15 @@ import type { Account, PlannedPurchase } from "../domain/model.ts";
 
 const ACCOUNT_KINDS = new Set<string>(Object.values(GeneratedAccountKind));
 
-function accountKindOf(kind: string): Account["kind"] {
+function accountKindOf(kind: Account["kind"]): Account["kind"] {
 	if (!ACCOUNT_KINDS.has(kind))
 		throw new Error(`Invalid account kind: ${JSON.stringify(kind)}`);
-	return kind as Account["kind"];
+	return kind;
 }
 
-function displayBasisOf(basis: string | undefined): Account["displayBasis"] {
+function displayBasisOf(
+	basis: Account["displayBasis"] | undefined,
+): Account["displayBasis"] {
 	if (basis === undefined || basis === GeneratedAccountDisplayBasis.available)
 		return GeneratedAccountDisplayBasis.available;
 	if (basis === GeneratedAccountDisplayBasis.posted) return basis;

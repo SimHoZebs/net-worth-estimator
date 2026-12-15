@@ -22,6 +22,7 @@ import { isGroupedDisplay } from "../../domain/accountDisplay.ts";
 import { isLiability } from "../../domain/accountKinds.ts";
 import type { AccountDetailEditorProps } from "./AccountEditor.tsx";
 import { useSaveForm } from "./useSaveForm.ts";
+import { parseUnion } from "../../domain/guards.ts";
 
 const frequencies = [
 	"daily",
@@ -30,7 +31,6 @@ const frequencies = [
 	"quarterly",
 	"annual",
 ] as const;
-type Frequency = (typeof frequencies)[number];
 
 const frequencyOptions = frequencies.map((frequency) => ({
 	value: frequency,
@@ -134,10 +134,8 @@ function LoanForm({
 			accounts.find((a) => a.id !== item?.id && !isLiability(a) && !a.archived)
 				?.id ||
 			"",
-		interestFrequency:
-			(terms?.interestFrequency as Frequency | undefined) ?? "monthly",
-		paymentFrequency:
-			(terms?.paymentFrequency as Frequency | undefined) ?? "monthly",
+		interestFrequency: terms?.interestFrequency ?? "monthly",
+		paymentFrequency: terms?.paymentFrequency ?? "monthly",
 		interestStart: terms?.interestStartDate ?? charge?.startDate ?? today,
 		paymentStart: terms?.paymentStartDate ?? paymentRule?.startDate ?? today,
 	};
@@ -285,9 +283,10 @@ function LoanForm({
 						<EditorSelect
 							id={interestFrequencyId}
 							value={values.interestFrequency}
-							onValueChange={(next) =>
-								change("interestFrequency", next as Frequency)
-							}
+							onValueChange={(next) => {
+								const frequency = parseUnion(next, frequencies);
+								if (frequency) change("interestFrequency", frequency);
+							}}
 							options={frequencyOptions}
 							disabled={locked || interestUnsupported || termsAbsent}
 						/>
@@ -352,9 +351,10 @@ function LoanForm({
 						<EditorSelect
 							id={paymentFrequencyId}
 							value={values.paymentFrequency}
-							onValueChange={(next) =>
-								change("paymentFrequency", next as Frequency)
-							}
+							onValueChange={(next) => {
+								const frequency = parseUnion(next, frequencies);
+								if (frequency) change("paymentFrequency", frequency);
+							}}
 							options={frequencyOptions}
 							disabled={locked || paymentUnsupported || termsAbsent}
 						/>

@@ -71,27 +71,18 @@ func TestAccountDisplayBasisPatch(t *testing.T) {
 	if !again.Saved || again.Result.DisplayBasis != types.DisplayBasisPosted {
 		t.Fatalf("stored basis = %+v", again)
 	}
-	// Unknown basis never saves.
+	// Unknown basis never saves: the account body's enum tag rejects it at
+	// the wire before domain validation runs.
 	rejected := doRowRequest(t, handler, http.MethodPatch, "/v1/accounts/"+created.Result.ID,
 		`{"name":"Renamed twice","kind":"cash","enabled":true,"displayBasis":"ledger"}`)
-	if rejected.Code != http.StatusOK {
+	if rejected.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("invalid basis status = %d: %s", rejected.Code, rejected.Body.String())
 	}
-	var invalid writeResult[types.Account]
-	if err := json.Unmarshal(rejected.Body.Bytes(), &invalid); err != nil {
-		t.Fatal(err)
+	if !strings.Contains(rejected.Body.String(), "displayBasis") {
+		t.Fatalf("invalid basis body = %s", rejected.Body.String())
 	}
-	if invalid.Saved {
-		t.Fatalf("invalid basis saved: %+v", invalid)
-	}
-	found := false
-	for _, issue := range invalid.Issues {
-		if issue.Code == "account.displayBasis.unknown" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("invalid basis issues = %+v", invalid.Issues)
+	if got := balancesDisplayBasis(t, handler, created.Result.ID); got != "posted" {
+		t.Fatalf("basis after rejection = %q", got)
 	}
 }
 

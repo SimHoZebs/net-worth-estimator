@@ -4,11 +4,12 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { ModelValidationIssueSeverity } from './modelValidationIssueSeverity.ts';
 
 export interface ModelValidationIssue {
   code: string;
   message: string;
   /** @nullable */
   path: unknown[] | null;
-  severity: string;
+  severity: ModelValidationIssueSeverity;
 }

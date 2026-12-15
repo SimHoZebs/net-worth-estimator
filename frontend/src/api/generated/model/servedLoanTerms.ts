@@ -4,6 +4,8 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { ServedLoanTermsInterestFrequency } from './servedLoanTermsInterestFrequency.ts';
+import type { ServedLoanTermsPaymentFrequency } from './servedLoanTermsPaymentFrequency.ts';
 
 export interface ServedLoanTerms {
   /** Annual interest rate as a fraction, from the stored interest rule */
@@ -11,13 +13,13 @@ export interface ServedLoanTerms {
   /** Payment rule source account; empty when dormant */
   fundingAccountId: string;
   /** Interest frequency when the stored recurrence expresses one; absent when it cannot */
-  interestFrequency?: string;
+  interestFrequency?: ServedLoanTermsInterestFrequency;
   /** First interest charge date from the stored interest rule */
   interestStartDate: string;
   /** Fixed payment amount from the stored payment rule */
   payment: number;
   /** Payment frequency when the stored recurrence expresses one; absent when it cannot */
-  paymentFrequency?: string;
+  paymentFrequency?: ServedLoanTermsPaymentFrequency;
   /** First payment date from the stored payment rule */
   paymentStartDate: string;
 }

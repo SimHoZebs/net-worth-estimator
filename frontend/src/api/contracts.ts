@@ -81,6 +81,7 @@ import type {
 	FundingGapLedgerEntryIconKind as GeneratedFundingGapLedgerEntryIconKind,
 	TransactionAccountDeltaWire as GeneratedTransactionAccountDelta,
 	LikelyIncome as GeneratedLikelyIncome,
+	LoanTermsInterestFrequency as GeneratedLoanTermsInterestFrequency,
 	ModelValidationIssue as GeneratedModelValidationIssue,
 	PaymentTerms as GeneratedPaymentTerms,
 	PlannedPurchase as GeneratedPlannedPurchase,
@@ -200,7 +201,7 @@ export type AmountPreset = Omit<
 	whenUse?: string | null;
 };
 
-export type Frequency = "daily" | "weekly" | "monthly" | "quarterly" | "annual";
+export type Frequency = GeneratedLoanTermsInterestFrequency;
 
 export type RecurrenceUnit = GeneratedRecurrenceUnit;
 

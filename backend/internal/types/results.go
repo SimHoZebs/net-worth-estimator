@@ -70,7 +70,7 @@ const (
 )
 
 type ModelValidationIssue struct {
-	Severity ValidationSeverity `json:"severity"`
+	Severity ValidationSeverity `json:"severity" enum:"error,warning"`
 	Code     string             `json:"code"`
 	Message  string             `json:"message"`
 	Path     []any              `json:"path"`

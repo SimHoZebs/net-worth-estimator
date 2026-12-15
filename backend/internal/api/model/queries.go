@@ -60,7 +60,7 @@ type accountBalanceRow struct {
 	LoanTerms     *types.ServedLoanTerms `json:"loanTerms,omitempty" doc:"Loan editor terms computed from the stored loan rules"`
 	ID            string                 `json:"id"`
 	Name          string                 `json:"name"`
-	Kind          types.AccountKind      `json:"kind"`
+	Kind          types.AccountKind      `json:"kind" enum:"cash,investment,debt,credit_card,property"`
 	Enabled       bool                   `json:"enabled"`
 	Archived      bool                   `json:"archived"`
 	Color         *string                `json:"color,omitempty"`
@@ -91,7 +91,7 @@ type accountBalanceRow struct {
 	AvailableBalance *float64 `json:"availableBalance,omitempty"`
 	// DisplayBasis selects the owner-facing current balance: available
 	// (the default) or posted. It never changes the modeled balance.
-	DisplayBasis types.DisplayBasis `json:"displayBasis,omitempty"`
+	DisplayBasis types.DisplayBasis `json:"displayBasis,omitempty" enum:"available,posted"`
 	// StatementClosingDay is the account's authoritative closing day,
 	// 1..31; null when unknown. Only credit cards can carry a value.
 	StatementClosingDay *int `json:"statementClosingDay"`

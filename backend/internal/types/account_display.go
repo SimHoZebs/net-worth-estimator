@@ -53,10 +53,10 @@ type LoanTerms struct {
 	ObservedAt        int64     `json:"observedAt" minimum:"1"`
 	RecordBalances    bool      `json:"recordBalances" doc:"On update, record principal and interest observations at observedAt only when true"`
 	AnnualRate        float64   `json:"annualRate" minimum:"0" maximum:"1"`
-	InterestFrequency Frequency `json:"interestFrequency"`
+	InterestFrequency Frequency `json:"interestFrequency" enum:"daily,weekly,monthly,quarterly,annual"`
 	InterestStartDate IsoDate   `json:"interestStartDate"`
 	Payment           float64   `json:"payment" minimum:"0" maximum:"10000000000"`
-	PaymentFrequency  Frequency `json:"paymentFrequency"`
+	PaymentFrequency  Frequency `json:"paymentFrequency" enum:"daily,weekly,monthly,quarterly,annual"`
 	PaymentStartDate  IsoDate   `json:"paymentStartDate"`
 	FundingAccountID  string    `json:"fundingAccountId" doc:"Empty means dormant: the payment rule carries no source until funding is set"`
 	Enabled           bool      `json:"enabled"`
@@ -70,9 +70,9 @@ type LoanTerms struct {
 type ServedLoanTerms struct {
 	AnnualRate        float64    `json:"annualRate" doc:"Annual interest rate as a fraction, from the stored interest rule"`
 	Payment           float64    `json:"payment" doc:"Fixed payment amount from the stored payment rule"`
-	InterestFrequency *Frequency `json:"interestFrequency,omitempty" doc:"Interest frequency when the stored recurrence expresses one; absent when it cannot"`
+	InterestFrequency *Frequency `json:"interestFrequency,omitempty" enum:"daily,weekly,monthly,quarterly,annual" doc:"Interest frequency when the stored recurrence expresses one; absent when it cannot"`
 	InterestStartDate IsoDate    `json:"interestStartDate" doc:"First interest charge date from the stored interest rule"`
-	PaymentFrequency  *Frequency `json:"paymentFrequency,omitempty" doc:"Payment frequency when the stored recurrence expresses one; absent when it cannot"`
+	PaymentFrequency  *Frequency `json:"paymentFrequency,omitempty" enum:"daily,weekly,monthly,quarterly,annual" doc:"Payment frequency when the stored recurrence expresses one; absent when it cannot"`
 	PaymentStartDate  IsoDate    `json:"paymentStartDate" doc:"First payment date from the stored payment rule"`
 	FundingAccountID  string     `json:"fundingAccountId" doc:"Payment rule source account; empty when dormant"`
 }

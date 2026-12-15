@@ -4,6 +4,8 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { AccountBalanceRowDisplayBasis } from './accountBalanceRowDisplayBasis.ts';
+import type { AccountBalanceRowKind } from './accountBalanceRowKind.ts';
 import type { AccountDisplay } from './accountDisplay.ts';
 import type { ServedLoanTerms } from './servedLoanTerms.ts';
 
@@ -16,12 +18,12 @@ export interface AccountBalanceRow {
   componentBalance?: number;
   currency?: string;
   display?: AccountDisplay;
-  displayBasis?: string;
+  displayBasis?: AccountBalanceRowDisplayBasis;
   enabled: boolean;
   hasCheckpoint: boolean;
   id: string;
   institution?: string;
-  kind: string;
+  kind: AccountBalanceRowKind;
   /** @nullable */
   kindSource: string | null;
   /** Loan editor terms computed from the stored loan rules */

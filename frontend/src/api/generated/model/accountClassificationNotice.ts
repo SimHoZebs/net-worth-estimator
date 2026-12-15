@@ -4,10 +4,12 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { AccountClassificationNoticeAccountKind } from './accountClassificationNoticeAccountKind.ts';
+import type { AccountClassificationNoticeToKind } from './accountClassificationNoticeToKind.ts';
 
 export interface AccountClassificationNotice {
   accountId: string;
-  accountKind: string;
+  accountKind: AccountClassificationNoticeAccountKind;
   accountName: string;
   classificationId: string;
   /** @nullable */
@@ -19,5 +21,5 @@ export interface AccountClassificationNotice {
   /** @nullable */
   signals: string[] | null;
   syncBatchId: string;
-  toKind: string;
+  toKind: AccountClassificationNoticeToKind;
 }

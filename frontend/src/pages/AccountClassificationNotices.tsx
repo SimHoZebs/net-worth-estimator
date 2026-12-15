@@ -45,11 +45,7 @@ type NoticeAction = "switch" | "dismiss" | "dismiss-batch";
 
 /** The kind the notice currently shows, defaulting to the classified card. */
 function noticeKind(notice: AccountClassificationNotice): AccountKind {
-	return (
-		parseUnion(notice.toKind, ACCOUNT_KINDS) ??
-		parseUnion(notice.accountKind, ACCOUNT_KINDS) ??
-		"credit_card"
-	);
+	return notice.toKind;
 }
 
 /** Kind picker options, mirroring the account detail picker's rendering. */

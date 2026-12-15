@@ -28,11 +28,11 @@ type AccountClassification struct {
 	DecidedAt       int64        `json:"decidedAt"`
 	Actor           string       `json:"actor"`
 	RuleVersion     string       `json:"ruleVersion"`
-	FromKind        *AccountKind `json:"fromKind"`
-	ToKind          AccountKind  `json:"toKind"`
+	FromKind        *AccountKind `json:"fromKind" enum:"cash,investment,debt,credit_card,property"`
+	ToKind          AccountKind  `json:"toKind" enum:"cash,investment,debt,credit_card,property"`
 	Signals         []string     `json:"signals"`
 	Outcome         string       `json:"outcome" enum:"active,reverted,corrected,superseded"`
-	OutcomeKind     *AccountKind `json:"outcomeKind"`
+	OutcomeKind     *AccountKind `json:"outcomeKind" enum:"cash,investment,debt,credit_card,property"`
 	OutcomeAt       *int64       `json:"outcomeAt"`
 	OutcomeActor    string       `json:"outcomeActor,omitempty"`
 	DismissedAt     *int64       `json:"dismissedAt"`
@@ -50,10 +50,10 @@ type AccountClassificationNotice struct {
 	ClassificationID string      `json:"classificationId"`
 	AccountID        string      `json:"accountId"`
 	AccountName      string      `json:"accountName"`
-	AccountKind      AccountKind `json:"accountKind"`
+	AccountKind      AccountKind `json:"accountKind" enum:"cash,investment,debt,credit_card,property"`
 	Enabled          bool        `json:"enabled"`
 	Color            *string     `json:"color"`
-	ToKind           AccountKind `json:"toKind"`
+	ToKind           AccountKind `json:"toKind" enum:"cash,investment,debt,credit_card,property"`
 	Signals          []string    `json:"signals"`
 	Reasons          []string    `json:"reasons"`
 	DecidedAt        int64       `json:"decidedAt"`

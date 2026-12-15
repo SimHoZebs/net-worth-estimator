@@ -4,7 +4,10 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { AccountClassificationFromKind } from './accountClassificationFromKind.ts';
 import type { AccountClassificationOutcome } from './accountClassificationOutcome.ts';
+import type { AccountClassificationOutcomeKind } from './accountClassificationOutcomeKind.ts';
+import type { AccountClassificationToKind } from './accountClassificationToKind.ts';
 
 export interface AccountClassification {
   accountId: string;
@@ -14,17 +17,17 @@ export interface AccountClassification {
   /** @nullable */
   dismissedAt: number | null;
   /** @nullable */
-  fromKind: string | null;
+  fromKind: AccountClassificationFromKind;
   id: string;
   outcome: AccountClassificationOutcome;
   outcomeActor?: string;
   /** @nullable */
   outcomeAt: number | null;
   /** @nullable */
-  outcomeKind: string | null;
+  outcomeKind: AccountClassificationOutcomeKind;
   ruleVersion: string;
   /** @nullable */
   signals: string[] | null;
   syncBatchId: string;
-  toKind: string;
+  toKind: AccountClassificationToKind;
 }

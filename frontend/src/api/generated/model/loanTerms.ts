@@ -4,6 +4,8 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { LoanTermsInterestFrequency } from './loanTermsInterestFrequency.ts';
+import type { LoanTermsPaymentFrequency } from './loanTermsPaymentFrequency.ts';
 
 export interface LoanTerms {
   /** A URL to the JSON Schema for this object. */
@@ -21,7 +23,7 @@ export interface LoanTerms {
   enabled: boolean;
   /** Empty means dormant: the payment rule carries no source until funding is set */
   fundingAccountId: string;
-  interestFrequency: string;
+  interestFrequency: LoanTermsInterestFrequency;
   interestStartDate: string;
   /**
      * @minLength 1
@@ -35,7 +37,7 @@ export interface LoanTerms {
      * @maximum 10000000000
      */
   payment: number;
-  paymentFrequency: string;
+  paymentFrequency: LoanTermsPaymentFrequency;
   paymentStartDate: string;
   /**
      * @minimum 0

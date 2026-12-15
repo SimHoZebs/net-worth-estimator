@@ -17,14 +17,14 @@ import (
 type accountBody struct {
 	ID         *string           `json:"id,omitempty"`
 	Name       string            `json:"name"`
-	Kind       types.AccountKind `json:"kind"`
+	Kind       types.AccountKind `json:"kind" enum:"cash,investment,debt,credit_card,property"`
 	MinBalance *float64          `json:"minBalance,omitempty"`
 	MaxBalance *float64          `json:"maxBalance,omitempty"`
 	Color      *string           `json:"color,omitempty"`
 	Enabled    bool              `json:"enabled"`
 	// DisplayBasis chooses the owner-facing current balance: available
 	// (the default) or posted. It never changes the modeled balance.
-	DisplayBasis types.DisplayBasis `json:"displayBasis,omitempty"`
+	DisplayBasis types.DisplayBasis `json:"displayBasis,omitempty" enum:"available,posted"`
 	// StatementClosingDay is this card's authoritative closing day, 1..31.
 	// Omitted keeps the stored day; explicit null clears it back to unknown;
 	// a number sets it. Only credit cards may carry a value.

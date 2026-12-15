@@ -4,16 +4,18 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { AccountBodyDisplayBasis } from './accountBodyDisplayBasis.ts';
+import type { AccountBodyKind } from './accountBodyKind.ts';
 
 export interface AccountBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   balance?: number;
   color?: string;
-  displayBasis?: string;
+  displayBasis?: AccountBodyDisplayBasis;
   enabled: boolean;
   id?: string;
-  kind: string;
+  kind: AccountBodyKind;
   maxBalance?: number;
   minBalance?: number;
   name: string;
