@@ -29,8 +29,8 @@ func (s *sqliteStore) SetSyncCredential(accessURL, bridgeHost string) (SyncCrede
 		return s.clearCredentialLocked()
 	}
 	updatedAt := time.Now().UTC().Format(time.RFC3339)
-	if _, err := s.db.Exec(`INSERT INTO sync_credentials (id, access_url, bridge_host, updated_at, cards_json, user_id)
-		VALUES (1, ?, ?, ?, '[]', ?)
+	if _, err := s.db.Exec(`INSERT INTO sync_credentials (id, access_url, bridge_host, updated_at, user_id)
+		VALUES (1, ?, ?, ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET access_url = excluded.access_url, bridge_host = excluded.bridge_host, updated_at = excluded.updated_at`,
 		accessURL, bridgeHost, updatedAt); err != nil {
 		return SyncCredential{}, fmt.Errorf("store sync credential: %w", err)
@@ -46,8 +46,8 @@ func (s *sqliteStore) ClearSyncCredential() error {
 }
 
 func (s *sqliteStore) clearCredentialLocked() (SyncCredential, error) {
-	if _, err := s.db.Exec(`INSERT INTO sync_credentials (id, access_url, bridge_host, updated_at, cards_json, user_id)
-		VALUES (1, '', '', '', '[]', ?)
+	if _, err := s.db.Exec(`INSERT INTO sync_credentials (id, access_url, bridge_host, updated_at, user_id)
+		VALUES (1, '', '', '', ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET access_url = '', bridge_host = '', updated_at = ''`); err != nil {
 		return SyncCredential{}, fmt.Errorf("clear sync credential: %w", err)
 	}

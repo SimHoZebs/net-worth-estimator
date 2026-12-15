@@ -11,6 +11,14 @@ import (
 // single-winner only; ambiguous rows stay unclaimed for manual review.
 // False positives tighten the matcher, never the automatic assignment.
 func (s *sqliteStore) autoClaimSweep() error {
+	return s.autoClaimSweepMarked(false)
+}
+
+// autoClaimSweepMarked runs the sweep after a sync apply. alreadyMarked
+// reports that the sync transaction already bumped the projection revision,
+// so claims made here must not bump it a second time; when the sync applied
+// nothing, the sweep's own mark is the sync's single bump.
+func (s *sqliteStore) autoClaimSweepMarked(alreadyMarked bool) error {
 	model, err := s.LoadModel()
 	if err != nil {
 		return err
@@ -37,6 +45,6 @@ func (s *sqliteStore) autoClaimSweep() error {
 			Claim:         update.Claim,
 		})
 	}
-	_, err = s.SetTransactionClaims(claims)
+	_, err = s.setTransactionClaimsMarked(claims, nil, !alreadyMarked)
 	return err
 }

@@ -1,36 +1,20 @@
-import { RetryAlert } from "@/components/ui/retry-alert.tsx";
-import { Card, CardContent } from "@/components/ui/card.tsx";
-import { Skeleton } from "@/components/ui/skeleton.tsx";
-import { useIntegrations } from "../../state/integrations.ts";
-import { IntegrationsList } from "./IntegrationsList.tsx";
+import { GmailProviderPanel } from "./GmailProviderPanel.tsx";
+import { SyncProviderPanel } from "./SyncProviderPanel.tsx";
 
+// Both provider sections render directly. Each panel fetches its own
+// credential endpoint (and server status where it needs it), so no
+// provider listing gates or orders this page.
 export function SyncSettings() {
-	const providers = useIntegrations();
-
-	if (providers.isPending || providers.isError) {
-		return (
-			<Card aria-label="Bank sync">
-				<CardContent>
-					{providers.isPending ? (
-						<Skeleton
-							className="h-10 w-full"
-							label="Loading sync connection…"
-						/>
-					) : (
-						<RetryAlert
-							icon
-							message="The sync connection could not be loaded."
-							onRetry={() => void providers.refetch()}
-						/>
-					)}
-				</CardContent>
-			</Card>
-		);
-	}
-
 	return (
 		<section aria-label="Bank sync">
-			<IntegrationsList providers={providers.data ?? []} />
+			<div className="grid gap-6">
+				<section aria-label="SimpleFIN">
+					<SyncProviderPanel />
+				</section>
+				<section aria-label="Gmail">
+					<GmailProviderPanel />
+				</section>
+			</div>
 		</section>
 	);
 }

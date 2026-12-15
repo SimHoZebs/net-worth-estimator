@@ -49,7 +49,6 @@ import type {
 	GmailReviewInputBody,
 	ImportModelBody,
 	ImportModelOutputBody,
-	IntegrationListOutputBody,
 	LinkListOutputBody,
 	ListAccountBalancesParams,
 	ListAnalysesResponse,
@@ -307,7 +306,6 @@ export const routes = {
 		json: true,
 	},
 	buildFlowGraph: { path: "/v1/flows", method: "POST", json: true },
-	listIntegrations: { path: "/v1/integrations", method: "GET" },
 	getGmailAuthUrl: { path: "/v1/integrations/gmail/auth-url", method: "GET" },
 	disconnectGmailCredential: {
 		path: "/v1/integrations/gmail/credential",
@@ -694,10 +692,6 @@ export type setFinancialProfileResponseSuccess = Envelope<
 	200
 >;
 export type buildFlowGraphResponseSuccess = Envelope<FlowsOutputBody, 200>;
-export type listIntegrationsResponseSuccess = Envelope<
-	IntegrationListOutputBody,
-	200
->;
 export type getGmailAuthUrlResponseSuccess = Envelope<
 	GmailAuthURLOutputBody,
 	200
@@ -1156,8 +1150,6 @@ export const buildFlowGraph = (
 	request<buildFlowGraphResponseSuccess>("buildFlowGraph", options, {
 		body: JSON.stringify(projectionRequestBody),
 	});
-export const listIntegrations = (options?: Options) =>
-	request<listIntegrationsResponseSuccess>("listIntegrations", options);
 export const getGmailAuthUrl = (options?: Options) =>
 	request<getGmailAuthUrlResponseSuccess>("getGmailAuthUrl", options);
 export const disconnectGmailCredential = (options?: Options) =>

@@ -486,6 +486,7 @@ async function downgradeAuditCheck(db, owner) {
 }
 
 const auditRows = (db) => rows(db, "SELECT id, owner_user_id, actor_user_id, kind, transaction_id, audience_type, audience_id, group_id, detail_json, created_at FROM sharing_audit ORDER BY id;");
+const deadColumnCount = (db) => rows(db, "SELECT (SELECT COUNT(*) FROM pragma_table_info('sync_credentials') WHERE name = 'cards_json') + (SELECT COUNT(*) FROM pragma_table_info('provider_connections') WHERE name = 'sync_cursor') + (SELECT COUNT(*) FROM pragma_table_info('provider_connections') WHERE name = 'last_synced_at');");
 const auditSeq = (db) => rows(db, "SELECT seq FROM sqlite_sequence WHERE name = 'sharing_audit';");
 
 async function assertAuditRebuilt(db, owner, beforeRows) {
@@ -507,7 +508,7 @@ async function assertAuditInsertWorks(db, owner) {
 
 async function seedPreClassificationDb(directory) {
   const { db, owner } = await seedDb(directory);
-  await sqlite(db, "DROP TABLE card_total_shares; DROP TABLE account_classifications; ALTER TABLE accounts DROP COLUMN kind_source; DELETE FROM schema_migrations WHERE name IN ('account-classification-v1', 'card-total-shares-v1');");
+  await sqlite(db, "DROP TABLE card_total_shares; DROP TABLE account_classifications; ALTER TABLE accounts DROP COLUMN kind_source; DELETE FROM schema_migrations WHERE name IN ('account-classification-v1', 'card-total-shares-v1'); ALTER TABLE sync_credentials ADD COLUMN cards_json TEXT NOT NULL DEFAULT '[]'; ALTER TABLE provider_connections ADD COLUMN sync_cursor TEXT NOT NULL DEFAULT ''; ALTER TABLE provider_connections ADD COLUMN last_synced_at TEXT NOT NULL DEFAULT ''; DELETE FROM schema_migrations WHERE name = 'sync-dead-columns-v1';");
   await downgradeAuditCheck(db, owner);
   await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','savings',1,'Savings','cash',1);`);
   await quiesce(db);
@@ -535,6 +536,8 @@ test("real account-classification pending migration applies additively and prese
   assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'card_total_shares';"), "1");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM card_total_shares;"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1';"), "1");
+  assert.equal(await deadColumnCount(db), "0", "dead sync columns must be dropped");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'sync-dead-columns-v1';"), "1");
   await assertAuditRebuilt(db, owner, auditBefore);
   assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
   assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
@@ -592,6 +595,8 @@ test("real pending migration adds only card_total_shares on a v1-applied databas
   assert.equal(await rows(db, "SELECT COUNT(*) FROM card_total_shares;"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "1");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1';"), "1");
+  assert.equal(await deadColumnCount(db), "0", "already-applied dead-column shape stays dropped");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'sync-dead-columns-v1';"), "1");
   await assertAuditRebuilt(db, owner, auditBefore);
   assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
   assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
@@ -656,6 +661,63 @@ test("real pending migration refuses a partial card-total-shares shape without a
   assert.equal(await dump(db), before);
   assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1';"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "0");
+});
+
+test("real pending migration drops dead sync columns and preserves remaining sync rows", async () => {
+  const frameDir = await harness(await realPendingBody());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-dead-columns-"));
+  owned.add(directory);
+  // Production shape: v1+v2 applied, dead columns still present, no v3
+  // marker. Plant credential and connection rows whose remaining columns
+  // the conversion must preserve row-for-row.
+  const { db, owner } = await seedDb(directory);
+  await sqlite(db, `
+    ALTER TABLE sync_credentials ADD COLUMN cards_json TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE provider_connections ADD COLUMN sync_cursor TEXT NOT NULL DEFAULT '';
+    ALTER TABLE provider_connections ADD COLUMN last_synced_at TEXT NOT NULL DEFAULT '';
+    DELETE FROM schema_migrations WHERE name = 'sync-dead-columns-v1';
+    DELETE FROM sync_credentials WHERE user_id = '${owner}';
+    INSERT INTO sync_credentials(user_id, id, access_url, bridge_host, updated_at, cards_json)
+      VALUES ('${owner}', 1, 'https://user:pass@bridge.example/simplefin', 'bridge.example', '2026-01-01T00:00:00Z', '["prime_card"]');
+    INSERT INTO provider_connections(user_id, id, provider_key, status, sync_cursor, last_synced_at)
+      VALUES ('${owner}', 'simplefin', 'simplefin', '{"code":"gen.api"}', '', '');`);
+  await quiesce(db);
+  const credsBefore = await rows(db, "SELECT user_id, id, access_url, bridge_host, updated_at FROM sync_credentials ORDER BY user_id, id;");
+  const connBefore = await rows(db, "SELECT user_id, id, provider_key, status FROM provider_connections ORDER BY user_id, id;");
+  assert.equal(await deadColumnCount(db), "3");
+
+  const result = await runFrame(frameDir, db);
+  assert.match(result.stdout, /Applied pending migration/);
+  assert.equal(await deadColumnCount(db), "0", "dead sync columns must be dropped");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'sync-dead-columns-v1';"), "1");
+  assert.equal(await rows(db, "SELECT user_id, id, access_url, bridge_host, updated_at FROM sync_credentials ORDER BY user_id, id;"), credsBefore);
+  assert.equal(await rows(db, "SELECT user_id, id, provider_key, status FROM provider_connections ORDER BY user_id, id;"), connBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
+
+  const published = await dump(db);
+  const names = await backups(directory);
+  const rerun = await runFrame(frameDir, db);
+  assert.match(rerun.stdout, /already applied, nothing to do/);
+  assert.deepEqual(await backups(directory), names);
+  assert.equal(await dump(db), published);
+});
+
+test("real pending migration refuses a partial sync-dead-columns shape without applying", async () => {
+  const frameDir = await harness(await realPendingBody());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-dead-columns-partial-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  // Partial shape: one dead column landed back without the others, and
+  // no marker — the conversion must refuse before any write.
+  await sqlite(db, "ALTER TABLE sync_credentials ADD COLUMN cards_json TEXT NOT NULL DEFAULT '[]'; DELETE FROM schema_migrations WHERE name = 'sync-dead-columns-v1';");
+  await quiesce(db);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Pending migration conversion failed/);
+  assert.match(String(error.stderr), /refusing partial sync-dead-columns-v1 shape/);
+  assert.equal(await dump(db), before);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'sync-dead-columns-v1';"), "0");
 });
 
 test("API image with no pending migration writes nothing and fails on a missing database", {

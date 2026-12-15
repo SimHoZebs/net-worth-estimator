@@ -330,8 +330,8 @@ func TestModelRevisionSyncNoopRedelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second.CheckpointsUpdated != 1 {
-		t.Fatalf("identical checkpoint refresh summary = %+v, want the established matched count", second)
+	if second.CheckpointsUpdated != 0 || second.CheckpointsSkipped != 1 {
+		t.Fatalf("identical checkpoint refresh summary = %+v, want one skipped match", second)
 	}
 	if after := revisionOf(t, s); after != revision {
 		t.Fatalf("identical checkpoint re-delivery bumped revision %s -> %s", revision, after)

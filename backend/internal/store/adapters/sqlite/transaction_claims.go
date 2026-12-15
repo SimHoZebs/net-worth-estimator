@@ -154,6 +154,14 @@ func updateRuleStartEndTx(tx *userTx, adjustment types.PatternScheduleAdjustment
 }
 
 func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate, accept func(*userTx) error) ([]types.Transaction, error) {
+	return s.setTransactionClaimsMarked(claims, accept, true)
+}
+
+// setTransactionClaimsMarked is setTransactionClaims with control over the
+// in-transaction projection dirty mark. The post-sync auto-claim sweep uses
+// mark=false when the sync already marked dirty in its own transaction, so
+// one sync bumps the projection revision exactly once.
+func (s *sqliteStore) setTransactionClaimsMarked(claims []types.TransactionClaimUpdate, accept func(*userTx) error, markDirty bool) ([]types.Transaction, error) {
 	if len(claims) == 0 {
 		return []types.Transaction{}, nil
 	}
@@ -172,6 +180,9 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 		// Claims dirty from projection start inside this transaction: a
 		// claim enables a pending row whose own dates can predate the
 		// occurrence, and only a stored read would reveal that.
+		if !markDirty {
+			return nil
+		}
 		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {

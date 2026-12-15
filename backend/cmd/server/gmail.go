@@ -26,7 +26,7 @@ func gmailFrontendBaseURL(publicURL, frontendPath string) (string, error) {
 
 // configureGmail builds the Gmail OAuth service from the environment. Empty
 // client credentials leave the service unconfigured: consent endpoints
-// report 503 and the integrations list shows Gmail disconnected, so a
+// report 503 while the Gmail panel shows Gmail disconnected, so a
 // deployment without Google verification never starts a consent flow.
 // Production needs a verified OAuth client (the Gmail connection gates production on
 // provider verification/privacy review, not on this change). frontendBaseURL is the

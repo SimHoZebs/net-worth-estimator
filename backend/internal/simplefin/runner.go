@@ -27,6 +27,24 @@ func rateLimitedCause(err error) *RateLimitedError {
 // stay well under quota. Override with Config.MinTriggerInterval.
 const MinTriggerInterval = 6 * time.Hour
 
+// SyncInterval is the fixed scheduler cadence between scheduled Bridge
+// syncs: four runs per day.
+const SyncInterval = 6 * time.Hour
+
+// SyncMaxJitter bounds the scheduler's random sub-hour offset after a
+// 6-hour boundary (the scheduler picks a whole minute below one hour).
+const SyncMaxJitter = time.Hour
+
+// SyncDueBy returns a due-by bound after a success at lastSync: one
+// interval plus the maximum jitter. It is a bound, not the exact next
+// fire time — the scheduler's boundary-plus-offset cadence (and a reset
+// by the bare interval after a run) usually fires sooner, while a DST
+// fall-back day or a slow run can push a healthy run past the bound; the
+// only consequence of exceeding it is an early stale warning in the UI.
+func SyncDueBy(lastSync time.Time) time.Time {
+	return lastSync.Add(SyncInterval + SyncMaxJitter)
+}
+
 // DefaultRateLimitCooldown is the default Bridge-fetch blackout after
 // quota exhaustion. Override with Config.RateLimitCooldown.
 const DefaultRateLimitCooldown = time.Hour

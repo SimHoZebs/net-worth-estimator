@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"fmt"
+	"sync/atomic"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -25,6 +26,13 @@ type sqliteStore struct {
 	db          *userDB
 	owned       *Database
 	application *Database
+	// provisionedDirty records that ProvisionSyncAccounts created model
+	// accounts since the last ApplySync on this scoped store. ApplySync
+	// folds it into its single dirty decision and clears it on commit, so
+	// a provisioned account whose checkpoints translation skips (for
+	// example a non-USD bridge account) still dirties the projection
+	// exactly once, and USD provisioning never double-bumps.
+	provisionedDirty atomic.Bool
 }
 
 // Open creates or opens an ordinary isolated user scope for tests and

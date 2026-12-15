@@ -68,34 +68,35 @@ Claiming keeps a pending hold pending and only enables it (see the matrix
 above); it stays pending with no fabricated posted date. The normal
 same-key settlement fills the real posted date. A claim that supplies a
 posted date settles immediately with that date. The editor rejects a claim
-with no occurrence date instead of saving the row unlinked.
+with no occurrence date instead of saving the row unlinked. Setting a posted date while the bank still reports the
+same pending key is ephemeral: the next sync refresh restores the bank's
+pending lifecycle.
 
 ### Settled rows and later bank rows
 
-A posted charge that matches a pending claimed hold joins it the same way, so
-the claim survives settlement. A settled claimed row is never a conversion
+Posting settles a claimed hold in place: a posted charge matching a pending
+claimed hold joins that row, so the claim survives settlement and the
+occurred date is preserved. A settled claimed row is never a conversion
 target for a different-key charge. Refreshes never demote a claimed row: a
-claimed pending hold stays pending enabled, and a claimed settled row stays
-settled. The same-key posted charge settles the hold in place while preserving
-the occurred date. Repeat feeds are then no-ops.
+claimed pending hold stays pending and enabled, and a claimed settled row
+stays settled. Once settled, repeat feeds are no-ops.
 
 A claimed hold that vanishes from the feed becomes void and shows **Did not
-post**. Its claim no longer suppresses the scheduled occurrence, which returns
-to expected.
+post**; its claim no longer suppresses the scheduled occurrence, which
+returns to expected.
 
-Bank corrections to settled rows apply automatically. A same-key settled
+Bank corrections to settled rows follow these rules. A same-key settled
 re-delivery is compared against the last bank-delivered facts in
-`transaction_source_facts`, never against the possibly owner-edited row. When
-the bank changed the amount or posted time, only those fields update the row.
-A changed bank description refreshes only the stored bank facts. The owner
-name, category, claim, enabled state, and every other owner edit stay
-untouched. Unchanged re-deliveries stay no-ops.
+`transaction_source_facts`, never against the possibly owner-edited row.
+When the bank changed the amount or posted time, only those fields update
+the row. A changed bank description refreshes only the stored bank facts;
+the owner name, category, claim, enabled state, and every other owner edit
+stay untouched. Unchanged re-deliveries stay no-ops.
 
 ### Candidates for holds that never auto-convert
 
-Profiles with `one-to-many` or `many-to-one` capture never auto-convert, and
-the same rule applies to any profile with `autoConvert` false. The owner
-receives candidates and resolves the group by hand.
+A profile with `autoConvert` false never converts a hold on its own. The
+owner receives candidates and resolves the group by hand.
 
 ## Occurrence claims
 
@@ -114,8 +115,7 @@ There is no manual void; void is a sync-only concept. Clear-only is enforced fro
 the sync side: the owner cannot set pending or void, and a settled row never
 becomes pending or void by an owner write. A pending seed has no posted date.
 Void rows are editable and may be restored the same way by setting a posted
-date. The full owner transition table, including the ephemeral-settle
-note, is [Appendix B](#appendix-b-owner-lifecycle-edits-and-claimed-average-matching).
+date.
 
 Validation requires each claimed occurrence to be a scheduled date of an
 existing rule, with one claim per rule and date.
@@ -129,29 +129,25 @@ the schedule leaves its automatic claims intact. Schedules with no promotion
 keep the name-based match, and every other route, date-window, and
 single-winner gate stays unchanged.
 
-Amount matching depends on the schedule's amount: a literal schedule claims
-within ±15% of the literal, and a claimed-average schedule claims within
-±15% of its robust-average baseline (with spike handling for rows outside
-the band). The full matching arithmetic, including spike allowance and
-same-batch counting, is
-[Appendix B](#appendix-b-owner-lifecycle-edits-and-claimed-average-matching).
+Amount matching depends on the schedule's amount. The matching arithmetic,
+including spike allowance and same-batch counting, is owned by
+[TECHNICAL_OVERVIEW.md](../TECHNICAL_OVERVIEW.md).
 
 ## Appendix A: merchant profiles
 
 Settlement behavior is data, not a code branch per merchant.
 `backend/internal/simplefin/profiles.json` holds one conservative default
-plus a small set of behavior classes: `tipped`, `estimate`, `floor`,
-`lodging`, and `split`. Each profile sets the settlement window, amount mode,
-capture mode, and whether the pair may auto-convert.
+plus a small set of behavior classes: `floor`, `lodging`, and `split`. Each
+profile sets the settlement window, amount mode, and whether the pair may
+auto-convert (`autoConvert`, the single switch).
 
 The `merchants` map assigns a merchant key to a profile. Adding a service is
 normally one map entry. Adding a new behavior is a new profile, which is rare
 and reviewable. The matcher reads the profile for the hold's merchant key.
 Unknown merchants keep the default.
 
-Profiles with `one-to-many` or `many-to-one` capture never auto-convert. The
-owner receives candidates and resolves the group by hand. The same rule
-applies to any profile with `autoConvert` false.
+A profile with `autoConvert` false never auto-converts. The owner receives
+candidates and resolves the group by hand.
 
 The shared conformance fixture in
 `backend/internal/simplefin/testdata/settle-cases.json` is the behavior
@@ -160,32 +156,10 @@ longer lodging windows, marketplace splits, and the rejection cases.
 
 ## Appendix B: owner lifecycle edits and claimed-average matching
 
-Setting a posted date while the bank still reports the same pending key is
-ephemeral; the next sync refresh restores the bank's pending lifecycle.
-
-Owner lifecycle transition matrix (bank rows only):
-
-| From | Owner action | Result |
-| --- | --- | --- |
-| Settled | Set pending/void true | Ignored, remains settled |
-| Settled | Change dates | Enabled stays as stored |
-| Pending | Set a posted date | Settled enabled with that posted date |
-| Pending | Set void true | Ignored |
-| Void | Set a posted date | Settled enabled with that posted date |
-| Void | Set pending true | Ignored |
-
-Amount matching depends on the schedule's amount. A literal schedule claims a
-row whose amount is within ±15% of the literal. A claimed-average schedule
-(`claimed-average` amount provider, see the amounts section of
-TECHNICAL_OVERVIEW) claims a row within ±15% of its robust-average baseline:
-the robust average over the last-window claims, computed by the same function
-the provider uses and falling back to the schedule's `fallback` amount when
-fewer than two claims are in the window. A row outside ±15% of that baseline
-still claims as a spike when simulating its insertion into the same
-last-window claims keeps spikes within the schedule's spike allowance and
-the new amount is itself an excluded spike (developer configuration
-`ClaimedAverageConfig.SpikeAllowance` in `DefaultClaimedAverageConfig`, not a
-user setting); otherwise it does not claim. A claim assigned earlier in the
-same batch counts toward the window and spike allowance for later
-transactions in that batch. Within-±15% candidates beat spike candidates,
-and zero or multiple winners still means no automatic claim.
+Owner lifecycle edits follow the rules in
+[Occurrence claims](#occurrence-claims): setting a posted date settles a
+pending or void row with that date, and the sync side never lets an owner
+write set pending or void. The claimed-average matching arithmetic is owned
+by [TECHNICAL_OVERVIEW.md](../TECHNICAL_OVERVIEW.md); the spike allowance it
+uses is the developer configuration `ClaimedAverageConfig.SpikeAllowance`
+in `DefaultClaimedAverageConfig`, not a user setting.

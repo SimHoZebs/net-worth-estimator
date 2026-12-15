@@ -313,33 +313,43 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		convertedCandidate[ci] = true
 		convertedTarget[target.id] = true
 	}
-	// Collect converting holds before voiding so a converting hold never voids first.
-	willConvert := map[store.BankKey]bool{}
-	for _, candidate := range settled {
+	// Void suppression derives from the conversions above and the settled
+	// upserts emitted below: compute those upsert keys once, with the same
+	// predicates the emission loop uses. A same-key settlement emits an
+	// upsert under the hold's own key, so the hold is suppressed here and
+	// settles in place instead of voiding first.
+	emittedUpsertKeys := map[store.BankKey]bool{}
+	for ci, candidate := range settled {
+		if convertedCandidate[ci] {
+			continue
+		}
 		if recordedSettled(candidate) || !coveredAccount(candidate) || duplicateSuppressed(candidate) {
 			continue
 		}
-		willConvert[candidateKey(candidate)] = true
+		emittedUpsertKeys[candidateKey(candidate)] = true
 	}
-	convertsHold := func(row store.BankRow) bool {
-		for _, key := range row.Keys {
-			if key.Provider != store.ProviderSimpleFIN {
-				continue
-			}
-			if willConvert[key] {
-				return true
-			}
-		}
-		return false
-	}
-	// Vanished holds void in place unless a posted charge converted them above.
+	// Vanished holds void in place unless a posted charge converted them
+	// above or a settled upsert carries one of the hold's keys.
 	for _, entry := range stale {
 		row := byID[entry.id]
 		if account, ok := rowAccount(row.Transaction); !ok || !covered[account] {
 			continue
 		}
 		if entry.pending {
-			if convertedTarget[entry.id] || convertsHold(row) {
+			if convertedTarget[entry.id] {
+				continue
+			}
+			suppressed := false
+			for _, key := range row.Keys {
+				if key.Provider != store.ProviderSimpleFIN {
+					continue
+				}
+				if emittedUpsertKeys[key] {
+					suppressed = true
+					break
+				}
+			}
+			if suppressed {
 				continue
 			}
 			directives = append(directives, store.BankDirective{Void: entry.id})

@@ -113,8 +113,10 @@ func newDynamicRunner(scoped store.Store, config simplefin.Config) *simplefin.Ru
 }
 
 // syncInterval is the fixed scheduler cadence: four Bridge attempts per day,
-// within the Bridge daily-update quota.
-const syncInterval = 6 * time.Hour
+// within the Bridge daily-update quota. The random offset below stays under
+// simplefin.SyncMaxJitter, so a healthy run is never more than one interval
+// plus that jitter after the previous success.
+const syncInterval = simplefin.SyncInterval
 
 // nextSyncDelay returns the wait until the next 6-hour boundary (00, 06,
 // 12, 18 local) plus a random sub-hour offset, spreading Bridge load off

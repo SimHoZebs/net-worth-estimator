@@ -7,21 +7,25 @@
 #     CREATE TABLE IF NOT EXISTS in setupdb never migrates an existing
 #     audit table, so existing databases need the table rebuilt with the
 #     card-total-share-set / card-total-share-revoked kinds).
+#   sync-dead-columns-v1 - drops the never-read sync_credentials.cards_json
+#     and provider_connections.sync_cursor / last_synced_at columns, marker.
 #
 # account-classification-v1 already applied in production (released; its
-# marker is present there), so this script is cumulative until both
+# marker is present there), so this script is cumulative until all three
 # conversions retire together through MIGRATIONS.md:
 #   - v1 marker/shape present: the v1 part is a no-op.
-#   - v1 absent (pre-v1 databases): both conversions apply, in one
+#   - v1 absent (pre-v1 databases): all conversions apply, in one
 #     transaction.
 #   - v1+v2 applied but sharing_audit still carries the old CHECK (the
 #     state the first card-total-shares script left on existing
 #     databases): repairable — convert rebuilds sharing_audit only and
 #     every v1/v2 object stays untouched.
-#   - either conversion half-applied, or v2 applied without v1: refuse
+#   - any conversion half-applied, or v2 applied without v1: refuse
 #     without writing.
-# Additive only apart from the audit rebuild, which preserves every
-# audit row and the AUTOINCREMENT sequence. Full frame contract:
+# Additive only apart from the audit rebuild (which preserves every audit
+# row and the AUTOINCREMENT sequence) and the dead-column drops (which
+# preserve every remaining column of both sync tables). Full frame
+# contract:
 # MIGRATIONS.md.
 set -eu
 
@@ -104,9 +108,11 @@ INSERT INTO audit_fk_guard(x) SELECT COUNT(*) FROM pragma_foreign_key_check;
 DROP TABLE audit_fk_guard;"
 
 # shape_counts <db> prints "<v1 marker>|<kind_source column>|<classifications
-# table>|<v2 marker>|<card_total_shares table>|<audit CHECK widened>".
-# The audit component probes sqlite_master sql for the new kinds: 1 only
-# when the stored CHECK already admits them.
+# table>|<v2 marker>|<card_total_shares table>|<audit CHECK widened>|<v3
+# marker>|<dead sync columns present>". The audit component probes
+# sqlite_master sql for the new kinds: 1 only when the stored CHECK already
+# admits them. The dead-column component counts cards_json, sync_cursor,
+# and last_synced_at still present: 3 before the v3 conversion, 0 after.
 shape_counts() {
 	sqlite3 -readonly "$1" "
 		SELECT
@@ -115,7 +121,11 @@ shape_counts() {
 			(SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'account_classifications'),
 			(SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1'),
 			(SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'card_total_shares'),
-			(SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sharing_audit' AND sql LIKE '%card-total-share-set%' AND sql LIKE '%card-total-share-revoked%');"
+			(SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sharing_audit' AND sql LIKE '%card-total-share-set%' AND sql LIKE '%card-total-share-revoked%'),
+			(SELECT COUNT(*) FROM schema_migrations WHERE name = 'sync-dead-columns-v1'),
+			(SELECT COUNT(*) FROM pragma_table_info('sync_credentials') WHERE name = 'cards_json')
+				+ (SELECT COUNT(*) FROM pragma_table_info('provider_connections') WHERE name = 'sync_cursor')
+				+ (SELECT COUNT(*) FROM pragma_table_info('provider_connections') WHERE name = 'last_synced_at');"
 }
 
 # partial_shape <counts> names the half-applied conversion. The audit
@@ -133,6 +143,12 @@ partial_shape() {
 	case "$v2_marker$v2_table" in
 	00|11) ;;
 	*) echo "card-total-shares-v1"; return ;;
+	esac
+	v3_marker=$(printf '%s' "$1" | cut -d'|' -f7)
+	dead_columns=$(printf '%s' "$1" | cut -d'|' -f8)
+	case "$v3_marker|$dead_columns" in
+	"1|0"|"0|3") ;;
+	*) echo "sync-dead-columns-v1"; return ;;
 	esac
 	echo "inconsistent cumulative"
 }
@@ -152,11 +168,11 @@ case "${1:-}" in
 check-applied)
 	db=$2
 	counts=$(shape_counts "$db") || exit 2
-	[ "$counts" = "1|1|1|1|1|1" ] && exit 0
+	[ "$counts" = "1|1|1|1|1|1|1|0" ] && exit 0
 	exit 1
 	;;
 changed-tables)
-	echo "accounts account_classifications card_total_shares schema_migrations sharing_audit"
+	echo "accounts account_classifications card_total_shares provider_connections schema_migrations sharing_audit sync_credentials"
 	;;
 convert)
 	db=$2
@@ -167,6 +183,8 @@ convert)
 	v2_marker=$(printf '%s' "$counts" | cut -d'|' -f4)
 	v2_table=$(printf '%s' "$counts" | cut -d'|' -f5)
 	audit_widened=$(printf '%s' "$counts" | cut -d'|' -f6)
+	v3_marker=$(printf '%s' "$counts" | cut -d'|' -f7)
+	dead_columns=$(printf '%s' "$counts" | cut -d'|' -f8)
 	case "$v1_marker$v1_column$v1_table" in
 	000|111) ;;
 	*)
@@ -176,6 +194,13 @@ convert)
 	esac
 	case "$v2_marker$v2_table" in
 	00|11) ;;
+	*)
+		echo "pending-migration: refusing partial $(partial_shape "$counts") shape ($counts)" >&2
+		exit 1
+		;;
+	esac
+	case "$v3_marker|$dead_columns" in
+	"1|0"|"0|3") ;;
 	*)
 		echo "pending-migration: refusing partial $(partial_shape "$counts") shape ($counts)" >&2
 		exit 1
@@ -191,7 +216,9 @@ convert)
 	[ "$v2_marker$v2_table" = "00" ] && apply_v2=1
 	rebuild_audit=0
 	[ "$audit_widened" = "0" ] && rebuild_audit=1
-	if [ "$apply_v1" = 0 ] && [ "$apply_v2" = 0 ] && [ "$rebuild_audit" = 0 ]; then
+	apply_v3=0
+	[ "$v3_marker|$dead_columns" = "0|3" ] && apply_v3=1
+	if [ "$apply_v1" = 0 ] && [ "$apply_v2" = 0 ] && [ "$rebuild_audit" = 0 ] && [ "$apply_v3" = 0 ]; then
 		exit 0
 	fi
 	sql=".bail on"
@@ -217,6 +244,13 @@ INSERT INTO schema_migrations(name) VALUES ('card-total-shares-v1');"
 		sql="$sql
 $audit_rebuild_sql"
 	fi
+	if [ "$apply_v3" = 1 ]; then
+		sql="$sql
+ALTER TABLE sync_credentials DROP COLUMN cards_json;
+ALTER TABLE provider_connections DROP COLUMN sync_cursor;
+ALTER TABLE provider_connections DROP COLUMN last_synced_at;
+INSERT INTO schema_migrations(name) VALUES ('sync-dead-columns-v1');"
+	fi
 	sql="$sql
 COMMIT;"
 	if [ "$rebuild_audit" = 1 ]; then
@@ -229,11 +263,23 @@ verify)
 	db=$2
 	backup=$3
 	counts=$(shape_counts "$db")
-	[ "$counts" = "1|1|1|1|1|1" ] || { echo "pending-migration: shape not applied ($counts)" >&2; exit 1; }
+	[ "$counts" = "1|1|1|1|1|1|1|0" ] || { echo "pending-migration: shape not applied ($counts)" >&2; exit 1; }
 	before_counts=$(shape_counts "$backup")
-	case "$before_counts" in
+	before6=$(printf '%s' "$before_counts" | cut -d'|' -f1-6)
+	v3_marker_before=$(printf '%s' "$before_counts" | cut -d'|' -f7)
+	dead_before=$(printf '%s' "$before_counts" | cut -d'|' -f8)
+	case "$v3_marker_before|$dead_before" in
+	"1|0"|"0|3") ;;
+	*)
+		echo "pending-migration: refusing partial $(partial_shape "$before_counts") shape in backup ($before_counts)" >&2
+		exit 1
+		;;
+	esac
+	v3_delta=0
+	[ "$v3_marker_before|$dead_before" = "0|3" ] && v3_delta=1
+	case "$before6" in
 	"0|0|0|0|0|0"|"0|0|0|0|0|1")
-		# Both conversions newly applied: keep the original
+		# The v1/v2 conversions newly applied: keep the original
 		# account-classification-v1 provenance invariants, and
 		# require the new table to start empty.
 		non_nil=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts WHERE kind_source IS NOT NULL;")
@@ -245,7 +291,7 @@ verify)
 		preserved=$(sqlite3 -readonly "$db" "
 			ATTACH DATABASE '$backup' AS before;
 			SELECT (SELECT COUNT(*) FROM main.accounts) = (SELECT COUNT(*) FROM before.accounts)
-				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations) + 2;")
+				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations) + $((2 + v3_delta));")
 		[ "$preserved" = 1 ] || { echo "pending-migration: account or marker rows not preserved" >&2; exit 1; }
 		;;
 	"1|1|1|0|0|0"|"1|1|1|0|0|1")
@@ -263,7 +309,7 @@ verify)
 				AND (SELECT COUNT(*) FROM main.account_classifications) = (SELECT COUNT(*) FROM before.account_classifications)
 				AND NOT EXISTS(SELECT * FROM main.account_classifications EXCEPT SELECT * FROM before.account_classifications)
 				AND NOT EXISTS(SELECT * FROM before.account_classifications EXCEPT SELECT * FROM main.account_classifications)
-				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations) + 1;")
+				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations) + $((1 + v3_delta));")
 		[ "$preserved" = 1 ] || { echo "pending-migration: v1 data changed while adding card_total_shares" >&2; exit 1; }
 		;;
 	"1|1|1|1|1|0")
@@ -281,7 +327,7 @@ verify)
 				AND (SELECT COUNT(*) FROM main.card_total_shares) = (SELECT COUNT(*) FROM before.card_total_shares)
 				AND NOT EXISTS(SELECT * FROM main.card_total_shares EXCEPT SELECT * FROM before.card_total_shares)
 				AND NOT EXISTS(SELECT * FROM before.card_total_shares EXCEPT SELECT * FROM main.card_total_shares)
-				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations);")
+				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations) + $v3_delta;")
 		[ "$preserved" = 1 ] || { echo "pending-migration: v1/v2 data changed while rebuilding sharing_audit" >&2; exit 1; }
 		;;
 	"1|1|1|1|1|1")
@@ -291,7 +337,7 @@ verify)
 			ATTACH DATABASE '$backup' AS before;
 			SELECT (SELECT COUNT(*) FROM main.account_classifications) = (SELECT COUNT(*) FROM before.account_classifications)
 				AND (SELECT COUNT(*) FROM main.card_total_shares) = (SELECT COUNT(*) FROM before.card_total_shares)
-				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations);")
+				AND (SELECT COUNT(*) FROM main.schema_migrations) = (SELECT COUNT(*) FROM before.schema_migrations) + $v3_delta;")
 		[ "$preserved" = 1 ] || { echo "pending-migration: applied tables changed against the backup" >&2; exit 1; }
 		;;
 	*)
@@ -304,6 +350,18 @@ verify)
 	# this conversion or the table was already widened.
 	audit_ok=$(audit_preserved "$db" "$backup")
 	[ "$audit_ok" = 1 ] || { echo "pending-migration: sharing_audit rows or sequence not preserved" >&2; exit 1; }
+	# Every path proves the sync tables: all remaining columns identical
+	# to the backup, whether the dead-column drops ran here or the table
+	# already carried the current shape.
+	sync_ok=$(sqlite3 -readonly "$db" "
+		ATTACH DATABASE '$backup' AS before;
+		SELECT (SELECT COUNT(*) FROM main.sync_credentials) = (SELECT COUNT(*) FROM before.sync_credentials)
+			AND NOT EXISTS(SELECT user_id, id, access_url, bridge_host, updated_at FROM main.sync_credentials EXCEPT SELECT user_id, id, access_url, bridge_host, updated_at FROM before.sync_credentials)
+			AND NOT EXISTS(SELECT user_id, id, access_url, bridge_host, updated_at FROM before.sync_credentials EXCEPT SELECT user_id, id, access_url, bridge_host, updated_at FROM main.sync_credentials)
+			AND (SELECT COUNT(*) FROM main.provider_connections) = (SELECT COUNT(*) FROM before.provider_connections)
+			AND NOT EXISTS(SELECT user_id, id, provider_key, status FROM main.provider_connections EXCEPT SELECT user_id, id, provider_key, status FROM before.provider_connections)
+			AND NOT EXISTS(SELECT user_id, id, provider_key, status FROM before.provider_connections EXCEPT SELECT user_id, id, provider_key, status FROM main.provider_connections);")
+	[ "$sync_ok" = 1 ] || { echo "pending-migration: sync credential or connection rows not preserved" >&2; exit 1; }
 	;;
 *)
 	echo "usage: $0 <check-applied|changed-tables|convert|verify> ..." >&2

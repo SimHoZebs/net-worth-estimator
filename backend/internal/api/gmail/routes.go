@@ -24,9 +24,9 @@ type handler struct {
 }
 
 // Register adds the Gmail connection endpoints under the provider's own
-// path. The provider-neutral GET /v1/integrations listing only snapshots
-// display-safe status; connect, callback, lookback, and disconnect live
-// here. Payloads never carry tokens. Consent issuance stores CSRF state,
+// path. Connect, callback, lookback, and disconnect live here; the Gmail
+// panel reads its own credential endpoint for display state. Payloads
+// never carry tokens. Consent issuance stores CSRF state,
 // so it honors read-only mode like any other write even though it is a
 // GET; the same holds for the raw callback route.
 func Register(api huma.API, st handlerStore, service *gmailservice.Service, readOnly bool) {

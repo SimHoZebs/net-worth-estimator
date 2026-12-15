@@ -630,8 +630,8 @@ func testApplySyncCheckpointLifecycle(t *testing.T, newStore func(*testing.T) st
 	again, err := st.ApplySync(
 		[]store.SyncCheckpoint{{AccountID: "checking", ObservedAt: 1785974399, Balance: 100, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN}},
 		nil)
-	if err != nil || again.CheckpointsUpdated != 1 || again.CheckpointsInserted != 0 {
-		t.Fatalf("rerun = %+v, err %v", again, err)
+	if err != nil || again.CheckpointsSkipped != 1 || again.CheckpointsUpdated != 0 || again.CheckpointsInserted != 0 {
+		t.Fatalf("rerun = %+v, err %v, want the unchanged match counted as skipped", again, err)
 	}
 
 	changed, err := st.ApplySync(
@@ -1105,8 +1105,8 @@ func testApplySyncRetainsBackdatedObservation(t *testing.T, newStore func(*testi
 			{AccountID: "checking", Balance: 7, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785730800},
 		},
 		nil)
-	if err != nil || repeat.CheckpointsInserted != 1 || repeat.CheckpointsUpdated != 2 {
-		t.Fatalf("out-of-order batch = %+v, err %v", repeat, err)
+	if err != nil || repeat.CheckpointsInserted != 1 || repeat.CheckpointsSkipped != 2 || repeat.CheckpointsUpdated != 0 {
+		t.Fatalf("out-of-order batch = %+v, err %v, want one insert and two skipped unchanged matches", repeat, err)
 	}
 }
 

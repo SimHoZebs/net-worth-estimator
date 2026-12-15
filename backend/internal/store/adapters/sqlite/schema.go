@@ -24,7 +24,7 @@ func seedUserTables(tx *userTx) error {
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO sync_state (user_id, id, last_sync_at) VALUES (?, 1, '')`); err != nil {
 		return fmt.Errorf("ensure sync state: %w", err)
 	}
-	if _, err := tx.Exec(`INSERT OR IGNORE INTO sync_credentials (user_id, id, access_url, bridge_host, updated_at, cards_json) VALUES (?, 1, '', '', '', '[]')`); err != nil {
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO sync_credentials (user_id, id, access_url, bridge_host, updated_at) VALUES (?, 1, '', '', '')`); err != nil {
 		return fmt.Errorf("ensure sync credentials: %w", err)
 	}
 	var presetCount int
@@ -471,7 +471,6 @@ func schemaStatements() []string {
 			access_url TEXT NOT NULL DEFAULT '',
 			bridge_host TEXT NOT NULL DEFAULT '',
 			updated_at TEXT NOT NULL DEFAULT '',
-			cards_json TEXT NOT NULL DEFAULT '[]',
 			PRIMARY KEY(user_id, id)
 		)`,
 		gmailCredentialsDDL,
@@ -497,8 +496,6 @@ func schemaStatements() []string {
 			id TEXT NOT NULL,
 			provider_key TEXT NOT NULL,
 			status TEXT NOT NULL DEFAULT '',
-			sync_cursor TEXT NOT NULL DEFAULT '',
-			last_synced_at TEXT NOT NULL DEFAULT '',
 			PRIMARY KEY(user_id, id)
 		)`,
 		`CREATE TABLE IF NOT EXISTS projection_states (
@@ -608,6 +605,7 @@ var schemaMigrationMarkers = []string{
 	"analysis-feedback-v1",
 	"account-classification-v1",
 	"card-total-shares-v1",
+	"sync-dead-columns-v1",
 	"receipt-blobs-v1",
 	sharedSchemaVersion,
 }
@@ -799,6 +797,27 @@ func validateSchemaObjects(db queryer) error {
 	}
 	if marked != 1 {
 		return fmt.Errorf("%w: missing account-classification-v1 marker", ErrSetupRequired)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = 'sync-dead-columns-v1'`).Scan(&marked); err != nil {
+		return err
+	}
+	if marked != 1 {
+		return fmt.Errorf("%w: missing sync-dead-columns-v1 marker", ErrSetupRequired)
+	}
+	// The dead sync columns are dropped by the offline pending migration;
+	// a database still carrying any of them is not the current schema.
+	for _, dead := range []string{
+		`SELECT COUNT(*) FROM pragma_table_info('sync_credentials') WHERE name = 'cards_json'`,
+		`SELECT COUNT(*) FROM pragma_table_info('provider_connections') WHERE name = 'sync_cursor'`,
+		`SELECT COUNT(*) FROM pragma_table_info('provider_connections') WHERE name = 'last_synced_at'`,
+	} {
+		var deadCount int
+		if err := db.QueryRow(dead).Scan(&deadCount); err != nil {
+			return err
+		}
+		if deadCount != 0 {
+			return fmt.Errorf("%w: dead sync column still present (%s)", ErrSetupRequired, dead)
+		}
 	}
 	var kindSourceNotNull int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'kind_source' AND "notnull" != 0`).Scan(&kindSourceNotNull); err != nil {

@@ -21,7 +21,6 @@ type settleProfile struct {
 	MaxRatio    float64 `json:"maxRatio"`
 	FloorCents  int64   `json:"floorCents"`
 	CapCents    int64   `json:"capCents"`
-	Capture     string  `json:"capture"`
 	AutoConvert bool    `json:"autoConvert"`
 }
 
@@ -58,25 +57,11 @@ func validateProfile(name string, profile settleProfile) error {
 		if profile.CapCents <= 0 {
 			return fmt.Errorf("%s: floor amount needs a positive capCents", name)
 		}
-	case "exact":
-		// allowsAmount compares cents exactly.
-	case "any":
-		if profile.AutoConvert {
-			return fmt.Errorf("%s: any amount mode cannot auto-convert", name)
-		}
 	default:
 		return fmt.Errorf("%s: unknown amount mode %q", name, profile.AmountMode)
 	}
 	if profile.FloorCents < 0 || profile.CapCents < 0 {
 		return fmt.Errorf("%s: floorCents and capCents must be non-negative", name)
-	}
-	switch profile.Capture {
-	case "one-to-one", "one-to-many", "many-to-one":
-	default:
-		return fmt.Errorf("%s: unknown capture mode %q", name, profile.Capture)
-	}
-	if profile.Capture != "one-to-one" && profile.AutoConvert {
-		return fmt.Errorf("%s: capture mode %s cannot auto-convert", name, profile.Capture)
 	}
 	return nil
 }
@@ -122,12 +107,8 @@ func (profile settleProfile) windowSeconds() int64 {
 
 func (profile settleProfile) allowsAmount(authCents, postedCents int64) bool {
 	switch profile.AmountMode {
-	case "exact":
-		return postedCents == authCents
 	case "floor":
 		return postedCents >= authCents-profile.FloorCents && postedCents <= profile.CapCents
-	case "any":
-		return true
 	default:
 		lowerTolerance := int64(float64(authCents) * (1 - profile.MinRatio))
 		upperTolerance := int64(float64(authCents) * (profile.MaxRatio - 1))

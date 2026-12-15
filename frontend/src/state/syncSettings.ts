@@ -19,7 +19,6 @@ import {
 	scopedQueryFn,
 } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
-import { integrationsKey } from "@/state/integrations.ts";
 import { refreshWorkspaceAfterSync } from "@/state/syncWorkspaceRefresh.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import { performSave } from "@/state/workspaceWrites.ts";
@@ -88,10 +87,6 @@ async function refreshSyncData(scope: UserScope) {
 	if (scope.status === "pending" || scope !== getUserScope()) return;
 	await serverQueryClient().invalidateQueries({
 		queryKey: syncLinksKey(scope),
-		refetchType: "active",
-	});
-	await serverQueryClient().invalidateQueries({
-		queryKey: integrationsKey(scope),
 		refetchType: "active",
 	});
 	await refreshStatus(scope);

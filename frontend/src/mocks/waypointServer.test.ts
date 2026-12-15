@@ -78,7 +78,6 @@ const SERVED_ELSEWHERE: Record<string, string> = {
 	"get /v1/analysis-findings/{id}/pattern-to-new-schedule-preview":
 		"no fetch test yet",
 	"get /v1/card-statements": "no fetch test yet",
-	"get /v1/integrations": "no fetch test yet",
 	"get /v1/integrations/gmail/auth-url": "no fetch test yet",
 	"get /v1/integrations/gmail/credential": "no fetch test yet",
 	"get /v1/integrations/gmail/receipts": "no fetch test yet",

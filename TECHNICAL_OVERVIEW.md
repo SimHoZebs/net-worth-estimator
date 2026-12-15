@@ -417,7 +417,7 @@ Current general resolvers:
 
 **Claimed-average schedules.** The `claimed-average` provider is opt-in per schedule: a rule whose `expression` amount has exactly one input bound to provider `claimed-average`, with the expression naming only that input (no surrounding arithmetic), so the projected amount equals the robust average. Its one required argument is `fallback`, a positive number: the starting amount used when fewer than two qualifying claims exist. The provider is not volatile. On a manual transaction it resolves to `fallback`. Claimed inputs are enabled, non-void claimed transactions whose `claim.scheduleId` names the schedule (a claimed pending hold counts, per the participation matrix in pending settlement), carrying a literal amount (the same parsing auto-claim uses), ordered by `claim.occurrenceDate`; per-schedule sorted claim lists are precomputed once per projection preparation and passed through `AmountProviderContext`, and resolving an occurrence dated D uses only claims whose occurrence date is before D. The robust average is computed by one pure function with developer configuration in `ClaimedAverageConfig` (package-level `DefaultClaimedAverageConfig`, no user setting, no environment variable): `WindowSize` = last 6 claims, `SpikeThreshold` = a claim more than 25% from the window median is a spike, `SpikeAllowance` = at most 1 spike per window is excluded. When no more claims than the allowance deviate, exactly those outliers are excluded; when more claims than the allowance deviate, none are excluded, so a genuine price change moves the average. The result is the mean of the remaining claims; fewer than two claims in the window falls back to `fallback`. Safe Spending and the range forecast price claimed-average schedules through the same shared amount resolution path.
 
-Bank auto-claim for claimed-average schedules, including the spike allowance and same-batch counting, is owned by [pending settlement](docs/pending-settlement.md#occurrence-claims). One-time and recurring transactions resolve through the same path. Transaction references (`model-value`) may name transaction or rule IDs; a rule reference resolves to its latest realized occurrence. Payroll chains rules by priority and `model-value`: gross pay, pre-tax contributions, employer match, and a `progressive-bracket` tax rule compose take-home pay from ordinary transactions.
+Bank auto-claim for claimed-average schedules uses the same spike allowance and same-batch counting. One-time and recurring transactions resolve through the same path. Transaction references (`model-value`) may name transaction or rule IDs; a rule reference resolves to its latest realized occurrence. Payroll chains rules by priority and `model-value`: gross pay, pre-tax contributions, employer match, and a `progressive-bracket` tax rule compose take-home pay from ordinary transactions.
 
 Layman discovery: `GET /v1/amount-resolvers` returns `resolvers` and `providers` as wiring only (entry names, technical descriptions, field keys, field kinds, required flags, and provider volatility). All human words live in the frontend. Amount presets are owned by the Amount presets section above; applying a preset copies its amount descriptor into a transaction or rule, so simulation never reads presets.
 
@@ -637,17 +637,13 @@ Two rounding rules stay explicit: deterministic public currency, fulfillment amo
 
 ### Provider contracts
 
-`internal/integrations` defines the replaceable provider contract behind the
-integrations management page. A `Provider` adapter reports one user-scoped,
-display-only status snapshot (`connected`, `syncConfigured`, connection and
-last-sync times, and non-secret detail such as the Bridge host). The
-`Registry` snapshots adapters in list order, and `GET /v1/integrations`
-serves that snapshot. `NewSimpleFIN` adapts the existing Bridge sync;
-`NewGmail` adapts the Gmail OAuth connection under its own ID and
-endpoints without changing this contract. Snapshots never contain
-credential secrets; per-user isolation is covered by same-database
-two-user tests in `internal/integrations` and the `list-integrations`
-contract test in `internal/api/integration`.
+There is no provider registry and no provider listing endpoint. The sources
+settings page renders the SimpleFIN and Gmail sections directly. Each
+provider panel reads its own credential endpoint for connection state
+(Bridge host or account address, connection time); only the SimpleFIN
+panel also reads `/v1/status`, for sync configuration, quota, and
+last-sync signals. Payloads never contain credential secrets; per-user
+isolation is covered by the provider endpoint tests.
 
 ### Gmail connection
 
@@ -707,7 +703,7 @@ planned work tracked in [its task file](tasks/INT-04.md).
 
 `Runner.Sync` delegates to the ingest orchestrator with the SimpleFIN adapter. Until the workspace records its first successful sync, the orchestrator requests the previous 90 days. Later runs request a rolling 30 days, even after longer gaps or new bank connections. Both windows end at the current instant and include pending data, within the Bridge's 90-day request limit. It resolves bridge accounts through stored links, provisions unmapped USD accounts, then `Translate` preserves the bridge balance-date as the observation instant (falling back to arrival time when the bridge reports none) and emits every instant as its own checkpoint row plus pending and posted transactions on every mapped USD account. The checkpoint also carries the Bridge's `available-balance` when present in the additive `checkpoint_available_balances` sidecar. The posted balance remains the sole net-worth authority; available balance is nullable evidence for safe-spending and card headroom. Unmapped, non-USD, and invalid-amount rows are counted by reason without logging descriptions or amounts.
 
-The adapter reconciles the snapshot against stored bank rows into directives (`backend/internal/simplefin/reconcile.go`); `Store.ApplySync` applies checkpoints and directives in one transaction without interpreting provider behavior, then sets the coarse projection dirty flag under the [dirty rules](docs/unified-projection.md#dirty-rules). Settled bank posts are normal participants at transaction time: the translation emits them enabled with the event time normalized to the posted instant, and history application executes them through the same actual path as manual transactions. There is no bank-evidence-only participation policy. Which pending and void rows participate is defined by the participation matrix in [pending settlement](docs/pending-settlement.md#participation-matrix).
+The adapter reconciles the snapshot against stored bank rows into directives (`backend/internal/simplefin/reconcile.go`); `Store.ApplySync` applies checkpoints and directives in one transaction without interpreting provider behavior, then sets the coarse projection dirty flag under the [dirty rules](docs/unified-projection.md#dirty-rules) only when the sync applied a change — a provisioned account, an inserted or changed checkpoint, a changed upsert or conversion, a void flip, or an applied settled correction — exactly once across provisioning, apply, no-op checkpoint pruning, and the post-commit auto-claim sweep. Settled bank posts are normal participants at transaction time: the translation emits them enabled with the event time normalized to the posted instant, and history application executes them through the same actual path as manual transactions. There is no bank-evidence-only participation policy. Which pending and void rows participate is defined by the participation matrix in [pending settlement](docs/pending-settlement.md#participation-matrix).
 
 Delete-plus-tombstone exclusions are preserved. Backdated observations are retained as distinct instant-keyed rows while an owner row at the same instant keeps precedence and a same-instant sync row replaces idempotently. Exact provider/account/transaction keys map to store-allocated UUIDs, so repeat feeds refresh the same rows. Vanished pending rows void in place; nothing the bank reported is ever deleted. The settlement matcher reads merchant behavior classes from `backend/internal/simplefin/profiles.json`. `GET /v1/transactions/{id}/settle-candidates` exposes the same ranked candidates to the browser, so the frontend keeps no matching rule.
 

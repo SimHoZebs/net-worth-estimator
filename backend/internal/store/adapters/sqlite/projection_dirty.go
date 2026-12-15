@@ -50,29 +50,3 @@ func markProjectionDirty(exec sqlExec) error {
 	}
 	return nil
 }
-
-// syncPlanDirtiesProjection preserves the effective pre-flatten invalidation
-// predicate without computing or threading a date. Only a positive checkpoint
-// instant or a positive posted/transaction instant on an applied upsert or
-// conversion changes the projection; observation and void directives alone
-// do not. Callers pass applied directives, not emitted ones.
-func syncPlanDirtiesProjection(checkpoints []SyncCheckpoint, directives []BankDirective) bool {
-	for _, checkpoint := range checkpoints {
-		if checkpoint.ObservedAt > 0 {
-			return true
-		}
-	}
-	for _, directive := range directives {
-		switch {
-		case directive.Upsert != nil:
-			if directive.Upsert.Transaction.PostedTime > 0 || directive.Upsert.Transaction.TransactionTime > 0 {
-				return true
-			}
-		case directive.Convert != nil:
-			if directive.Convert.Transaction.PostedTime > 0 || directive.Convert.Transaction.TransactionTime > 0 {
-				return true
-			}
-		}
-	}
-	return false
-}

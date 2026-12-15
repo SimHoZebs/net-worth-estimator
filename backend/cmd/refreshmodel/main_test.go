@@ -196,7 +196,7 @@ func TestRefreshPreservesOtherUsersAndIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sourceDB.SQL().Exec(`UPDATE sync_credentials SET access_url='https://user:pass@bridge.example/simplefin', bridge_host='bridge.example', updated_at='2026-01-01T00:00:00Z', cards_json='["prime_card"]' WHERE user_id='other'`); err != nil {
+	if _, err := sourceDB.SQL().Exec(`UPDATE sync_credentials SET access_url='https://user:pass@bridge.example/simplefin', bridge_host='bridge.example', updated_at='2026-01-01T00:00:00Z' WHERE user_id='other'`); err != nil {
 		t.Fatal(err)
 	}
 	sourceDB.Close()
@@ -206,8 +206,8 @@ func TestRefreshPreservesOtherUsersAndIdentity(t *testing.T) {
 	if got := query(t, target, "SELECT access_url FROM sync_credentials WHERE user_id='owner'"); got != "" {
 		t.Fatalf("refresh copied the Bridge secret: %q", got)
 	}
-	if got := query(t, target, `SELECT cards_json FROM sync_credentials WHERE user_id='owner'`); got != `["prime_card"]` {
-		t.Fatalf("refresh dropped card selection: %q", got)
+	if got := query(t, target, `SELECT bridge_host FROM sync_credentials WHERE user_id='owner'`); got != "" {
+		t.Fatalf("refresh copied the Bridge host: %q", got)
 	}
 	if got := query(t, target, "SELECT name FROM accounts WHERE user_id='owner'"); got != "other" {
 		t.Fatal(got)
@@ -277,7 +277,7 @@ func TestFinancialOnlyPublicationStripsPrivateHistory(t *testing.T) {
 	}
 	_, err = db.SQL().Exec(`INSERT INTO account_links(user_id, bridge_account_id, model_account_id) VALUES ('owner','secret-bridge-id','checking');
 		UPDATE sync_state SET last_sync_at='2026-01-01' WHERE user_id='owner';
-		UPDATE sync_credentials SET access_url='https://user:pass@bridge.example/simplefin', bridge_host='bridge.example', updated_at='2026-01-01T00:00:00Z', cards_json='["prime_card"]' WHERE user_id='owner';`)
+		UPDATE sync_credentials SET access_url='https://user:pass@bridge.example/simplefin', bridge_host='bridge.example', updated_at='2026-01-01T00:00:00Z' WHERE user_id='owner';`)
 	db.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -303,8 +303,8 @@ func TestFinancialOnlyPublicationStripsPrivateHistory(t *testing.T) {
 	if got := query(t, target, "SELECT access_url FROM sync_credentials WHERE user_id='owner'"); got != "" {
 		t.Fatalf("financial-only copied the Bridge secret: %q", got)
 	}
-	if got := query(t, target, "SELECT cards_json FROM sync_credentials WHERE user_id='owner'"); got != `["prime_card"]` {
-		t.Fatalf("financial-only dropped card selection: %q", got)
+	if got := query(t, target, "SELECT bridge_host FROM sync_credentials WHERE user_id='owner'"); got != "" {
+		t.Fatalf("financial-only copied the Bridge host: %q", got)
 	}
 	if got := query(t, target, "SELECT data FROM identity_grants"); got != "sealed-credentials" {
 		t.Fatal(got)

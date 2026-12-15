@@ -173,6 +173,11 @@ type SyncStore interface {
 	// instant, and provider. Owner-authored rows and rows from another
 	// provider are never removed. It returns the number of rows deleted.
 	DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, error)
+	// DeleteSyncCheckpointsUnmarked is DeleteSyncCheckpoints without the
+	// projection dirty mark. The sync prune path uses it for rows inserted
+	// by the same apply, which already made that sync's single dirty
+	// decision; marking again would bump the revision twice.
+	DeleteSyncCheckpointsUnmarked(keys []SyncCheckpointKey) (int, error)
 	LoadBankTransactions() ([]BankRow, error)
 }
 

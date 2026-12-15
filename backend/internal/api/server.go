@@ -13,14 +13,12 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/analyses"
 	assethttp "github.com/simhozebs/net-worth-estimator/backend/internal/api/assets"
 	gmailhttp "github.com/simhozebs/net-worth-estimator/backend/internal/api/gmail"
-	integrationshttp "github.com/simhozebs/net-worth-estimator/backend/internal/api/integrations"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/model"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/projections"
 	receipthttp "github.com/simhozebs/net-worth-estimator/backend/internal/api/receipts"
 	synchttp "github.com/simhozebs/net-worth-estimator/backend/internal/api/sync"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/businesslogos"
 	gmailservice "github.com/simhozebs/net-worth-estimator/backend/internal/gmail"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/integrations"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -123,10 +121,6 @@ func buildAPI(router *chi.Mux, st store.Store, serverConfig Config, receiptServi
 			social.Register(api)
 		}
 	}
-	integrationshttp.Register(api, integrations.NewRegistry(
-		integrations.NewSimpleFIN(st, serverConfig.SyncRunner),
-		integrations.NewGmail(st, serverConfig.GmailService),
-	))
 	projections.Register(api, st, serverConfig.ResourceID, serverConfig.ReadOnly)
 	registerStatus(api, st, serverConfig)
 	return api

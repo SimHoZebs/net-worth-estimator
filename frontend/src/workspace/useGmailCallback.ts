@@ -8,7 +8,6 @@ import {
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useUserScope } from "../state/useUserScope.ts";
 import { gmailCredentialKey } from "../state/gmail.ts";
-import { integrationsKey } from "../state/integrations.ts";
 import { serverQueryClient } from "../state/serverQuery.ts";
 import { notifyError, notifySuccess } from "../state/notifications.ts";
 
@@ -61,6 +60,5 @@ export function useGmailCallback() {
 		// next visit. An unrelated page must not fetch provider settings.
 		const cache = serverQueryClient();
 		void cache.invalidateQueries({ queryKey: gmailCredentialKey(scope) });
-		void cache.invalidateQueries({ queryKey: integrationsKey(scope) });
 	}, [location, router, scope]);
 }

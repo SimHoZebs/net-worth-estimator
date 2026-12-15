@@ -22,7 +22,6 @@ import {
 	scopedQueryFn,
 } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
-import { refreshIntegrations } from "@/state/integrations.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 
 export function gmailCredentialKey(scope = getUserScope()) {
@@ -55,7 +54,6 @@ export async function refreshGmailSettings(force = false): Promise<void> {
 	} catch {
 		/* The query reports its current-resource failure. */
 	}
-	void refreshIntegrations(true);
 }
 
 async function runMutation<T>(
@@ -99,7 +97,6 @@ export async function disconnectGmail(): Promise<boolean> {
 	);
 	if (!updated) return false;
 	serverQueryClient().setQueryData(gmailCredentialKey(scope), updated);
-	void refreshIntegrations(true);
 	dismissKey("gmail-credential");
 	return true;
 }
@@ -115,7 +112,6 @@ export async function setGmailLookbackDays(
 	);
 	if (!updated) return false;
 	serverQueryClient().setQueryData(gmailCredentialKey(scope), updated);
-	void refreshIntegrations(true);
 	dismissKey("gmail-credential");
 	return true;
 }

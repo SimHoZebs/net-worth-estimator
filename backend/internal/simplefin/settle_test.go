@@ -112,24 +112,22 @@ func TestSettleProfiles(t *testing.T) {
 		name        string
 		windowDays  int
 		amountMode  string
-		capture     string
 		autoConvert bool
 	}{
-		{"LYFT *STANDARD 10-30", 7, "bounded", "one-to-one", true},
-		{"SHELL OIL 1234", 3, "floor", "one-to-one", true},
-		{"MARRIOTT HOTEL", 21, "bounded", "one-to-many", false},
-		{"AMAZON MKTPLACE", 14, "bounded", "one-to-many", false},
-		{"Unknown Merchant", 7, "bounded", "one-to-one", true},
+		{"LYFT *STANDARD 10-30", 7, "bounded", true},
+		{"SHELL OIL 1234", 3, "floor", true},
+		{"MARRIOTT HOTEL", 21, "bounded", false},
+		{"AMAZON MKTPLACE", 14, "bounded", false},
+		{"Unknown Merchant", 7, "bounded", true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			profile := profileForTransaction(types.Transaction{Name: test.name})
 			if profile.WindowDays != test.windowDays ||
 				profile.AmountMode != test.amountMode ||
-				profile.Capture != test.capture ||
 				profile.AutoConvert != test.autoConvert {
-				t.Fatalf("profile = %+v, want window %d mode %s capture %s auto %v",
-					profile, test.windowDays, test.amountMode, test.capture, test.autoConvert)
+				t.Fatalf("profile = %+v, want window %d mode %s auto %v",
+					profile, test.windowDays, test.amountMode, test.autoConvert)
 			}
 		})
 	}
@@ -181,7 +179,7 @@ func TestSettleCandidateUsesPostedInstantButDisplaysOccurredDate(t *testing.T) {
 }
 
 func TestSettleCandidatesServesManualPendingHolds(t *testing.T) {
-	// MARRIOTT maps to lodging (never auto-converts); LYFT maps to tipped (auto-converts).
+	// MARRIOTT maps to lodging (never auto-converts); LYFT uses the default (auto-converts).
 	manualHold := reconcileBankRow("hold", "MARRIOTT HOTEL", "prime_card", "120.00", true, false, pendingKey("prime_card", "auth"))
 	manualPosted := reconcileBankRow("posted", "MARRIOTT HOTEL", "prime_card", "135.00", false, false, pendingKey("prime_card", "post"))
 	autoHold := reconcileBankRow("auto-hold", "LYFT *TEMP AUTH HOLD", "prime_card", "74.94", true, false, pendingKey("prime_card", "auto-auth"))

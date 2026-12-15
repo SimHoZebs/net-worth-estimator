@@ -187,10 +187,7 @@ export function SyncProviderPanel() {
 								"No successful sync yet"
 							)}
 							{quotaRemaining !== null && quotaLimit !== null && (
-								<>
-									{" "}
-									· {quotaRemaining} out of {quotaLimit} syncs available
-								</>
+								<> · {quotaRemaining} Bridge requests left today</>
 							)}
 						</>
 					}

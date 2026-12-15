@@ -366,6 +366,9 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 	if err := tx.Commit(); err != nil {
 		return nil, 0, nil, fmt.Errorf("provision commit: %w", err)
 	}
+	if provisioned > 0 {
+		s.provisionedDirty.Store(true)
+	}
 	return resolved, provisioned, stale, nil
 }
 
@@ -380,6 +383,7 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 // same instant keeps precedence.
 func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankDirective) (SyncApplySummary, error) {
 	var summary SyncApplySummary
+	provisionedDirty := s.provisionedDirty.Load()
 	tx, err := s.db.Begin()
 	if err != nil {
 		return summary, fmt.Errorf("sync begin: %w", err)
@@ -390,6 +394,7 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 	if err != nil {
 		return summary, err
 	}
+	checkpointChanged := false
 	for _, checkpoint := range checkpoints {
 		if err := validateSyncCheckpointSource(checkpoint); err != nil {
 			return summary, err
@@ -414,6 +419,7 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 				return summary, fmt.Errorf("sync available balance: %w", err)
 			}
 			summary.CheckpointsUpdated++
+			checkpointChanged = true
 			continue
 		}
 		// Same balance from the same provider: only the available figure
@@ -423,13 +429,19 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 		probeErr := tx.QueryRow(`SELECT 1 FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND source = ? AND provider = ? AND user_id = ?`,
 			checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.Source, checkpoint.Provider).Scan(&existing)
 		if probeErr == nil {
-			// The provider's own row refreshed in place; counting matches
-			// the established summary contract even when the guarded
-			// writes above changed no stored value.
-			if _, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
+			// The provider's own row matched on balance. Only a changed
+			// available figure is a real change; an unchanged match is
+			// skipped work, not an update.
+			changedAvailable, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance)
+			if err != nil {
 				return summary, fmt.Errorf("sync available balance: %w", err)
 			}
-			summary.CheckpointsUpdated++
+			if changedAvailable > 0 {
+				summary.CheckpointsUpdated++
+				checkpointChanged = true
+			} else {
+				summary.CheckpointsSkipped++
+			}
 			continue
 		}
 		if !errors.Is(probeErr, sql.ErrNoRows) {
@@ -455,6 +467,7 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 				return summary, fmt.Errorf("sync available balance: %w", err)
 			}
 			summary.CheckpointsInserted++
+			checkpointChanged = true
 			nextPosition++
 			continue
 		}
@@ -487,9 +500,16 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 
 	// The dirty mark and revision bump commit atomically with the sync
 	// writes: a reader never observes a clean stored projection that
-	// predates the just-committed sync. Dirtying depends on applied
-	// changes, not emitted directives: an unchanged re-delivery is a no-op.
-	if syncPlanDirtiesProjection(checkpoints, applied) || appliedCorrection {
+	// predates the just-committed sync. Dirty only on an applied change:
+	// a checkpoint whose balance or available figure changed or was
+	// inserted, an applied directive (changed upsert, conversion, void
+	// flip, or settled correction, all of which land in applied), or an
+	// account provisioned for this sync (provisionedDirty). An
+	// unchanged re-delivery applies nothing and leaves the projection at
+	// its current revision. The post-commit auto-claim sweep reuses this
+	// mark instead of bumping a second time.
+	changed := checkpointChanged || appliedCorrection || len(applied) > 0 || provisionedDirty
+	if changed {
 		if err := markProjectionDirtyTx(tx); err != nil {
 			return summary, fmt.Errorf("mark projection dirty: %w", err)
 		}
@@ -498,7 +518,10 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 	if err := tx.Commit(); err != nil {
 		return summary, fmt.Errorf("sync commit: %w", err)
 	}
-	if err := s.autoClaimSweep(); err != nil {
+	// The provisioned-account mark is consumed by this commit: the single
+	// dirty decision above already included it.
+	s.provisionedDirty.Store(false)
+	if err := s.autoClaimSweepMarked(changed); err != nil {
 		return summary, err
 	}
 	return summary, nil
@@ -508,6 +531,19 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 // instant, and provider. Owner-authored rows and rows from another provider
 // are never removed. It returns the number of checkpoint rows deleted.
 func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, error) {
+	return s.deleteSyncCheckpoints(keys, true)
+}
+
+// DeleteSyncCheckpointsUnmarked removes the same rows without marking the
+// projection dirty. The ingest prune path deletes only rows inserted by
+// the apply that just committed, whose single dirty decision already
+// covered the sync; marking again would bump the revision a second time
+// for a net-zero checkpoint.
+func (s *sqliteStore) DeleteSyncCheckpointsUnmarked(keys []SyncCheckpointKey) (int, error) {
+	return s.deleteSyncCheckpoints(keys, false)
+}
+
+func (s *sqliteStore) deleteSyncCheckpoints(keys []SyncCheckpointKey, markDirty bool) (int, error) {
 	if len(keys) == 0 {
 		return 0, nil
 	}
@@ -540,7 +576,7 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 				dirty = true
 			}
 		}
-		if dirty {
+		if dirty && markDirty {
 			if err := markProjectionDirtyTx(tx); err != nil {
 				return err
 			}

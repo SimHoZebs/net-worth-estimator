@@ -208,7 +208,7 @@ func refresh(target, source, sourceUser, targetUser string, financialOnly bool) 
 			case table.name == "sync_credentials" && (column == "access_url" || column == "bridge_host" || column == "updated_at"):
 				// The Bridge key never travels with a refresh or a
 				// financial-only publication: reconnect it where it will
-				// run. Card selection is safe configuration and copies through.
+				// run.
 				values = append(values, "''")
 			case table.name == "gmail_credentials" && (column == "refresh_token" || column == "access_token" || column == "access_expiry" || column == "pending_state" || column == "pending_at"):
 				// Gmail tokens and pending OAuth state never travel with a

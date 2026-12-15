@@ -98,12 +98,18 @@ func TestStatusReportsSyncConfigurationAndLastSync(t *testing.T) {
 	var payload struct {
 		SyncConfigured bool   `json:"syncConfigured"`
 		LastSyncAt     string `json:"lastSyncAt"`
+		NextSyncAt     string `json:"nextSyncAt"`
 	}
 	if err := json.Unmarshal(after.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode status: %v", err)
 	}
 	if !payload.SyncConfigured || payload.LastSyncAt != "2026-10-18T14:30:00Z" {
 		t.Fatalf("status = %+v, want configured sync with recorded time", payload)
+	}
+	// Next scheduled sync is due by one 6h interval plus maximum jitter
+	// after the last success, never merely 6h after it.
+	if payload.NextSyncAt != "2026-10-18T21:30:00Z" {
+		t.Fatalf("status = %+v, want nextSyncAt one interval plus maximum jitter after lastSyncAt", payload)
 	}
 }
 

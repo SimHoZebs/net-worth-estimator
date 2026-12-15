@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"time"
 
@@ -43,6 +44,11 @@ type Store interface {
 	LoadModel() (*types.FinancialModel, error)
 	ApplySync([]store.SyncCheckpoint, []store.BankDirective) (store.SyncApplySummary, error)
 	DeleteSyncCheckpoints([]store.SyncCheckpointKey) (int, error)
+	// DeleteSyncCheckpointsUnmarked deletes without a projection dirty
+	// mark. Pruning uses it: the rows it removes were inserted by the
+	// apply that just committed, which already made the sync's single
+	// dirty decision.
+	DeleteSyncCheckpointsUnmarked([]store.SyncCheckpointKey) (int, error)
 }
 
 // Adapter is one bank provider behind the TransactionProvider interface.
@@ -111,12 +117,21 @@ func Sync(ctx context.Context, st Store, adapter Adapter, now time.Time) (Result
 	if err != nil {
 		return out, fmt.Errorf("load model before sync: %w", err)
 	}
-	applied, err := st.ApplySync(checkpoints, directives)
+	// Forward no-op checkpoints are dropped before apply when the
+	// pre-sync model already proves them redundant, so a sync carrying
+	// only an advanced balance date with an unchanged balance applies
+	// nothing and does not bump the projection revision. The post-apply
+	// prune below remains the backstop for checkpoints a settled
+	// directive in this same batch repriced; it deletes unmarked.
+	kept := filterNoopCheckpoints(before, checkpoints, directives)
+	droppedNoop := len(checkpoints) - len(kept)
+	applied, err := st.ApplySync(kept, directives)
 	if err != nil {
 		return out, err
 	}
 	out.Applied = applied
-	deleted, err := pruneNoOpCheckpoints(st, before, checkpoints)
+	out.Applied.CheckpointsSkipped += droppedNoop
+	deleted, err := pruneNoOpCheckpoints(st, before, kept)
 	if err != nil {
 		return out, err
 	}
@@ -125,6 +140,151 @@ func Sync(ctx context.Context, st Store, adapter Adapter, now time.Time) (Result
 		out.Applied.CheckpointsSkipped += deleted
 	}
 	return out, nil
+}
+
+// filterNoopCheckpoints drops forward checkpoints that the pre-sync model
+// already proves redundant: a later instant than the account's latest
+// observation whose balance matches the recorded-actual balance there and
+// whose available figure is unchanged. First observations, same-instant
+// refreshes, and backdated observations are kept, as are checkpoints any
+// repricing touch could move (a settled directive in this batch, an
+// unclaimed pending hold in the before-model or this batch's pending
+// directives that the post-commit sweep may claim and enable, or an
+// earlier kept forward checkpoint for the same account) — the post-apply
+// prune decides those against the applied model. Dropped checkpoints
+// never reach apply, so a net-zero sync bumps no revision.
+func filterNoopCheckpoints(before *types.FinancialModel, checkpoints []store.SyncCheckpoint, directives []store.BankDirective) []store.SyncCheckpoint {
+	if before == nil || len(checkpoints) == 0 {
+		return checkpoints
+	}
+	latestByAccount := make(map[string]types.Checkpoint, len(before.Checkpoints))
+	for _, checkpoint := range before.Checkpoints {
+		existing, ok := latestByAccount[checkpoint.AccountID]
+		if !ok || checkpoint.ObservedAt > existing.ObservedAt {
+			latestByAccount[checkpoint.AccountID] = checkpoint
+		}
+	}
+	// repricingTouch is a transaction this sync (or the post-commit
+	// auto-claim sweep) can enable at or before a checkpoint instant,
+	// changing the recorded replay the post-apply prune judges against.
+	// Settled directives reprice directly. An unclaimed pending hold —
+	// already stored, or arriving in this batch's pending directives —
+	// reprices when the sweep claims and enables it after apply, so the
+	// pre-apply filter conservatively keeps checkpoints it touches and
+	// lets the after-model prune decide.
+	type repricingTouch struct {
+		account string
+		instant int64
+	}
+	mirrorAccount := func(transaction *types.Transaction) string {
+		if transaction.SourceAccountID != nil {
+			return *transaction.SourceAccountID
+		}
+		if len(transaction.Destinations) > 0 {
+			return transaction.Destinations[0]
+		}
+		return ""
+	}
+	var touches []repricingTouch
+	for i := range before.Transactions {
+		transaction := &before.Transactions[i]
+		if !transaction.Pending || transaction.Void || transaction.Claim != nil {
+			continue
+		}
+		account := mirrorAccount(transaction)
+		if account == "" {
+			continue
+		}
+		instant := transaction.TransactionTime
+		if instant <= 0 {
+			instant = transaction.PostedTime
+		}
+		touches = append(touches, repricingTouch{account: account, instant: instant})
+	}
+	for _, directive := range directives {
+		var transaction *types.Transaction
+		occurred := false
+		switch {
+		case directive.Convert != nil:
+			transaction = &directive.Convert.Transaction
+		case directive.Upsert != nil && !directive.Upsert.Transaction.Pending:
+			transaction = &directive.Upsert.Transaction
+		case directive.Upsert != nil && directive.Upsert.Transaction.Claim == nil:
+			// A pending directive from translation: unclaimed on arrival,
+			// sweep-claimable after apply.
+			transaction = &directive.Upsert.Transaction
+			occurred = true
+		default:
+			continue
+		}
+		account := mirrorAccount(transaction)
+		if account == "" {
+			continue
+		}
+		instant := transaction.PostedTime
+		if occurred {
+			instant = transaction.TransactionTime
+		}
+		if instant <= 0 {
+			instant = transaction.TransactionTime
+		}
+		if instant <= 0 {
+			instant = transaction.PostedTime
+		}
+		touches = append(touches, repricingTouch{account: account, instant: instant})
+	}
+	// Recorded balances are replayed once per distinct forward instant.
+	recordedByInstant := make(map[int64]map[string]float64)
+	keptForward := make(map[string]bool)
+	kept := make([]store.SyncCheckpoint, 0, len(checkpoints))
+	for _, checkpoint := range checkpoints {
+		existing, observed := latestByAccount[checkpoint.AccountID]
+		forward := observed && checkpoint.ObservedAt > existing.ObservedAt
+		keep := true
+		switch {
+		case !forward:
+			// First observation, same-instant refresh, backdated: kept.
+		case keptForward[checkpoint.AccountID]:
+			// An earlier forward checkpoint for this account is kept in
+			// this batch; judging this one against recorded balances
+			// that exclude the first could drop a real reset. Keep it
+			// and let the post-apply prune decide both.
+		default:
+			recorded, computed := recordedByInstant[checkpoint.ObservedAt]
+			if !computed {
+				balances, err := domain.RecordedBalancesAt(before, checkpoint.ObservedAt)
+				if err != nil {
+					// A model whose recorded history cannot be replayed
+					// must not block sync. Keep the checkpoint rather
+					// than risk dropping evidence.
+					return checkpoints
+				}
+				recorded = balances
+				recordedByInstant[checkpoint.ObservedAt] = balances
+			}
+			recordedBalance, present := recorded[checkpoint.AccountID]
+			if present && math.Abs(checkpoint.Balance-recordedBalance) < 1e-9 &&
+				!(checkpoint.AvailableBalance != nil && (existing.AvailableBalance == nil || *checkpoint.AvailableBalance != *existing.AvailableBalance)) {
+				repriced := false
+				for _, touch := range touches {
+					if touch.account == checkpoint.AccountID && touch.instant <= checkpoint.ObservedAt {
+						repriced = true
+						break
+					}
+				}
+				if !repriced {
+					keep = false
+				}
+			}
+		}
+		if keep {
+			kept = append(kept, checkpoint)
+			if forward {
+				keptForward[checkpoint.AccountID] = true
+			}
+		}
+	}
+	return kept
 }
 
 // pruneNoOpCheckpoints removes forward bank observations whose posted balance
@@ -217,5 +377,7 @@ func pruneNoOpCheckpoints(st Store, before *types.FinancialModel, checkpoints []
 	if len(keys) == 0 {
 		return 0, nil
 	}
-	return st.DeleteSyncCheckpoints(keys)
+	// Unmarked: these rows were inserted by the apply that just committed,
+	// whose dirty decision already counted this sync exactly once.
+	return st.DeleteSyncCheckpointsUnmarked(keys)
 }

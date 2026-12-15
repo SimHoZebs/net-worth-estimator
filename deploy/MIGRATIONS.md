@@ -22,7 +22,7 @@ The frame has two states:
   `migrate.sh`, the frame checks that the database named by
   `NET_WORTH_ESTIMATOR_DB` exists, prints `no pending migration, nothing
   to do`, and exits 0 with no writes and no backup. This tree carries one
-  cumulative pending script covering two conversions:
+  cumulative pending script covering three conversions:
   `account-classification-v1` additively adds the nullable
   `accounts.kind_source` column (existing rows keep nil provenance),
   creates the empty `account_classifications` table, and records its
@@ -31,12 +31,15 @@ The frame has two states:
   `sharing_audit` with the widened kind CHECK (setupdb's
   `CREATE TABLE IF NOT EXISTS` never migrates an existing audit table,
   so the rebuild — rows and AUTOINCREMENT sequence preserved — is part
-  of the conversion). No financial row is rewritten by either
-  conversion. `account-classification-v1` already
+  of the conversion); `sync-dead-columns-v1` drops the never-read
+  `sync_credentials.cards_json` column and the never-read
+  `provider_connections.sync_cursor` and `last_synced_at` columns and
+  records its marker, preserving every remaining column of both tables.
+  No financial row is rewritten by any conversion. `account-classification-v1` already
   applied in production (verified in the Northflank release), so the
   script remains cumulative — a no-op for the v1 part where its
   marker/shape is present, a full v1 application where it is absent —
-  until both conversions retire together under the retirement rule
+  until all three conversions retire together under the retirement rule
   below.
 - **Pending migration present.** The frame runs the preflight guards,
   snapshots the database with SQLite's backup API into a new private
@@ -88,25 +91,24 @@ declare that table too when the conversion writes it.
 One preflight guard is inherited from the retired combined body and
 stays: a hot rollback journal (`<db>-journal`) refuses.
 
-The current pending script is cumulative across its two conversions and
-accepts these shapes: both absent (pre-v1 databases; both conversions
-and the audit rebuild apply in one transaction), v1 applied with v2
-absent (production-shaped databases; the v1 part is a no-op,
-`card_total_shares` is added, the audit table is rebuilt, and v1 rows
-are proven row-identical against the backup), v1+v2 applied with the
-old audit CHECK still present (databases the first card-total script
-migrated; repairable — only the audit rebuild runs, every v1/v2 object
-untouched), and everything applied (a rerun no-op). Either conversion
-half-applied, or v2 applied without v1, refuses before any write. Its
-`verify` keeps the original v1 provenance invariants — existing
-accounts keep nil provenance and the conversion creates no
-classification rows — only on the path where v1 newly applies; on the
-v1-already-applied paths it instead proves the v1 tables unchanged.
-Every path also proves `sharing_audit` rows and its AUTOINCREMENT
-sequence identical to the backup. Both conversions retire together:
-delete `deploy/pending-migration.sh` in a separate reviewed commit only
-after every supported target has applied both (audit rebuild included)
-and a rerun has reported `already applied`.
+The current pending script is cumulative across its three conversions and
+accepts these shapes: the v1/v2 shapes above (both absent, v1 only, v1+v2
+with the old audit CHECK still present as a repairable audit-rebuild-only
+path, and everything applied), crossed independently with the v3 shape:
+dead columns present with no marker (the drops apply) or absent with the
+marker (a no-op). Any conversion half-applied (including some but not all
+dead columns present, or the v3 marker without the drops), or v2 applied
+without v1, refuses before any write. Its `verify` keeps the original v1
+provenance invariants — existing accounts keep nil provenance and the
+conversion creates no classification rows — only on the path where v1
+newly applies; on the v1-already-applied paths it instead proves the v1
+tables unchanged. Every path also proves `sharing_audit` rows and its
+AUTOINCREMENT sequence identical to the backup, and every remaining column
+of `sync_credentials` and `provider_connections` row-identical to the
+backup. All three conversions retire together: delete
+`deploy/pending-migration.sh` in a separate reviewed commit only after
+every supported target has applied all three (audit rebuild and dead-column
+drops included) and a rerun has reported `already applied`.
 
 ## Writing, rehearsing, releasing, retiring
 

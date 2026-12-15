@@ -163,13 +163,28 @@ func TestSyncSkipsForwardNoOpCheckpoints(t *testing.T) {
 		return out
 	}
 
+	revision := func() int64 {
+		t.Helper()
+		state, err := st.GetProjectionState()
+		if err != nil {
+			t.Fatalf("projection state: %v", err)
+		}
+		return state.Revision
+	}
+	base := revision()
 	first := syncAt(100, at(1))
 	if first.Applied.CheckpointsInserted != 1 {
 		t.Fatalf("first observation must be stored: %+v", first.Applied)
 	}
+	if got := revision(); got != base+1 {
+		t.Fatalf("first observation must bump the projection exactly once: rev %d, want %d", got, base+1)
+	}
 	noop := syncAt(100, at(2))
 	if noop.Applied.CheckpointsInserted != 0 || noop.Applied.CheckpointsSkipped != 1 {
 		t.Fatalf("forward no-op must not be stored: %+v", noop.Applied)
+	}
+	if got := revision(); got != base+1 {
+		t.Fatalf("net-zero no-op sync must not bump the projection at all: rev %d, want %d", got, base+1)
 	}
 	model, err := st.LoadModel()
 	if err != nil {
@@ -183,13 +198,22 @@ func TestSyncSkipsForwardNoOpCheckpoints(t *testing.T) {
 	if backdated.Applied.CheckpointsInserted != 1 {
 		t.Fatalf("backdated observation must be kept: %+v", backdated.Applied)
 	}
+	if got := revision(); got != base+2 {
+		t.Fatalf("backdated observation must bump exactly once: rev %d, want %d", got, base+2)
+	}
 	changed := syncAt(150, at(3))
 	if changed.Applied.CheckpointsInserted != 1 {
 		t.Fatalf("changed balance must be stored: %+v", changed.Applied)
 	}
+	if got := revision(); got != base+3 {
+		t.Fatalf("changed balance must bump exactly once: rev %d, want %d", got, base+3)
+	}
 	again := syncAt(150, at(4))
 	if again.Applied.CheckpointsInserted != 0 || again.Applied.CheckpointsSkipped != 1 {
 		t.Fatalf("forward no-op after a change must not be stored: %+v", again.Applied)
+	}
+	if got := revision(); got != base+3 {
+		t.Fatalf("second net-zero no-op sync must not bump the projection: rev %d, want %d", got, base+3)
 	}
 	model, err = st.LoadModel()
 	if err != nil {
@@ -201,6 +225,101 @@ func TestSyncSkipsForwardNoOpCheckpoints(t *testing.T) {
 	}
 	if len(seen) != 3 || seen[at(0)] != 0 || seen[at(1)] != 100 || seen[at(3)] != 150 {
 		t.Fatalf("unexpected checkpoint history: %+v", model.Checkpoints)
+	}
+}
+
+// A forward checkpoint whose balance matches the pre-sync recorded
+// balance is normally a no-op, but an unclaimed pending hold the
+// post-commit sweep claims and enables reprices that recorded balance:
+// the checkpoint is a real reset in the after-model and must survive.
+// The pre-apply filter keeps it (pending-hold guard) and the post-apply
+// prune keeps it against the applied model.
+func TestSyncKeepsCheckpointWhenSweepClaimsPendingHold(t *testing.T) {
+	st := openIngestStore(t)
+	seedIngestLink(t, st, "bridge-checking", "checking")
+	noon := func(day int) int64 {
+		return time.Date(2026, time.August, day, 12, 0, 0, 0, time.UTC).Unix()
+	}
+	checkpoints := []store.SyncCheckpoint{{
+		AccountID: "checking", Balance: 1000,
+		Source: store.SourceBankSync, Provider: "fake", ObservedAt: noon(1),
+	}}
+	amount := func(v string) types.TransactionAmountResolution {
+		return types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": v}, Inputs: map[string]types.AmountInputBinding{}}
+	}
+	adapter := &fakeAdapter{
+		snapshot:   fakeSnapshot{bridges: []string{"bridge-checking"}},
+		provisions: []store.SyncProvision{{BridgeID: "bridge-checking", Name: "Checking", Currency: "USD"}},
+		checkpoints: func(map[string]string) []store.SyncCheckpoint {
+			return checkpoints
+		},
+		directives: []store.BankDirective{{Upsert: &store.BankUpsert{
+			Transaction: types.Transaction{
+				Name: "Rent", Source: store.SourceBankSync, SourceAccountID: strptr("checking"),
+				Amount: amount("1000"), TransactionTime: noon(2), Enabled: false, Pending: true,
+			},
+			Keys: []store.BankKey{{Provider: "fake", AccountID: "bridge-checking", TransactionID: "hold-1"}},
+		}}},
+		skipped: map[string]int{},
+	}
+	now := time.Date(2026, time.August, 4, 0, 0, 0, 0, time.UTC)
+	if _, err := Sync(context.Background(), st, adapter, now); err != nil {
+		t.Fatalf("seed sync: %v", err)
+	}
+	model, err := st.LoadModel()
+	if err != nil || len(model.Transactions) != 1 || model.Transactions[0].Claim != nil || !model.Transactions[0].Pending {
+		t.Fatalf("seeded hold = %+v, err %v, want one unclaimed pending hold", model, err)
+	}
+	// The schedule appears only now, so the next sync's sweep claims the
+	// hold that was already stored unclaimed.
+	if _, err := st.CreateSchedule(types.Schedule{
+		ID: "rent", Name: "Rent", SourceAccountID: strptr("checking"),
+		Amount:     amount("1000"),
+		Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate:  "2026-08-01", Enabled: true,
+	}); err != nil {
+		t.Fatalf("schedule: %v", err)
+	}
+	state, err := st.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := state.Revision
+
+	checkpoints = []store.SyncCheckpoint{{
+		AccountID: "checking", Balance: 1000,
+		Source: store.SourceBankSync, Provider: "fake", ObservedAt: noon(3),
+	}}
+	adapter.directives = nil
+	out, err := Sync(context.Background(), st, adapter, now)
+	if err != nil {
+		t.Fatalf("sweep sync: %v", err)
+	}
+	if out.Applied.CheckpointsInserted != 1 {
+		t.Fatalf("forward checkpoint must be applied, not pre-filtered: %+v", out.Applied)
+	}
+	after, err := st.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Revision != base+1 {
+		t.Fatalf("checkpoint plus sweep claim must bump exactly once: rev %d, want %d", after.Revision, base+1)
+	}
+	model, err = st.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, checkpoint := range model.Checkpoints {
+		if checkpoint.AccountID == "checking" && checkpoint.ObservedAt == noon(3) && checkpoint.Balance == 1000 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("forward checkpoint was dropped: %+v", model.Checkpoints)
+	}
+	if len(model.Transactions) != 1 || model.Transactions[0].Claim == nil || !model.Transactions[0].Enabled || !model.Transactions[0].Pending {
+		t.Fatalf("sweep did not claim and enable the hold: %+v", model.Transactions)
 	}
 }
 

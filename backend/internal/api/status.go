@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
@@ -17,6 +19,13 @@ type statusOutput struct {
 		// LastSyncAt is the last successful sync completion time (RFC3339
 		// UTC), omitted when no sync has completed yet.
 		LastSyncAt string `json:"lastSyncAt,omitempty"`
+		// NextSyncAt is a due-by bound after LastSyncAt (one scheduler
+		// interval plus maximum jitter), not the exact next scheduled
+		// fire time: the scheduler usually fires sooner, while a DST
+		// fall-back day or a slow run can push a healthy run past this
+		// bound, at worst causing an early stale warning. Omitted when
+		// no sync has completed yet or the recorded time does not parse.
+		NextSyncAt string `json:"nextSyncAt,omitempty"`
 		// SyncQuotaUsed counts Bridge hits in the trailing 24 hours.
 		// SyncQuotaLimit is the Bridge daily allowance.
 		SyncQuotaUsed  int `json:"syncQuotaUsed"`
@@ -59,6 +68,9 @@ func registerStatus(api huma.API, st statusStore, config Config) {
 			return nil, huma.Error500InternalServerError(err.Error())
 		}
 		output.Body.LastSyncAt = lastSync
+		if parsed, err := time.Parse(time.RFC3339, lastSync); err == nil {
+			output.Body.NextSyncAt = simplefin.SyncDueBy(parsed).UTC().Format(time.RFC3339)
+		}
 		syncError, err := st.GetSyncError()
 		if err != nil {
 			return nil, huma.Error500InternalServerError(err.Error())

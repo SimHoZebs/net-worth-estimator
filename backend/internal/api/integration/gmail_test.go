@@ -180,25 +180,16 @@ func TestGmailConnectCallbackDisconnectFlow(t *testing.T) {
 		t.Fatalf("bad lookback status = %d, want 400", badLookback.Code)
 	}
 
-	providers := getIntegrations(t, handler)
-	var gmailEntry *integrationEntry
-	for i := range providers {
-		if providers[i].ID == "gmail" {
-			gmailEntry = &providers[i]
-		}
+	code, connectedPayload := getGmailCredential(t, handler)
+	if code != http.StatusOK || !connectedPayload.Connected || connectedPayload.EmailAddress != "reader@example.com" || connectedPayload.ConnectedAt == "" {
+		t.Fatalf("credential = %+v, status %d, want connected with account display", connectedPayload, code)
 	}
-	if gmailEntry == nil {
-		t.Fatalf("providers = %+v, want a gmail entry", providers)
-	}
-	if !gmailEntry.Connected || gmailEntry.Detail != "reader@example.com" || gmailEntry.ConnectedAt == "" {
-		t.Fatalf("gmail entry = %+v, want connected with account display", gmailEntry)
-	}
-	raw, err := json.Marshal(providers)
+	raw, err := json.Marshal(connectedPayload)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 	if bytes.Contains(raw, []byte("refresh-test-secret")) || bytes.Contains(raw, []byte("access-test")) {
-		t.Fatalf("integrations listing leaked a secret: %s", raw)
+		t.Fatalf("credential payload leaked a secret: %s", raw)
 	}
 
 	remove := httptest.NewRecorder()

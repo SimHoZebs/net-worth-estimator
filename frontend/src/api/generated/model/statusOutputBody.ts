@@ -11,6 +11,7 @@ export interface StatusOutputBody {
   readonly $schema?: string;
   hasModel: boolean;
   lastSyncAt?: string;
+  nextSyncAt?: string;
   readOnly: boolean;
   syncConfigured: boolean;
   syncError?: SyncError;

@@ -18,8 +18,8 @@ func (s *sqliteStore) SetSyncError(item store.SyncError) error {
 	if err != nil {
 		return fmt.Errorf("encode sync error: %w", err)
 	}
-	if _, err := s.db.Exec(`INSERT INTO provider_connections (id, provider_key, status, sync_cursor, last_synced_at, user_id)
-		VALUES (?, 'simplefin', ?, '', '', ?)
+	if _, err := s.db.Exec(`INSERT INTO provider_connections (id, provider_key, status, user_id)
+		VALUES (?, 'simplefin', ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET provider_key = excluded.provider_key, status = excluded.status`,
 		syncErrorConnectionID, string(encoded)); err != nil {
 		return fmt.Errorf("record sync error: %w", err)
