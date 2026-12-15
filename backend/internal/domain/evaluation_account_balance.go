@@ -119,7 +119,7 @@ func diagnoseAccountBalanceConfig(ctx *ReaderContext, config any) []types.Evalua
 	return []types.EvaluationDiagnostic{{
 		Code:              "account-balance.account.missing",
 		Severity:          "warning",
-		Message:           "Account '" + typed.AccountID + "' does not exist.",
+		Message:           "A selected account no longer exists.",
 		RelatedAccountIDs: []string{typed.AccountID},
 	}}
 }

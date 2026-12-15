@@ -7656,14 +7656,11 @@
 						},
 						"type": ["array", "null"]
 					},
-					"revision": {
-						"type": "string"
-					},
 					"scheduleId": {
 						"type": "string"
 					}
 				},
-				"required": ["scheduleId", "occurrences", "revision"],
+				"required": ["scheduleId", "occurrences"],
 				"type": "object"
 			},
 			"ScheduleRecurrence": {

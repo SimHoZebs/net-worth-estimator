@@ -3,6 +3,7 @@ import type { SpendingActivity } from "@/api/generated/model/spendingActivity.ts
 import type { SpendingActivityRow } from "@/api/generated/model/spendingActivityRow.ts";
 import type { SpendingReview } from "@/api/generated/model/spendingReview.ts";
 import {
+	excludedBadgeLabel,
 	externalCounterpartyName,
 	isExcluded,
 	type AccountTransaction,
@@ -110,6 +111,7 @@ export function spendingActivityRowToAccountTransaction({
 		shortfall: 0,
 		constraint: null,
 		excluded: saved ? isExcluded(saved) : false,
+		excludedLabel: saved ? excludedBadgeLabel(saved) : null,
 		pending: row.pending,
 		void: saved?.void === true,
 	};

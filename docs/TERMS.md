@@ -33,10 +33,13 @@ Source identifies provenance and idempotency, not balance mathematics.
 Recorded-history application order is owned in
 [Applying Recorded History and Checkpoints](../TECHNICAL_OVERVIEW.md#7-applying-recorded-history-and-checkpoints).
 
-- Only an owner-disabled settled row shows **Excluded from account**. A
-  pending or void bank row is recorded bank evidence with its own label,
-  never an exclusion. Settled bank rows participate like manual actuals
-  once imported.
+- Only an owner-disabled settled transaction shows **Excluded from account**,
+  and its menu toggle reads "Exclude from account" / "Include in account".
+  A disabled schedule shows **Excluded from projections**, and its toggle
+  reads "Exclude from projections" / "Include in projections". A pending
+  or void bank row is recorded bank evidence with its own label, never an
+  exclusion. Settled bank rows participate like manual actuals once
+  imported.
 - Participation has named rules. **Execution**: enabled alone
   decides whether a recorded row moves current and projected balances,
   and sync stores pending and void rows disabled. **Evidence**: Safe

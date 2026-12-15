@@ -540,7 +540,6 @@ export function stubTestServer(
 			return ok({
 				scheduleId: occurrencesRoute[1],
 				occurrences: [],
-				revision: revisionValue,
 			});
 		}
 		if (route === "/v1/accounts/balances" && method === "GET") {

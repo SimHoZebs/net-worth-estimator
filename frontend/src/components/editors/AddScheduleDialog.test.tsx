@@ -369,7 +369,7 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		);
 	});
 
-	it("submits a negative fixed amount for the server to decide", async () => {
+	it("submits a negative fixed amount for the server to decide, with no client guidance", async () => {
 		renderScheduleEditor();
 		const user = userEvent.setup();
 		await user.clear(screen.getByLabelText("Dollars each time"));

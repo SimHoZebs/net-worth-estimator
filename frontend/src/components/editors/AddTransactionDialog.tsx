@@ -13,7 +13,6 @@ import { parseDisplayNumber } from "./formValues.ts";
 import {
 	combineDayTime,
 	transactionBody,
-	validateTransactionValues,
 	type TransactionFormValues,
 } from "./transactionBodies.ts";
 import { EditorDialog } from "./EditorDialog.tsx";
@@ -136,13 +135,6 @@ export function AddTransactionDialog({
 		failureMessage: "The transaction could not be saved.",
 	});
 	const { error, saving, submit } = form;
-	// Non-blocking guidance: the server still decides saveability and
-	// reports its own issue codes, which surface inline with values kept.
-	const guidanceAmount = parseDisplayNumber(amount);
-	const guidance =
-		dirty && guidanceAmount !== null
-			? validateTransactionValues(valuesFor(guidanceAmount))
-			: null;
 
 	return (
 		<EditorDialog
@@ -276,19 +268,11 @@ export function AddTransactionDialog({
 				</EditorField>
 				<EditorCheckbox
 					id={enabledId}
-					label="Include in projections"
+					label="Include in account"
 					checked={enabled}
 					onChange={setEnabled}
 					disabled={saving}
 				/>
-				{guidance !== null && (
-					<p
-						role="note"
-						className="col-span-full m-0 text-sm text-warning-text"
-					>
-						{guidance} The server still decides whether this saves.
-					</p>
-				)}
 			</fieldset>
 		</EditorDialog>
 	);

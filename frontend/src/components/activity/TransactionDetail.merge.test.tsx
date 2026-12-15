@@ -260,9 +260,12 @@ describe("real detail panel merge", () => {
 		expect((merge as HTMLButtonElement).disabled).toBe(false);
 		fireEvent.click(merge);
 
+		// The inline error shows the server's rejection reason verbatim,
+		// with no retry hint retrying cannot fix.
 		expect(
-			await screen.findByText(/the hold could not be merged/i),
+			await screen.findByText(/record different occurrences/i),
 		).toBeTruthy();
+		expect(screen.queryByText(/could not be merged\. Try again/i)).toBeNull();
 		expect(onClose).not.toHaveBeenCalled();
 		expect(mergeCalls(server)).toHaveLength(1);
 	});

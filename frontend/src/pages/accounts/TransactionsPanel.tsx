@@ -14,7 +14,7 @@ import {
 	TransactionTable,
 } from "../../components/activity/TransactionTable.tsx";
 import {
-	isExcluded,
+	excludedBadgeLabel,
 	scheduleTransaction,
 } from "../../domain/accountActivity.ts";
 import { dateLabel, money } from "../../domain/format.ts";
@@ -99,7 +99,7 @@ export function TransactionsPanel({
 							</TransactionGroupHeader>
 							{group.items.map((transaction) => {
 								const pending = isPendingTransaction(transaction);
-								const excluded = isExcluded(transaction);
+								const excluded = excludedBadgeLabel(transaction);
 								// External endpoints only restate the direction, so the
 								// route names real accounts only. Dates and cadences
 								// live in the group headers above the rows.
@@ -141,9 +141,7 @@ export function TransactionsPanel({
 														<Badge variant="secondary">Did not post</Badge>
 													) : (
 														excluded && (
-															<Badge variant="warning">
-																Excluded from account
-															</Badge>
+															<Badge variant="warning">{excluded}</Badge>
 														)
 													)}
 												</>

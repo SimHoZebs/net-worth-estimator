@@ -44,6 +44,8 @@ export interface AccountTransaction {
 	shortfall: number;
 	constraint: string | null;
 	excluded: boolean;
+	/** Badge text for a disabled row, named by what is turned off. */
+	excludedLabel?: string | null;
 	pending: boolean;
 	void: boolean;
 }
@@ -238,6 +240,7 @@ export function accountTransactions({
 				shortfall: 0,
 				constraint: null,
 				excluded: isExcluded(transaction),
+				excludedLabel: excludedBadgeLabel(transaction),
 				pending: isPendingTransaction(transaction),
 				void: transaction.void === true,
 			});
@@ -303,6 +306,7 @@ export function accountTransactions({
 						shortfall: fundsEvent && unfulfilled > 0 ? unfulfilled : 0,
 						constraint: transaction.constraint,
 						excluded: false,
+						excludedLabel: null,
 						pending: pendingIds.has(transaction.transactionId),
 						void: voidIds.has(transaction.transactionId),
 					};
@@ -312,10 +316,11 @@ export function accountTransactions({
 
 /**
  * The one exclusion rule for every activity surface. TERMS reserves
- * "Excluded from account" for an owner-disabled settled row only:
+ * "Excluded from account" for an owner-disabled settled transaction:
  * pending and void bank rows are lifecycle states with their own labels,
  * so they never count as excluded. Schedules carry no bank lifecycle, so
- * the kind is explicit: a schedule is excluded exactly when disabled.
+ * the kind is explicit: a schedule is excluded exactly when disabled,
+ * and its badge names projections instead of an account.
  * Activity producers, the transactions panel, recurring rules, and the
  * schedule capsule all read this boolean instead of re-deriving it.
  */
@@ -328,6 +333,26 @@ export function isExcluded(
 		!isPendingTransaction(transaction) &&
 		transaction.void !== true
 	);
+}
+
+/** Badge text for a disabled row, named by what is turned off. */
+export function excludedBadgeLabel(
+	transaction: Pick<Transaction, "kind" | "enabled" | "pending" | "void">,
+): string | null {
+	if (!isExcluded(transaction)) return null;
+	return transaction.kind === "schedule"
+		? "Excluded from projections"
+		: "Excluded from account";
+}
+
+/** Menu toggle text for the enabled flag, named by what is turned off. */
+export function enabledToggleLabel(
+	kind: Transaction["kind"],
+	enabled: boolean,
+): string {
+	if (kind === "schedule")
+		return enabled ? "Exclude from projections" : "Include in projections";
+	return enabled ? "Exclude from account" : "Include in account";
 }
 
 /**
@@ -387,6 +412,7 @@ export function scheduleTransaction({
 		shortfall: Math.max(0, requested - amount),
 		constraint: null,
 		excluded: isExcluded(transaction),
+		excludedLabel: excludedBadgeLabel(transaction),
 		pending,
 		void: transaction.void === true,
 	};

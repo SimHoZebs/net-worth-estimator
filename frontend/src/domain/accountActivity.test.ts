@@ -7,6 +7,8 @@ import {
 } from "../mocks/projection.ts";
 import {
 	accountTransactions,
+	enabledToggleLabel,
+	excludedBadgeLabel,
 	filterTransactions,
 	isExcluded,
 	type ActivityFilters,
@@ -687,6 +689,35 @@ describe("isExcluded", () => {
 				void: false,
 			}),
 		).toBe(false);
+	});
+
+	it("names the badge and toggle by what is turned off", () => {
+		const transaction = {
+			kind: "transaction",
+			enabled: false,
+			pending: false,
+			void: false,
+		} as const;
+		const schedule = {
+			kind: "schedule",
+			enabled: false,
+			pending: false,
+			void: false,
+		} as const;
+		expect(excludedBadgeLabel(transaction)).toBe("Excluded from account");
+		expect(excludedBadgeLabel(schedule)).toBe("Excluded from projections");
+		expect(excludedBadgeLabel({ ...transaction, enabled: true })).toBeNull();
+		expect(excludedBadgeLabel({ ...schedule, enabled: true })).toBeNull();
+		expect(enabledToggleLabel("transaction", true)).toBe(
+			"Exclude from account",
+		);
+		expect(enabledToggleLabel("transaction", false)).toBe("Include in account");
+		expect(enabledToggleLabel("schedule", true)).toBe(
+			"Exclude from projections",
+		);
+		expect(enabledToggleLabel("schedule", false)).toBe(
+			"Include in projections",
+		);
 	});
 
 	it("excludes a schedule exactly when it is disabled", () => {

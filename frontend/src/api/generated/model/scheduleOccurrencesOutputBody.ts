@@ -10,6 +10,5 @@ export interface ScheduleOccurrencesOutputBody {
   readonly $schema?: string;
   /** @nullable */
   occurrences: string[] | null;
-  revision: string;
   scheduleId: string;
 }

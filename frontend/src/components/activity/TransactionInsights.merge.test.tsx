@@ -62,7 +62,7 @@ function renderHoldPanel(
 				names={new Map()}
 				readOnly={false}
 				onDone={() => {}}
-				onMergeHold={async () => true}
+				onMergeHold={async () => ({ ok: true })}
 			/>
 		</QueryClientProvider>,
 	);

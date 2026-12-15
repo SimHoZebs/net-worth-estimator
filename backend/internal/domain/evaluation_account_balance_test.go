@@ -184,6 +184,12 @@ func TestDanglingAccountBalanceEvaluationWarnsAtRuntime(t *testing.T) {
 	for _, diagnostic := range diagnostics {
 		if diagnostic.Code == "account-balance.account.missing" && diagnostic.Severity == "warning" {
 			found = true
+			if diagnostic.Message != "A selected account no longer exists." {
+				t.Fatalf("missing-account message = %q, want no raw account id", diagnostic.Message)
+			}
+			if len(diagnostic.RelatedAccountIDs) != 1 || diagnostic.RelatedAccountIDs[0] != "does-not-exist" {
+				t.Fatalf("missing-account related ids = %v, want [does-not-exist]", diagnostic.RelatedAccountIDs)
+			}
 		}
 	}
 	if !found {

@@ -3,7 +3,6 @@ import { isIsoDate } from "../../domain/format.ts";
 import {
 	dayOfMonthOfIsoDate,
 	monthAnchorOfStartDate,
-	validateRecurrence,
 	weekdayOfIsoDate,
 	WEEKDAY_TOGGLE_LABELS,
 	type Recurrence,
@@ -49,6 +48,7 @@ export function RecurrenceFields({
 	recurrence,
 	startDate,
 	onChange,
+	onIntervalValidityChange,
 	disabled,
 	compact,
 	idPrefix,
@@ -56,6 +56,12 @@ export function RecurrenceFields({
 	recurrence: Recurrence;
 	startDate: string;
 	onChange: (next: Recurrence) => void;
+	/**
+	 * Reports whether the shown interval text parses to an integer 1–99.
+	 * Parents outside a form (the Make recurring dialog) use it to block
+	 * saving a stale interval when the text is cleared or out of range.
+	 */
+	onIntervalValidityChange?: (valid: boolean) => void;
 	disabled?: boolean;
 	/** Tighter spacing for the in-place editor. */
 	compact?: boolean;
@@ -74,10 +80,12 @@ export function RecurrenceFields({
 		setIntervalText(null);
 	}
 	const shownInterval = intervalText ?? String(recurrence.interval);
-	const intervalError =
-		intervalText !== null && !/^([1-9]|[1-9][0-9])$/.test(intervalText.trim())
-			? "Enter a repeat interval from 1 to 99."
-			: null;
+	const shownIntervalValue = Number(shownInterval);
+	const intervalValid =
+		shownInterval.trim() !== "" &&
+		Number.isInteger(shownIntervalValue) &&
+		shownIntervalValue >= 1 &&
+		shownIntervalValue <= 99;
 
 	const intervalId = `${idPrefix}-interval`;
 	const intervalHintId = `${intervalId}-hint`;
@@ -130,11 +138,6 @@ export function RecurrenceFields({
 		});
 	};
 
-	const invalid = validateRecurrence(recurrence, startDate);
-	// The controls state the cadence outright, so only the non-blocking
-	// guidance gets a live summary line; the sentence and date preview are
-	// gone. Saving stays with the server, which reports its own issue codes.
-	const warning = intervalError ?? invalid;
 	const dayOfMonth = isIsoDate(startDate)
 		? dayOfMonthOfIsoDate(startDate)
 		: null;
@@ -160,18 +163,19 @@ export function RecurrenceFields({
 						step="1"
 						value={shownInterval}
 						disabled={disabled}
+						aria-invalid={!intervalValid || undefined}
 						aria-describedby={intervalHintId}
 						onChange={(event) => {
 							const text = event.target.value;
 							setIntervalText(text);
 							const parsed = Number(text);
-							if (
+							const valid =
 								text.trim() !== "" &&
 								Number.isInteger(parsed) &&
 								parsed >= 1 &&
-								parsed <= 99
-							)
-								onChange({ ...recurrence, interval: parsed });
+								parsed <= 99;
+							onIntervalValidityChange?.(valid);
+							if (valid) onChange({ ...recurrence, interval: parsed });
 						}}
 					/>
 				</EditorField>
@@ -269,13 +273,6 @@ export function RecurrenceFields({
 						</FieldDescription>
 					)}
 				</FieldSet>
-			)}
-			{warning !== null && (
-				<div aria-live="polite">
-					<p role="note" className="m-0 text-sm text-warning-text">
-						{warning}
-					</p>
-				</div>
 			)}
 		</div>
 	);

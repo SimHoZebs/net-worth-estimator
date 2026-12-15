@@ -326,7 +326,6 @@ type scheduleOccurrencesOutput struct {
 	Body struct {
 		ScheduleID  string   `json:"scheduleId"`
 		Occurrences []string `json:"occurrences"`
-		Revision    string   `json:"revision"`
 	} `json:"body"`
 }
 
@@ -339,7 +338,7 @@ func (s *handler) listScheduleOccurrences(ctx context.Context, input *struct {
 	ID      string `path:"id"`
 	Through string `query:"through" doc:"Last date YYYY-MM-DD inclusive; defaults to 3 calendar months after today UTC"`
 }) (*scheduleOccurrencesOutput, error) {
-	schedule, revision, err := s.store.GetSchedule(input.ID)
+	schedule, _, err := s.store.GetSchedule(input.ID)
 	if err != nil {
 		if store.IsNotFound(err) {
 			return nil, huma.Error404NotFound("schedule " + input.ID + " does not exist")
@@ -363,7 +362,6 @@ func (s *handler) listScheduleOccurrences(ctx context.Context, input *struct {
 	output := &scheduleOccurrencesOutput{}
 	output.Body.ScheduleID = schedule.ID
 	output.Body.Occurrences = occurrences
-	output.Body.Revision = revision
 	return output, nil
 }
 

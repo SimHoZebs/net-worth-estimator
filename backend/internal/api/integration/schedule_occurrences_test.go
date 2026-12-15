@@ -49,17 +49,19 @@ func createScheduleRecurrenceFixture(t *testing.T, handler http.Handler, recurre
 	return schedulePayload.Result.ID
 }
 
-func decodeOccurrences(t *testing.T, responseBody []byte) (string, []string, string) {
+func decodeOccurrences(t *testing.T, responseBody []byte) (string, []string) {
 	t.Helper()
+	if strings.Contains(string(responseBody), `"revision"`) {
+		t.Fatalf("occurrences response carries an unread revision: %s", responseBody)
+	}
 	var payload struct {
 		ScheduleID  string   `json:"scheduleId"`
 		Occurrences []string `json:"occurrences"`
-		Revision    string   `json:"revision"`
 	}
 	if err := json.Unmarshal(responseBody, &payload); err != nil {
 		t.Fatalf("decode occurrences: %v", err)
 	}
-	return payload.ScheduleID, payload.Occurrences, payload.Revision
+	return payload.ScheduleID, payload.Occurrences
 }
 
 func TestListScheduleOccurrences(t *testing.T) {
@@ -72,16 +74,25 @@ func TestListScheduleOccurrences(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("occurrences status = %d, body %s", response.Code, response.Body.String())
 		}
-		scheduleID, dates, revision := decodeOccurrences(t, response.Body.Bytes())
+		scheduleID, dates := decodeOccurrences(t, response.Body.Bytes())
 		if scheduleID != id {
 			t.Fatalf("scheduleId = %q, want %q", scheduleID, id)
-		}
-		if revision == "" {
-			t.Fatal("occurrences response missing revision")
 		}
 		want := []string{"2026-01-15", "2026-02-15", "2026-03-15", "2026-04-15"}
 		if strings.Join(dates, ",") != strings.Join(want, ",") {
 			t.Fatalf("occurrences = %v, want %v", dates, want)
+		}
+	})
+
+	t.Run("an occurrence four months ahead is listed when through reaches it", func(t *testing.T) {
+		id := createScheduleOccurrenceFixture(t, handler, "2026-01-15", "")
+		response := doRowRequest(t, handler, http.MethodGet, "/v1/schedules/"+id+"/occurrences?through=2026-05-15", "")
+		if response.Code != http.StatusOK {
+			t.Fatalf("occurrences status = %d, body %s", response.Code, response.Body.String())
+		}
+		_, dates := decodeOccurrences(t, response.Body.Bytes())
+		if len(dates) == 0 || dates[len(dates)-1] != "2026-05-15" {
+			t.Fatalf("occurrences = %v, want last date 2026-05-15", dates)
 		}
 	})
 
@@ -91,7 +102,7 @@ func TestListScheduleOccurrences(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("occurrences status = %d, body %s", response.Code, response.Body.String())
 		}
-		_, dates, _ := decodeOccurrences(t, response.Body.Bytes())
+		_, dates := decodeOccurrences(t, response.Body.Bytes())
 		want := []string{"2026-01-15", "2026-02-15"}
 		if strings.Join(dates, ",") != strings.Join(want, ",") {
 			t.Fatalf("capped occurrences = %v, want %v", dates, want)
@@ -105,7 +116,7 @@ func TestListScheduleOccurrences(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("default occurrences status = %d, body %s", response.Code, response.Body.String())
 		}
-		_, dates, _ := decodeOccurrences(t, response.Body.Bytes())
+		_, dates := decodeOccurrences(t, response.Body.Bytes())
 		// Three calendar months of monthly occurrences: today plus three
 		// more. A one-month default would return two; a yearly one dozens.
 		if len(dates) != 4 || dates[0] != today {
@@ -119,7 +130,7 @@ func TestListScheduleOccurrences(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("occurrences status = %d, body %s", response.Code, response.Body.String())
 		}
-		_, dates, _ := decodeOccurrences(t, response.Body.Bytes())
+		_, dates := decodeOccurrences(t, response.Body.Bytes())
 		want := []string{"2026-01-15", "2026-03-15", "2026-05-15"}
 		if strings.Join(dates, ",") != strings.Join(want, ",") {
 			t.Fatalf("occurrences = %v, want %v", dates, want)
@@ -132,7 +143,7 @@ func TestListScheduleOccurrences(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("occurrences status = %d, body %s", response.Code, response.Body.String())
 		}
-		_, dates, _ := decodeOccurrences(t, response.Body.Bytes())
+		_, dates := decodeOccurrences(t, response.Body.Bytes())
 		want := []string{"2026-01-06", "2026-01-08", "2026-01-13", "2026-01-15"}
 		if strings.Join(dates, ",") != strings.Join(want, ",") {
 			t.Fatalf("occurrences = %v, want %v", dates, want)
@@ -145,7 +156,7 @@ func TestListScheduleOccurrences(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("occurrences status = %d, body %s", response.Code, response.Body.String())
 		}
-		_, dates, _ := decodeOccurrences(t, response.Body.Bytes())
+		_, dates := decodeOccurrences(t, response.Body.Bytes())
 		want := []string{"2026-01-18", "2026-02-15", "2026-03-15"}
 		if strings.Join(dates, ",") != strings.Join(want, ",") {
 			t.Fatalf("occurrences = %v, want %v", dates, want)

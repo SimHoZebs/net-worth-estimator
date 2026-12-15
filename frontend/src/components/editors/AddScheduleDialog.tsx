@@ -16,11 +16,7 @@ import {
 } from "../../state/workspaceResources.ts";
 import { useSavedAccounts, useSavedStartDate } from "../../state/savedState.ts";
 import { toGeneratedAmountResolution } from "../../api/contracts.ts";
-import {
-	scheduleTermsBody,
-	validateScheduleTerms,
-	type ScheduleTerms,
-} from "./transactionBodies.ts";
+import { scheduleTermsBody, type ScheduleTerms } from "./transactionBodies.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { EditorDialog } from "./EditorDialog.tsx";
@@ -39,10 +35,7 @@ import {
 	type AmountDraft,
 } from "./AmountBuilder.tsx";
 import { useAmountTemplates } from "./amountTemplates.ts";
-import {
-	blankScheduleAmountField,
-	validateScheduleAmountDraft,
-} from "../../domain/scheduleAmountValidation.ts";
+import { blankScheduleAmountField } from "../../domain/scheduleAmountValidation.ts";
 
 const DEFAULT_RECURRENCE: Recurrence = {
 	unit: "month",
@@ -143,16 +136,10 @@ export function AddScheduleDialog({
 		endDate: !noEndDate && endDate ? endDate : null,
 		enabled,
 	});
-	// Recurrence and amount guidance never blocks saving: the server decides
-	// saveability and reports its own issue codes, which surface inline with
-	// the entered values kept. Only an unresolvable amount or an unparsable
-	// cap/priority stays client-blocking, since no request can carry them.
-	const amountGuidance = validateScheduleAmountDraft({
-		templateId: amountTemplateId,
-		fields: amountFields,
-	});
-	const termsGuidance = validateScheduleTerms(termsFor());
-	const guidance = dirty ? (amountGuidance ?? termsGuidance) : null;
+	// Only blank guided amount fields, an unresolvable amount, and an
+	// unparsable cap/priority stay client-blocking, since no request can
+	// carry them. Every other rule goes to the server, which reports its
+	// own issue codes inline with the entered values kept.
 	const form = useSaveForm({
 		validate: () => {
 			const blank = blankScheduleAmountField({
@@ -283,11 +270,6 @@ export function AddScheduleDialog({
 							disabled={saving}
 							idPrefix={recurrenceId}
 						/>
-						{guidance !== null && (
-							<p role="note" className="m-0 mt-2 text-sm text-warning-text">
-								{guidance} The server still decides whether this saves.
-							</p>
-						)}
 					</div>
 					<EditorField label="From" htmlFor={fromIdInput}>
 						<EditorSelect

@@ -88,6 +88,7 @@ func TestDanglingCycleFulfillmentEvaluationWarnsAtRuntime(t *testing.T) {
 		SourcePath: "test",
 		Accounts: []types.Account{
 			{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true},
+			{ID: "excluded-card", Name: "Excluded Card", Kind: types.AccountKindDebt, Enabled: false},
 		},
 		Checkpoints:  []types.Checkpoint{},
 		Transactions: []types.Transaction{},
@@ -115,10 +116,33 @@ func TestDanglingCycleFulfillmentEvaluationWarnsAtRuntime(t *testing.T) {
 	for _, diagnostic := range diagnostics {
 		if diagnostic.Code == "cycle-fulfillment.account.missing" && diagnostic.Severity == "warning" {
 			found = true
+			if diagnostic.Message != "A selected account no longer exists." {
+				t.Fatalf("missing-account message = %q, want no raw account id", diagnostic.Message)
+			}
+			if len(diagnostic.RelatedAccountIDs) != 1 || diagnostic.RelatedAccountIDs[0] != "does-not-exist" {
+				t.Fatalf("missing-account related ids = %v, want [does-not-exist]", diagnostic.RelatedAccountIDs)
+			}
 		}
 	}
 	if !found {
 		t.Fatalf("expected a missing-account runtime warning, got %+v", diagnostics)
+	}
+
+	disabledDiagnostics := definition.DiagnoseConfig(ctx, types.CycleFulfillmentConfig{AccountIDs: []string{"excluded-card"}, StatementDay: 15, Budget: 100})
+	found = false
+	for _, diagnostic := range disabledDiagnostics {
+		if diagnostic.Code == "cycle-fulfillment.account.disabled" && diagnostic.Severity == "warning" {
+			found = true
+			if diagnostic.Message != "A selected account is excluded, so its cycle spend is not tracked." {
+				t.Fatalf("disabled-account message = %q, want no raw account id", diagnostic.Message)
+			}
+			if len(diagnostic.RelatedAccountIDs) != 1 || diagnostic.RelatedAccountIDs[0] != "excluded-card" {
+				t.Fatalf("disabled-account related ids = %v, want [excluded-card]", diagnostic.RelatedAccountIDs)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected a disabled-account runtime warning, got %+v", disabledDiagnostics)
 	}
 }
 

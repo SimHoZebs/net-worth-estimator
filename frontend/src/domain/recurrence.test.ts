@@ -5,7 +5,6 @@ import {
 	recurrenceEqual,
 	recurrenceFromScheduleLike,
 	recurrenceSentence,
-	validateRecurrence,
 } from "./recurrence.ts";
 import vectors from "../../../testdata/date-vectors/vectors.json";
 
@@ -58,81 +57,6 @@ describe("recurrence sentences", () => {
 		expect(
 			recurrenceSentence({ unit: "year", interval: 1 }, "2026-01-15"),
 		).toBe("Every year on Jan 15");
-	});
-});
-
-describe("recurrence validation", () => {
-	it("rejects out-of-range intervals", () => {
-		expect(validateRecurrence({ unit: "day", interval: 0 }, "2026-01-15")).toBe(
-			"Enter a repeat interval from 1 to 99.",
-		);
-		expect(
-			validateRecurrence({ unit: "day", interval: 100 }, "2026-01-15"),
-		).toBe("Enter a repeat interval from 1 to 99.");
-		expect(
-			validateRecurrence({ unit: "day", interval: 1.5 }, "2026-01-15"),
-		).toBe("Enter a repeat interval from 1 to 99.");
-	});
-	it("requires weekly days including the first occurrence weekday", () => {
-		expect(
-			validateRecurrence(
-				{ unit: "week", interval: 1, weekdays: [] },
-				"2026-01-06",
-			),
-		).toBe("Choose at least one weekday.");
-		expect(
-			validateRecurrence(
-				{ unit: "week", interval: 1, weekdays: [3] },
-				"2026-01-06",
-			),
-		).toBe("The repeat days must include the first occurrence weekday.");
-		expect(
-			validateRecurrence(
-				{ unit: "week", interval: 1, weekdays: [2, 4] },
-				"2026-01-06",
-			),
-		).toBeNull();
-	});
-	it("accepts an omitted monthly anchor mode, which defaults to byDate", () => {
-		expect(
-			validateRecurrence({ unit: "month", interval: 1 }, "2026-01-15"),
-		).toBeNull();
-		expect(
-			validateRecurrence(
-				{ unit: "month", interval: 1, monthlyMode: "byDate" },
-				"2026-01-15",
-			),
-		).toBeNull();
-		expect(
-			validateRecurrence(
-				{
-					unit: "month",
-					interval: 1,
-					monthlyMode: "byWeek" as never,
-				},
-				"2026-01-15",
-			),
-		).toBe("Choose how the monthly schedule anchors.");
-	});
-	it("rejects members on the wrong unit", () => {
-		expect(
-			validateRecurrence(
-				{ unit: "day", interval: 1, weekdays: [4] },
-				"2026-01-15",
-			),
-		).toBe("Weekdays only apply to weekly schedules.");
-		expect(
-			validateRecurrence(
-				{ unit: "week", interval: 1, weekdays: [4], monthlyMode: "byDate" },
-				"2026-01-15",
-			),
-		).toBe("The monthly anchor only applies to monthly schedules.");
-		expect(
-			validateRecurrence(
-				{ unit: "month", interval: 1, monthlyMode: "byDate" },
-				"2026-01-15",
-			),
-		).toBeNull();
 	});
 });
 

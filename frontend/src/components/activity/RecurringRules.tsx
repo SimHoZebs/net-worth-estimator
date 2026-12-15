@@ -21,7 +21,7 @@ import {
 	useServerStatus,
 } from "../../state/workspaceResources.ts";
 import {
-	isExcluded,
+	excludedBadgeLabel,
 	scheduleTransaction,
 } from "../../domain/accountActivity.ts";
 import {
@@ -333,9 +333,9 @@ export function RecurringRules({
 						{directionLabel(direction)} · {cadenceOf(transaction.id)} ·{" "}
 						{transaction.amountKnown ? money(transaction.amount) : "Varies"}
 					</ItemDescription>
-					{isExcluded(transaction) && (
+					{excludedBadgeLabel(transaction) && (
 						<span className="m-0 flex flex-wrap gap-1">
-							<Badge variant="warning">Excluded from account</Badge>
+							<Badge variant="warning">{excludedBadgeLabel(transaction)}</Badge>
 						</span>
 					)}
 				</ItemContent>

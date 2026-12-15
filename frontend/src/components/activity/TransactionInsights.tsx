@@ -209,6 +209,13 @@ function suggestionEvidence(suggestion: InsightSuggestion): string {
 	return `${frequencyLabel(pattern.cadence)} · ${directionLabel(pattern.anchor.role)} · ${evidenceCount} recorded ${evidenceCount === 1 ? "payment" : "payments"}.`;
 }
 
+/** Merge outcome for the insights panel: a server rejection message rides
+ * along so the inline error can show the real reason. */
+export interface TransactionInsightsMergeResult {
+	ok: boolean;
+	error?: string | null;
+}
+
 export function TransactionInsightsPanel({
 	suggestions,
 	names,
@@ -224,7 +231,9 @@ export function TransactionInsightsPanel({
 	readOnly: boolean;
 	onDone: () => void;
 	/** Merge a vanished hold into its posted charge, then remove the hold. */
-	onMergeHold?: (candidateId: string) => Promise<boolean>;
+	onMergeHold?: (
+		candidateId: string,
+	) => Promise<TransactionInsightsMergeResult>;
 	/** Apply an amount of the card payment to a statement. */
 	onApplyStatement?: (
 		statementId: string,
@@ -553,10 +562,11 @@ export function TransactionInsightsPanel({
 		}
 		setHoldError(null);
 		setHoldSaving(true);
-		const merged = await onMergeHold(holdCandidateId);
+		const result = await onMergeHold(holdCandidateId);
 		setHoldSaving(false);
-		if (merged) markHandled(shown);
-		else setHoldError("The hold could not be merged. Try again.");
+		if (result.ok) markHandled(shown);
+		else
+			setHoldError(result.error ?? "The hold could not be merged. Try again.");
 	};
 
 	const saveDuration = (event?: { preventDefault?: () => void }) => {

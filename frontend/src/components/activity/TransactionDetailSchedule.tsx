@@ -5,7 +5,7 @@ import {
 	ensureStartWeekday,
 	type Recurrence,
 } from "../../domain/recurrence.ts";
-import { isExcluded } from "../../domain/accountActivity.ts";
+import { excludedBadgeLabel } from "../../domain/accountActivity.ts";
 import type { Transaction } from "../../domain/model.ts";
 import { timeOfDay } from "../editors/transactionBodies.ts";
 import {
@@ -352,6 +352,7 @@ export function ScheduleCapsule({
 	controlRef?: RefObject<HTMLInputElement | null>;
 }) {
 	const id = useId();
+	const excludedLabel = excludedBadgeLabel(savedTransaction);
 	return (
 		<Card size="sm" className="mt-5">
 			<CardHeader>
@@ -359,9 +360,9 @@ export function ScheduleCapsule({
 					<Repeat size={16} aria-hidden="true" />
 					Recurring schedule
 				</CardTitle>
-				{isExcluded(savedTransaction) && (
+				{excludedLabel && (
 					<CardAction>
-						<Badge variant="warning">Excluded from account</Badge>
+						<Badge variant="warning">{excludedLabel}</Badge>
 					</CardAction>
 				)}
 			</CardHeader>

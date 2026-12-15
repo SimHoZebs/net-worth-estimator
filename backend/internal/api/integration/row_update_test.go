@@ -7,6 +7,51 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+// The wire contract allows a zero amount; the detail editor aligns its
+// minimum with this rule instead of blocking zero on the client.
+func TestCreateTransactionAcceptsZeroAmount(t *testing.T) {
+	database := openAPIStore(t)
+	handler := New(database, Config{})
+	seedPatchAccounts(t, handler)
+
+	created := doRowRequest(t, handler, http.MethodPost, "/v1/transactions",
+		`{"name":"Zero","sourceAccountId":"checking","destinations":["savings"],"amount":{"value":0},"date":"2026-08-01","enabled":true}`)
+	row := decodeWriteResult[types.Transaction](t, created.Code, created.Body.Bytes())
+	if !row.Saved {
+		t.Fatalf("zero amount issues = %+v, want saved", row.Issues)
+	}
+	expression, _ := row.Result.Amount.Config["expression"].(string)
+	if expression != "0" {
+		t.Fatalf("amount expression = %q, want 0", expression)
+	}
+
+	// Amending to zero saves too.
+	amended := doRowRequest(t, handler, http.MethodPost, "/v1/transactions/"+row.Result.ID+"/amend", `{"amount":{"value":0}}`)
+	amendRow := decodeWriteResult[types.Transaction](t, amended.Code, amended.Body.Bytes())
+	if !amendRow.Saved {
+		t.Fatalf("zero amend issues = %+v, want saved", amendRow.Issues)
+	}
+}
+
+// Duplicate weekdays are normalized at the API boundary (resolve dedupes and
+// sorts), while the domain validator still rejects them in stored state.
+func TestScheduleCreateNormalizesDuplicateWeekdays(t *testing.T) {
+	database := openAPIStore(t)
+	handler := New(database, Config{})
+	seedPatchAccounts(t, handler)
+
+	created := doRowRequest(t, handler, http.MethodPost, "/v1/schedules",
+		`{"name":"Gym","sourceAccountId":"checking","destinations":["savings"],"amount":{"value":30},"recurrence":{"unit":"week","interval":1,"weekdays":[4,2,4,2]},"startDate":"2026-01-06","enabled":true}`)
+	row := decodeWriteResult[types.Schedule](t, created.Code, created.Body.Bytes())
+	if !row.Saved {
+		t.Fatalf("duplicate weekday issues = %+v, want saved", row.Issues)
+	}
+	weekdays := row.Result.Recurrence.Weekdays
+	if len(weekdays) != 2 || weekdays[0] != 2 || weekdays[1] != 4 {
+		t.Fatalf("weekdays = %v, want [2 4]", weekdays)
+	}
+}
+
 // Partial row updates: absent members keep their stored value, null clears a
 // nullable member, and an explicit change replaces only that member. The
 // editor states what changed instead of restating the whole row.

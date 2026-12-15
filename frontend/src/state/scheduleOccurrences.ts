@@ -3,6 +3,7 @@ import { listScheduleOccurrences } from "@/api/generated/endpoints.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { claimOccurrenceCandidates } from "../domain/ruleSchedule.ts";
 import { scopedQueryFn } from "./scopedState.ts";
+import { clampMonth, isIsoDate, todayIso } from "../domain/format.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useSavedTransactions } from "./savedState.ts";
 import { useUserScope } from "./useUserScope.ts";
@@ -10,27 +11,61 @@ import { useUserScope } from "./useUserScope.ts";
 export const scheduleOccurrencesKey = (
 	scheduleId: string,
 	scope = getUserScope(),
-) => ["schedule-occurrences", scope.key, scheduleId] as const;
+	through?: string,
+) => ["schedule-occurrences", scope.key, scheduleId, through ?? ""] as const;
+
+/** The server default horizon: today plus three calendar months, clamped. */
+export function defaultOccurrencesThrough(today = todayIso()): string {
+	if (!isIsoDate(today)) return today;
+	const [year = 0, month = 1, day = 1] = today.split("-").map(Number);
+	const targetMonth = month - 1 + 3;
+	return clampMonth({
+		year: year + Math.floor(targetMonth / 12),
+		month: targetMonth % 12,
+		day,
+	});
+}
 
 /**
- * Server-provided occurrence dates for one schedule. The `through` query
- * parameter is omitted so the server default horizon applies (3 calendar
- * months after today UTC).
- * Note: a post-dated happened day beyond that horizon has no server date to
- * claim; pass an explicit `through` to the endpoint when that escape hatch
- * is needed.
+ * Explicit `through` for the occurrence read: the transaction's own date
+ * when it falls beyond the server default horizon, otherwise undefined so
+ * the server default applies. A transaction dated four months ahead can
+ * therefore claim its occurrence.
  */
-export function useScheduleOccurrences(scheduleId: string | null | undefined) {
+export function occurrenceThrough(
+	happenedDay: string,
+	today = todayIso(),
+): string | undefined {
+	if (!isIsoDate(happenedDay)) return undefined;
+	return happenedDay > defaultOccurrencesThrough(today)
+		? happenedDay
+		: undefined;
+}
+
+/**
+ * Server-provided occurrence dates for one schedule. Pass `through` from
+ * `occurrenceThrough` so a post-dated transaction beyond the default
+ * three-month horizon still lists its claimable occurrence.
+ */
+export function useScheduleOccurrences(
+	scheduleId: string | null | undefined,
+	through?: string,
+) {
 	const scope = useUserScope();
 	return useQuery(
 		{
-			queryKey: scheduleOccurrencesKey(scheduleId ?? "", scope),
+			queryKey: scheduleOccurrencesKey(scheduleId ?? "", scope, through),
 			enabled: Boolean(scheduleId) && scope.status === "ready",
 			queryFn: scopedQueryFn({
 				scope,
 				fetch: async (signal) =>
-					(await listScheduleOccurrences(scheduleId!, undefined, { signal }))
-						.data,
+					(
+						await listScheduleOccurrences(
+							scheduleId!,
+							through ? { through } : undefined,
+							{ signal },
+						)
+					).data,
 			}),
 		},
 		serverQueryClient(),
@@ -53,7 +88,10 @@ export function useClaimOccurrenceOptions({
 	currentTransactionId?: string | null;
 	selectedDate?: string | null;
 }): string[] {
-	const occurrencesQuery = useScheduleOccurrences(scheduleId);
+	const occurrencesQuery = useScheduleOccurrences(
+		scheduleId,
+		occurrenceThrough(happenedDay),
+	);
 	const savedTransactions = useSavedTransactions();
 	if (!scheduleId) return [];
 	const claimed = new Set<string>();

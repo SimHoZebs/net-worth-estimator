@@ -197,7 +197,7 @@ func diagnoseCycleConfigTimeline(timeline *types.EvaluationTimeline, config type
 			diagnostics = append(diagnostics, types.EvaluationDiagnostic{
 				Code:              "cycle-fulfillment.account.missing",
 				Severity:          "warning",
-				Message:           "Account '" + accountID + "' does not exist.",
+				Message:           "A selected account no longer exists.",
 				RelatedAccountIDs: []string{accountID},
 			})
 			continue
@@ -206,7 +206,7 @@ func diagnoseCycleConfigTimeline(timeline *types.EvaluationTimeline, config type
 			diagnostics = append(diagnostics, types.EvaluationDiagnostic{
 				Code:              "cycle-fulfillment.account.disabled",
 				Severity:          "warning",
-				Message:           "Account '" + accountID + "' is excluded, so its cycle spend is not tracked.",
+				Message:           "A selected account is excluded, so its cycle spend is not tracked.",
 				RelatedAccountIDs: []string{accountID},
 			})
 		}

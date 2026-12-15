@@ -6,7 +6,10 @@ import {
 	TriangleAlert,
 } from "lucide-react";
 import type { AccountTransaction } from "../../domain/accountActivity.ts";
-import { externalCounterpartyName } from "../../domain/accountActivity.ts";
+import {
+	excludedBadgeLabel,
+	externalCounterpartyName,
+} from "../../domain/accountActivity.ts";
 import { dateLabel, money } from "../../domain/format.ts";
 import type { Transaction } from "../../domain/model.ts";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -104,6 +107,10 @@ export function TransactionRow({
 				</span>
 			</Badge>
 		) : null;
+	const excludedLabel =
+		transaction.excludedLabel ??
+		(savedTransaction ? excludedBadgeLabel(savedTransaction) : null) ??
+		"Excluded from account";
 	return (
 		<TransactionItemRow
 			icon={directionIcon}
@@ -133,7 +140,7 @@ export function TransactionRow({
 							</Badge>
 						) : (
 							transaction.excluded && (
-								<Badge variant="warning">Excluded from account</Badge>
+								<Badge variant="warning">{excludedLabel}</Badge>
 							)
 						)}
 						{transaction.shortfall > 0.01 && (
@@ -185,7 +192,7 @@ export function TransactionRow({
 					)}
 				</>
 			}
-			actionLabel={`${action} ${transaction.name} on ${dateLabel(transaction.date, true)}${labelCounterparty ? `; ${transaction.direction === "in" ? "money in from" : "money out to"} ${labelCounterparty}` : ""}${transaction.shortfall > 0.01 ? "; shortfall" : ""}${divider?.label ? `; ${divider.label}` : ""}${transaction.void ? "; did not post" : transaction.pending ? "; pending" : transaction.excluded ? "; excluded from account" : ""}${analysisBadge && finding ? `; ${findingLabel(finding)}` : ""}${partialAmount ? `; ${partialAmount} in this category` : ""}`}
+			actionLabel={`${action} ${transaction.name} on ${dateLabel(transaction.date, true)}${labelCounterparty ? `; ${transaction.direction === "in" ? "money in from" : "money out to"} ${labelCounterparty}` : ""}${transaction.shortfall > 0.01 ? "; shortfall" : ""}${divider?.label ? `; ${divider.label}` : ""}${transaction.void ? "; did not post" : transaction.pending ? "; pending" : transaction.excluded ? `; ${excludedLabel.toLowerCase()}` : ""}${analysisBadge && finding ? `; ${findingLabel(finding)}` : ""}${partialAmount ? `; ${partialAmount} in this category` : ""}`}
 			onSelect={() => {
 				if (savedTransaction) onEdit(savedTransaction);
 			}}

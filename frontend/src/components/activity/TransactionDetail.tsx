@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import {
-	isExcluded,
+	enabledToggleLabel,
+	excludedBadgeLabel,
 	scheduleTransaction,
 	type AccountTransaction,
 } from "../../domain/accountActivity.ts";
@@ -122,9 +123,8 @@ import {
 	detailScheduleValues,
 	transactionUpdate,
 	scheduleUpdate,
-	validateScheduleValues,
-	validateTransactionValues,
 } from "../editors/transactionBodies.ts";
+import { RecurrenceFields } from "../editors/RecurrenceFields.tsx";
 import { ReceiptPanel } from "../receipts/ReceiptPanel.tsx";
 import { TransactionAnalysisPanel } from "../analysis/TransactionAnalysis.tsx";
 import { TransferLinkSection } from "./TransferLinkSection.tsx";
@@ -136,6 +136,7 @@ import {
 	buildInsightSuggestions,
 	TransactionInsightsPanel,
 	TransactionInsightsTrigger,
+	type TransactionInsightsMergeResult,
 } from "./TransactionInsights.tsx";
 import { useAnalysisFindings } from "../../state/analyses.ts";
 import {
@@ -292,26 +293,6 @@ function useTransactionEdit({
 		reset: exitEdit,
 		update: updateDraft,
 	} = editor;
-	// Non-blocking guidance from the client-side mirrors of server rules;
-	// saving stays open and the server remains the validation authority.
-	const guidance = (() => {
-		if (savedTransaction.kind === "schedule") {
-			if (draft.recurrence === null) return null;
-			const values = detailScheduleValues({
-				draft: { ...draft, recurrence: draft.recurrence },
-			});
-			return values instanceof Error
-				? values.message
-				: validateScheduleValues(values);
-		}
-		const values = detailTransactionValues({
-			draft,
-			item: savedTransaction,
-		});
-		return values instanceof Error
-			? values.message
-			: validateTransactionValues(values);
-	})();
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const claimOnlySave =
@@ -441,7 +422,6 @@ function useTransactionEdit({
 		confirmCancel,
 		setConfirmCancel: dismissConfirm,
 		error,
-		guidance,
 		formId,
 		dirty: editor.dirty,
 		saveBlocked,
@@ -455,7 +435,7 @@ function useTransactionEdit({
 }
 
 /**
- * Authoritative schedule-existence check for subscription retries. The cache
+ * Authoritative schedule-existence check for recurring retries. The cache
  * may be stale after a saved-but-refresh-failed attempt, so a cache miss
  * falls back to one server read before any create. The start action is
  * atomic: the transaction and its first occurrence claim land together.
@@ -478,7 +458,7 @@ async function scheduleExistsAuthoritative(
 	}
 }
 
-function useMarkAsSubscription({
+function useMakeRecurring({
 	savedTransaction,
 	locked,
 	onDone,
@@ -498,7 +478,7 @@ function useMarkAsSubscription({
 		savedTransaction.kind === "transaction" &&
 		!savedTransaction.claimScheduleId &&
 		(!locked || canClaimPending);
-	const mark = async () => {
+	const mark = async (recurrence: Recurrence) => {
 		if (saving) return;
 		const scheduleId = attemptRef.current?.scheduleId ?? crypto.randomUUID();
 		attemptRef.current = { scheduleId };
@@ -511,19 +491,19 @@ function useMarkAsSubscription({
 			onDone();
 			return;
 		}
+		let rejection: string | null = null;
 		const ok = await performSave({
 			call: () =>
 				scheduleFromTransaction(savedTransaction.id, {
 					id: scheduleId,
 					startDate: savedTransaction.startDate,
-					recurrence: {
-						unit: "month",
-						interval: 1,
-						monthlyMode: "byDate",
-					},
+					recurrence,
 				}),
 			refresh: refreshTransactions,
-			failureMessage: "The subscription schedule could not be created.",
+			failureMessage: "The recurring schedule could not be created.",
+			onRejected: (message) => {
+				rejection = message;
+			},
 		});
 		setSaving(false);
 		if (getUserScope() !== scope) {
@@ -535,10 +515,17 @@ function useMarkAsSubscription({
 			onDone();
 		} else
 			setError(
-				"The subscription schedule could not be created. Review the workspace notice and try again.",
+				rejection ??
+					"The recurring schedule could not be created. Review the workspace notice and try again.",
 			);
 	};
-	return { available, marking: saving, error, mark };
+	return {
+		available,
+		marking: saving,
+		error,
+		clearError: () => setError(null),
+		mark,
+	};
 }
 
 function fromAccountOptions(accounts: Account[]): Account[] {
@@ -624,6 +611,13 @@ export function TransactionDetail({
 		storedRecurrence,
 	});
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
+	const [confirmingRecurring, setConfirmingRecurring] = useState(false);
+	const [recurringIntervalValid, setRecurringIntervalValid] = useState(true);
+	const [recurringRecurrence, setRecurringRecurrence] = useState<Recurrence>({
+		unit: "month",
+		interval: 1,
+		monthlyMode: "byDate",
+	});
 	const [confirmingEndSchedule, setConfirmingEndSchedule] = useState(false);
 	const [endingSchedule, setEndingSchedule] = useState(false);
 	const [endScheduleDate, setEndScheduleDate] = useState(
@@ -639,7 +633,7 @@ export function TransactionDetail({
 	// re-import it.
 	const canDelete = canEdit;
 	const [datesOpen, setDatesOpen] = useState(false);
-	const subscription = useMarkAsSubscription({
+	const recurring = useMakeRecurring({
 		savedTransaction,
 		locked: !canEdit,
 		onDone: onClose,
@@ -677,9 +671,11 @@ export function TransactionDetail({
 	const settleCandidateRows =
 		settleCandidates.data?.candidates ?? EMPTY_SETTLE_CANDIDATES;
 	const showShortfall = transaction.shortfall > 0.01;
-	// TERMS reserves "Excluded from account" for an owner-disabled settled
-	// row; pending and void rows are lifecycle states, never exclusions.
-	const showExcluded = isExcluded(savedTransaction);
+	// The badge names what is turned off: account for a transaction,
+	// projections for a schedule. Pending and void rows are lifecycle
+	// states, never exclusions.
+	const excludedLabel = excludedBadgeLabel(savedTransaction);
+	const showExcluded = excludedLabel !== null;
 	// Display the posted date even when it matches the occurred date.
 	const hasPostedDate = edit.draft.postedDate !== "";
 	const fromAccount = accountFor(accounts, edit.draft.fromId || null);
@@ -768,12 +764,14 @@ export function TransactionDetail({
 	// save. The posted charge keeps its amount and date; an occurrence
 	// recorded on the hold moves to it when the charge records none, and
 	// a competing claim rejects the save with its reason here.
-	const mergeHold = async (candidateId: string): Promise<boolean> => {
-		if (deleting || readOnly) return false;
+	const mergeHold = async (
+		candidateId: string,
+	): Promise<TransactionInsightsMergeResult> => {
+		if (deleting || readOnly) return { ok: false };
 		const candidate = settleCandidateRows.find(
 			(row) => row.transactionId === candidateId,
 		);
-		if (!candidate) return false;
+		if (!candidate) return { ok: false };
 		setDeleting(true);
 		setDeleteError(null);
 		let rejection: string | null = null;
@@ -789,9 +787,13 @@ export function TransactionDetail({
 			},
 		});
 		setDeleting(false);
-		if (ok) onClose();
-		else setDeleteError(rejection ?? "The vanished hold could not be removed.");
-		return ok;
+		if (ok) {
+			onClose();
+			return { ok: true };
+		}
+		// The inline error shows the server's rejection reason verbatim;
+		// retrying cannot fix a rejection, so no "Try again" is added.
+		return { ok: false, error: rejection };
 	};
 	const fullAccounts = accounts as Account[];
 	const [historySelection, setHistorySelection] = useState<Transaction | null>(
@@ -862,22 +864,29 @@ export function TransactionDetail({
 	if (canEdit) {
 		menuItems.push({
 			id: "toggle-enabled",
-			label: edit.draft.enabled
-				? "Exclude from projections"
-				: "Include in projections",
+			label: enabledToggleLabel(savedTransaction.kind, edit.draft.enabled),
 			icon: edit.draft.enabled ? EyeOff : Eye,
 			checked: edit.draft.enabled,
 			onSelect: () =>
 				edit.updateDraft({ enabled: !edit.draft.enabled }, "schedule"),
 		});
 	}
-	if (subscription.available) {
+	if (recurring.available) {
 		menuItems.push({
-			id: "mark-subscription",
-			label: subscription.marking ? "Marking…" : "Mark as subscription",
+			id: "make-recurring",
+			label: recurring.marking ? "Creating…" : "Make recurring",
 			icon: Repeat,
-			disabled: subscription.marking,
-			onSelect: () => void subscription.mark(),
+			disabled: recurring.marking,
+			onSelect: () => {
+				setRecurringRecurrence({
+					unit: "month",
+					interval: 1,
+					monthlyMode: "byDate",
+				});
+				setRecurringIntervalValid(true);
+				recurring.clearError();
+				setConfirmingRecurring(true);
+			},
 		});
 	}
 	if (canEdit && savedTransaction.kind === "schedule") {
@@ -906,7 +915,7 @@ export function TransactionDetail({
 			},
 		});
 	}
-	const saveError = [subscription.error, edit.error].filter(Boolean).join(" ");
+	const saveError = [edit.error].filter(Boolean).join(" ");
 	// The linked rule may be a fresh draft choice, stale, or read-only and
 	// absent from the live list. Resolve its display name once for the claim
 	// control's stale option, including a saved name from the caller.
@@ -1078,7 +1087,7 @@ export function TransactionDetail({
 											name="amount"
 											type="number"
 											required
-											min="0.01"
+											min="0"
 											max="10000000000"
 											step="0.01"
 											value={
@@ -1116,7 +1125,7 @@ export function TransactionDetail({
 												</Badge>
 											) : null}
 											{showExcluded && (
-												<Badge variant="warning">Excluded from account</Badge>
+												<Badge variant="warning">{excludedLabel}</Badge>
 											)}
 											{showShortfall && (
 												<Badge variant="warning">
@@ -1321,11 +1330,6 @@ export function TransactionDetail({
 									readOnly={Boolean(readOnly)}
 								/>
 							))}
-						{edit.guidance && !edit.readOnlyReason && (
-							<p role="note" className="mt-2 text-sm text-warning-text">
-								{edit.guidance} The server still decides whether this saves.
-							</p>
-						)}
 						{saveError && <FieldError>{saveError}</FieldError>}
 						{edit.saving && (
 							<p className="mt-2 text-xs text-muted-foreground" role="status">
@@ -1500,6 +1504,54 @@ export function TransactionDetail({
 						setDatesOpen(false);
 					}}
 				/>
+			)}
+			{confirmingRecurring && (
+				<AlertDialog
+					open
+					onOpenChange={(open) => {
+						if (!open && !recurring.marking) {
+							setConfirmingRecurring(false);
+							setRecurringIntervalValid(true);
+							recurring.clearError();
+						}
+					}}
+				>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<p className="mb-2 type-eyebrow">Changes</p>
+							<AlertDialogTitle>
+								{`Make ${savedTransaction.name} recurring?`}
+							</AlertDialogTitle>
+							<AlertDialogDescription>
+								This creates a schedule starting on this transaction date. The
+								transaction stays recorded and unchanged.
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+						<RecurrenceFields
+							recurrence={recurringRecurrence}
+							startDate={savedTransaction.startDate}
+							onChange={setRecurringRecurrence}
+							onIntervalValidityChange={setRecurringIntervalValid}
+							disabled={recurring.marking}
+							idPrefix={`${edit.formId}-recurring`}
+						/>
+						{!recurringIntervalValid && (
+							<FieldError>Enter a repeat interval from 1 to 99.</FieldError>
+						)}
+						{recurring.error && <FieldError>{recurring.error}</FieldError>}
+						<AlertDialogFooter>
+							<AlertDialogCancel disabled={recurring.marking}>
+								Keep one-time
+							</AlertDialogCancel>
+							<AlertDialogAction
+								disabled={recurring.marking || !recurringIntervalValid}
+								onClick={() => void recurring.mark(recurringRecurrence)}
+							>
+								{recurring.marking ? "Creating…" : "Create schedule"}
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
 			)}
 			{confirmingDelete && (
 				<AlertDialog

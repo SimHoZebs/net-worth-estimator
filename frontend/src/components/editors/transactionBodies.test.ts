@@ -10,9 +10,6 @@ import {
 	transactionUpdate,
 	scheduleUpdate,
 	timeOfDay,
-	validateScheduleTerms,
-	validateTransactionValues,
-	validateScheduleValues,
 } from "./transactionBodies.ts";
 
 const baselineTransaction: Transaction = {
@@ -196,21 +193,6 @@ describe("transaction patches", () => {
 		expect(patch).toEqual({});
 	});
 
-	it("validates the transaction fields without asking for recurrence", () => {
-		expect(validateTransactionValues(transactionValues())).toBeNull();
-		expect(validateTransactionValues(transactionValues({ name: "  " }))).toBe(
-			"Give the transaction a name.",
-		);
-		expect(
-			validateTransactionValues(
-				transactionValues({
-					claimScheduleId: "salary",
-					claimOccurrenceDate: null,
-				}),
-			),
-		).toBe("Choose which occurrence this replaces.");
-	});
-
 	it("passes rule violations to the server instead of blocking the draft", () => {
 		const invalid = detailTransactionValues({
 			draft: {
@@ -356,39 +338,6 @@ describe("schedule patches", () => {
 		expect(values.endDate).toBeNull();
 	});
 
-	it("validates recurrence fields on a schedule", () => {
-		expect(validateScheduleValues(scheduleValues())).toBeNull();
-		expect(validateScheduleValues(scheduleValues({ annualIncrease: 60 }))).toBe(
-			"Enter a yearly increase between -50 and 50 percent.",
-		);
-		expect(
-			validateScheduleValues(
-				scheduleValues({ startDate: "2026-10-03", endDate: "2026-09-01" }),
-			),
-		).toBe("The last occurrence cannot come before the first one.");
-		expect(
-			validateScheduleValues(
-				scheduleValues({ recurrence: { unit: "day", interval: 0 } }),
-			),
-		).toBe("Enter a repeat interval from 1 to 99.");
-		expect(
-			validateScheduleValues(
-				scheduleValues({
-					recurrence: { unit: "week", interval: 1, weekdays: [3] },
-					startDate: "2026-10-06",
-				}),
-			),
-		).toBe("The repeat days must include the first occurrence weekday.");
-		expect(
-			validateScheduleValues(
-				scheduleValues({
-					recurrence: { unit: "month", interval: 1, monthlyMode: "byDate" },
-					startDate: "2026-10-03",
-				}),
-			),
-		).toBeNull();
-	});
-
 	it("passes schedule rule violations to the server instead of blocking", () => {
 		const values = detailScheduleValues({
 			draft: {
@@ -426,17 +375,7 @@ describe("schedule patches", () => {
 		expect(values).toBeInstanceOf(Error);
 	});
 
-	it("rejects a matching account pair on create but keeps it editable in place", () => {
-		expect(
-			validateScheduleTerms(
-				scheduleValues({ fromId: "checking", toId: "checking" }),
-			),
-		).toBe("Choose different source and destination accounts.");
-		expect(
-			validateScheduleValues(
-				scheduleValues({ fromId: "checking", toId: "checking" }),
-			),
-		).toBeNull();
+	it("keeps a matching account pair editable in place for the server to decide", () => {
 		const values = detailScheduleValues({
 			draft: {
 				name: "Monthly investing",
