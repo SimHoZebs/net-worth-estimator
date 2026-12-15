@@ -225,25 +225,11 @@ function readCoverage(value: unknown): FlowCoverage {
 	};
 }
 
-/**
- * Guard over the generated `FlowGraph` payload. Every required key is read
- * and checked: a null array becomes an empty list, while a null scalar, an
- * unknown kind/movement, a non-object row entry, or a non-string id fails
- * the payload instead of reaching the diagram.
- */
-export function isFlowGraph(value: unknown): value is FlowGraph {
-	if (!isRecord(value)) return false;
-	if (!REQUIRED_GRAPH_KEYS.every((key) => key in value)) return false;
-	try {
-		readFlowGraph(value);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-/** Build the client graph from a validated payload. Throws with a message
- * suitable for display when the server payload is malformed. */
+/** Build the client graph from a validated payload. Every required key is
+ * read and checked: a null array becomes an empty list, while a null
+ * scalar, an unknown kind/movement, a non-object row entry, or a
+ * non-string id fails the payload instead of reaching the diagram. Throws
+ * with a message suitable for display when the server payload is malformed. */
 export function readFlowGraph(value: unknown): FlowGraph {
 	if (!isRecord(value)) throw invalid("expected an object");
 	if (!REQUIRED_GRAPH_KEYS.every((key) => key in value))

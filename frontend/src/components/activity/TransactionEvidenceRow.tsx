@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { scheduleTransaction } from "@/domain/accountActivity.ts";
-import { dateLabel, exactMoney } from "@/domain/format.ts";
+import { dateLabel, money } from "@/domain/format.ts";
 import type { Transaction } from "@/domain/model.ts";
 import { transactionAmountStyles } from "./activityStyles.ts";
 import { TransactionItemRow } from "./TransactionItem.tsx";
@@ -85,8 +85,8 @@ export function TransactionEvidenceRow({
 						className={transactionAmountStyles({ positive: resolvedInflow })}
 					>
 						{knownAmount === 0
-							? exactMoney(0)
-							: `${resolvedInflow ? "+" : "−"}${exactMoney(Math.abs(knownAmount))}`}
+							? money(0)
+							: `${resolvedInflow ? "+" : "−"}${money(Math.abs(knownAmount))}`}
 					</strong>
 				)
 			}

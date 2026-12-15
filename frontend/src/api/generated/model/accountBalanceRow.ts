@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AccountDisplay } from './accountDisplay.ts';
+import type { ServedLoanTerms } from './servedLoanTerms.ts';
 
 export interface AccountBalanceRow {
   archived: boolean;
@@ -23,6 +24,8 @@ export interface AccountBalanceRow {
   kind: string;
   /** @nullable */
   kindSource: string | null;
+  /** Loan editor terms computed from the stored loan rules */
+  loanTerms?: ServedLoanTerms;
   /** @nullable */
   maxBalance: number | null;
   /** @nullable */

@@ -12,8 +12,6 @@ const currency = new Intl.NumberFormat("en-US", {
  * binary value (money(1.005) would give $1.00, not $1.01).
  */
 export const money = (value: number) => currency.format(roundMoney(value));
-/** Alias of money(): transaction amounts are formatted like every other amount. */
-export const exactMoney = money;
 
 /**
  * Integer cents for one dollar amount, half away from zero over the
@@ -90,7 +88,6 @@ export const monthDay = (value: string) =>
 		timeZone: "UTC",
 	}).format(utcDate(value));
 export const percent = (value: number) => `${Math.round(value * 100)}%`;
-export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const isoDate = (value: Date) => value.toISOString().slice(0, 10);
 /** Real calendar day in UTC. Display dates anchor on this, never on stale data. */
 export const todayIso = () => isoDate(new Date());

@@ -1,4 +1,4 @@
-import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { ScheduleRow } from "@/api/generated/model/scheduleRow.ts";
 
 /** Schedules the Configure toggles offer: the server-published candidate
  * income schedules, plus any explicitly stored income id so a
@@ -9,10 +9,10 @@ export function incomeSourceCandidates({
 	candidateIds,
 	incomeScheduleIds = null,
 }: {
-	schedules: readonly Schedule[];
+	schedules: readonly ScheduleRow[];
 	candidateIds: readonly string[];
 	incomeScheduleIds?: string[] | null;
-}): Schedule[] {
+}): ScheduleRow[] {
 	const shown = new Set([...candidateIds, ...(incomeScheduleIds ?? [])]);
 	return schedules.filter((schedule) => shown.has(schedule.id));
 }

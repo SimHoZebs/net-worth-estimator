@@ -40,22 +40,12 @@ func AutoClaimWindowDays(recurrence types.Recurrence) int {
 // numeric amount qualifies. Shared by auto-claim matching and claimed-average
 // claim collection so literal parsing has one authority.
 func autoClaimLiteralCents(amount types.TransactionAmountResolution) (int64, bool) {
-	if amount.Resolver != "expression" {
-		return 0, false
-	}
-	if len(amount.Inputs) != 0 {
-		return 0, false
-	}
-	raw, ok := amount.Config["expression"].(string)
-	if !ok {
-		return 0, false
-	}
-	parsed, err := ParseNumericAmount(raw)
-	if err != nil || parsed.Value <= 0 {
+	value, fixed := FixedAmount(amount)
+	if !fixed || value <= 0 {
 		return 0, false
 	}
 	// Skip (false) outside money.Cents' domain; never a zeroed claim amount.
-	return money.Cents(parsed.Value)
+	return money.Cents(value)
 }
 
 // autoClaimAmountTolerance is the ± fractional amount window around the

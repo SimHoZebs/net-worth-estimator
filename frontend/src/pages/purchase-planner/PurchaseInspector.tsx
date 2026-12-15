@@ -9,7 +9,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog.tsx";
-import { dateLabel, exactMoney, money, monthDay } from "../../domain/format.ts";
+import { dateLabel, money, monthDay } from "../../domain/format.ts";
 import type { PurchaseViewItem } from "./purchase.types.ts";
 import {
 	purchaseReasonLabel,
@@ -90,7 +90,7 @@ export function PurchaseInspector({
 						</dt>
 						<dd className="text-right font-medium">
 							{saving
-								? `${FUNDING_MODE_LABELS.amountPerPaycheck} ${exactMoney(purchase.setAsidePerPaycheck!)}`
+								? `${FUNDING_MODE_LABELS.amountPerPaycheck} ${money(purchase.setAsidePerPaycheck!)}`
 								: "—"}
 						</dd>
 						<dt className="text-muted-foreground">Earliest allowed</dt>

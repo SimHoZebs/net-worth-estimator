@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"time"
+
 	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -334,6 +336,8 @@ func buildProjectionPath(prepared *types.PreparedProjection, run *types.Simulati
 		ProjectionStartDate: run.Request.StartDate,
 		ProjectionEndDate:   run.Request.EndDate,
 		HistoryCutInstant:   prepared.Request.HistoryCutInstant,
+		FirstSyncInstant:    prepared.FirstSyncInstant,
+		FirstSyncBalances:   prepared.FirstSyncBalances,
 	}
 	initialStateClone := CloneSimulationState(run.InitialState)
 	path.ProjectionStartTransactionState.LatestRealizedTransactionAmounts = initialStateClone.LatestRealizedTransactionAmounts
@@ -353,7 +357,7 @@ func AdaptSimulationRunWithLinks(prepared *types.PreparedProjection, run *types.
 	path := BuildProjectionPathWithLinks(prepared, run, links)
 	events := publicTransactionEvents(path)
 	AttachFundingGapEvidence(path, events, run.InitialState.Balances)
-	result := RenderProjectionResult(path.Rows, events, path.EffectiveModel, run.InitialState.Balances, run.Request.StartDate)
+	result := RenderProjectionResultWithFirstSync(path.Rows, events, path.EffectiveModel, run.InitialState.Balances, run.Request.StartDate, path.HistoryCutInstant, path.FirstSyncInstant, path.FirstSyncBalances)
 	return path, result
 }
 
@@ -381,8 +385,60 @@ func HistoricalProjectionRows(model *types.FinancialModel, settings *types.Proje
 
 // RenderProjectionResult assembles the public result from unrounded rows and
 // final-form events. AdaptSimulationRun and the unified reader share it so
-// stored and computed responses agree bit-for-bit.
+// stored and computed responses agree bit-for-bit. The summary's
+// since-first-sync change falls back to a replay at the start-day close
+// cut when no captured baseline travels with the rows.
 func RenderProjectionResult(rows []types.ProjectionRow, events []types.TransactionEventWire, model types.FinancialModel, initialBalances map[string]float64, startDate types.IsoDate) *types.ProjectionResult {
+	cutInstant := int64(0)
+	if start, err := ParseIsoDate(string(startDate)); err == nil {
+		cutInstant = start.Add(24*time.Hour).Unix() - 1
+	}
+	return RenderProjectionResultWithFirstSync(rows, events, model, initialBalances, startDate, cutInstant, 0, nil)
+}
+
+// RenderProjectionResultWithFirstSync is RenderProjectionResult with the
+// preparation replay's captured first-sync baseline and the actual
+// history cut threaded in: when firstSyncBalances is present and its
+// instant is at or before cutInstant, the summary change uses that
+// capture at the actual cut instead of replaying history again. Without a
+// usable capture it replays at the passed cutInstant (strict: a first
+// sync after the cut reports no statistic, matching the current
+// position), never at an implied end-of-day cut.
+func RenderProjectionResultWithFirstSync(rows []types.ProjectionRow, events []types.TransactionEventWire, model types.FinancialModel, initialBalances map[string]float64, startDate types.IsoDate, cutInstant int64, firstSyncInstant int64, firstSyncBalances map[string]float64) *types.ProjectionResult {
+	currentNetWorth := roundCurrency(ComputeNetWorth(initialBalances, model.Accounts))
+	var change *types.NetWorthChangeSinceFirstSync
+	switch {
+	case firstSyncBalances != nil && firstSyncInstant > 0 && firstSyncInstant <= cutInstant:
+		// Threaded capture: the baseline recorded balances travelled with
+		// the preparation replay, and cutInstant is that replay's actual
+		// history cut, so the statistic matches the current position's.
+		baselineNetWorth := roundCurrency(ComputeNetWorth(firstSyncBalances, model.Accounts))
+		change = netWorthChangeFromBaseline(currentNetWorth, baselineNetWorth, firstSyncInstant)
+	case cutInstant > 0:
+		change = netWorthChangeSinceFirstSync(&model, currentNetWorth, cutInstant, types.EmptyModelOverrides())
+	}
+	return renderProjectionResult(rows, events, model, initialBalances, startDate, change)
+}
+
+// RenderProjectionResultWithStoredChange renders a stored result whose
+// since-first-sync statistic was computed and persisted at build time.
+// The stored statistic is served verbatim — never recomputed — so stored
+// reads pay no replay. A nil stored change means the build itself found
+// no bank-sync checkpoint at or before its cut.
+func RenderProjectionResultWithStoredChange(rows []types.ProjectionRow, events []types.TransactionEventWire, model types.FinancialModel, initialBalances map[string]float64, startDate types.IsoDate, stored *types.NetWorthChangeSinceFirstSync) *types.ProjectionResult {
+	var change *types.NetWorthChangeSinceFirstSync
+	if stored != nil {
+		copied := *stored
+		if stored.Fraction != nil {
+			fraction := *stored.Fraction
+			copied.Fraction = &fraction
+		}
+		change = &copied
+	}
+	return renderProjectionResult(rows, events, model, initialBalances, startDate, change)
+}
+
+func renderProjectionResult(rows []types.ProjectionRow, events []types.TransactionEventWire, model types.FinancialModel, initialBalances map[string]float64, startDate types.IsoDate, change *types.NetWorthChangeSinceFirstSync) *types.ProjectionResult {
 	accounts := model.Accounts
 	var latestHistoricalRow *types.ProjectionRow
 	var latestProjectedRow *types.ProjectionRow
@@ -444,6 +500,7 @@ func RenderProjectionResult(rows []types.ProjectionRow, events []types.Transacti
 	}
 	result.Milestones.ProjectionStartDate = startDate
 	result.Summary.CurrentNetWorth = roundCurrency(currentNetWorth)
+	result.Summary.ChangeSinceFirstSync = change
 	finalNetWorth := currentNetWorth
 	if latestProjectedRow != nil {
 		finalNetWorth = latestProjectedRow.NetWorth

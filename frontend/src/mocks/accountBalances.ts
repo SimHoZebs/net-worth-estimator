@@ -38,5 +38,6 @@ export function accountBalanceFixtureRow(account: Account): AccountBalanceRow {
 		...(account.recognizedBusinessKey
 			? { recognizedBusinessKey: account.recognizedBusinessKey }
 			: {}),
+		...(account.loanTerms ? { loanTerms: account.loanTerms } : {}),
 	};
 }

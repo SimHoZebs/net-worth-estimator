@@ -3,7 +3,7 @@ import type { SafeSpendingCash } from "@/api/generated/model/safeSpendingCash.ts
 import type { SafeSpendingDueItem } from "@/api/generated/model/safeSpendingDueItem.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { SegmentedBar, type BarSegment } from "@/components/SegmentedBar.tsx";
-import { exactMoney } from "@/domain/format.ts";
+import { money } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
 import { useSavedPurchases } from "@/state/savedState.ts";
 import { amountText } from "./amountText.ts";
@@ -121,8 +121,8 @@ export function SafeSpendingBreakdown({
 			<div data-testid="spare-cash-graph">
 				<SegmentedBar
 					caption={caption}
-					formatAmount={exactMoney}
-					ariaLabel={`${caption}. ${dueLabel} ${exactMoney(dueBefore)}. ${labels.spareCash} ${exactMoney(spare)}.`}
+					formatAmount={money}
+					ariaLabel={`${caption}. ${dueLabel} ${money(dueBefore)}. ${labels.spareCash} ${money(spare)}.`}
 					segments={segments}
 				/>
 			</div>

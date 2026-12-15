@@ -1,4 +1,4 @@
-import { exactMoney } from "@/domain/format.ts";
+import { money } from "@/domain/format.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 
 /** Shared money rendering for the safe spending card and its drawers. A
@@ -9,4 +9,4 @@ export const amountText = (
 ): string =>
 	value === null || value === undefined
 		? missingText
-		: exactMoney(value === 0 ? 0 : value);
+		: money(value === 0 ? 0 : value);

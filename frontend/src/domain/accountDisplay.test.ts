@@ -440,11 +440,13 @@ describe("visible accounts", () => {
 				id: "pay",
 				fromId: "checking",
 				toId: "i",
+				destinations: ["i"],
 				recognizedBusinessKey: "spotify",
 			} as Parameters<typeof toDisplayTransaction>[0],
 			displayIdMap(accounts),
 		);
 		expect(row.toId).toBe("p");
+		expect(row.destinations).toEqual(["p"]);
 		expect(row.recognizedBusinessKey).toBe("spotify");
 	});
 	it("locks grouped loan schedules as managed and leaves ordinary rows editable", () => {

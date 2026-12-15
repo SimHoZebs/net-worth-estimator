@@ -40,7 +40,7 @@ export function receiptMoney(value: number | null | undefined) {
 }
 
 /** Parse decimal cents without rounding a binary floating-point dollar value. */
-export function parseReceiptMoney(value: string): number | null {
+function parseReceiptMoney(value: string): number | null {
 	if (!value.trim()) return null;
 	if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim()))
 		throw new Error("Enter amounts with at most two decimal places.");

@@ -29,11 +29,7 @@ import {
 	TransactionTable,
 } from "../../components/activity/TransactionTable.tsx";
 import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
-import {
-	dateLabel,
-	exactMoney,
-	isoDateFromEpochSeconds,
-} from "@/domain/format.ts";
+import { dateLabel, money, isoDateFromEpochSeconds } from "@/domain/format.ts";
 import { notifyError, notifySuccess } from "../../state/notifications.ts";
 import { useGroupDetail } from "../../state/groups.ts";
 import { useSharedCardTotals } from "../../state/sharing.ts";
@@ -97,7 +93,7 @@ function SharedCardTotals({ groupId }: { groupId: string }) {
 						<strong>
 							{total.unavailable || total.total === null
 								? "Unavailable"
-								: exactMoney(total.total)}
+								: money(total.total)}
 						</strong>
 						<span className="text-sm text-muted-foreground">
 							{total.periodStart
@@ -184,7 +180,7 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 				{totals && (
 					<p className="mb-0 text-sm text-muted-foreground" role="status">
 						{totals.count} transaction{totals.count === 1 ? "" : "s"} ·{" "}
-						{exactMoney(totals.totalAmount)} shared
+						{money(totals.totalAmount)} shared
 						{totals.varyingCount > 0 &&
 							` · ${totals.varyingCount} calculated amount${totals.varyingCount === 1 ? "" : "s"} not summed`}
 						{totals.pendingCount > 0 && ` · ${totals.pendingCount} pending`}
@@ -314,7 +310,10 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 								return (
 									<SharedTransactionRow
 										key={key}
-										transaction={item.transaction}
+										transaction={{
+											...item.transaction,
+											fixedAmount: item.fixedAmount ?? null,
+										}}
 										subtitle={
 											<span>
 												Shared by {item.sourceDisplayName} ·{" "}

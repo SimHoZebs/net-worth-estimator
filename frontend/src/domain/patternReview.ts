@@ -1,6 +1,6 @@
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
 import type { Account, Transaction } from "./model.ts";
-import { dateLabel, exactMoney } from "./format.ts";
+import { dateLabel, money } from "./format.ts";
 import {
 	findingStateLabel,
 	groupPaymentPatterns,
@@ -62,12 +62,12 @@ export interface PatternReviewSummary {
 }
 
 /** Payment purposes and repetition share one review queue per stream. */
-export function isPatternReviewFinding(finding: AnalysisFinding): boolean {
+function isPatternReviewFinding(finding: AnalysisFinding): boolean {
 	return !!finding.pattern || finding.kind === "recurring";
 }
 
 /** Tab assignment is answers-only: any confirmed review saves the row. */
-export function reviewTabFor(findings: AnalysisFinding[]): PatternReviewTab {
+function reviewTabFor(findings: AnalysisFinding[]): PatternReviewTab {
 	if (findings.some((finding) => finding.review?.decision === "confirmed"))
 		return "saved";
 	if (
@@ -143,7 +143,7 @@ export function reviewTitle(
 }
 
 /** The finding whose purpose the row shows: first payment anchor. */
-export function purposeAnchor(row: PatternReviewRow): AnalysisFinding | null {
+function purposeAnchor(row: PatternReviewRow): AnalysisFinding | null {
 	return row.payments[0]?.anchor ?? null;
 }
 
@@ -155,7 +155,7 @@ export function reviewPurposeLabel(finding: AnalysisFinding): string {
 }
 
 /** Finding states that cannot be inferred from the active tab. */
-export const PATTERN_REVIEW_STATE_BADGES = new Set([
+const PATTERN_REVIEW_STATE_BADGES = new Set([
 	"Withdrawn",
 	"Awaiting analysis",
 	"Review pending",
@@ -206,7 +206,7 @@ function accountIdsFor(
 }
 
 /** Account name for the member stream, preferring the stream's own account. */
-export function reviewAccountName(
+function reviewAccountName(
 	row: PatternReviewRow,
 	members: Transaction[],
 	context: PatternReviewContext,
@@ -276,9 +276,9 @@ function parseAmount(value: string | null | undefined): number | null {
 }
 
 /** Signed exact money like transaction rows; zero carries no sign. */
-export function signedAmount(amount: number, inflow: boolean): string {
-	if (amount === 0) return exactMoney(0);
-	return `${inflow ? "+" : "−"}${exactMoney(Math.abs(amount))}`;
+function signedAmount(amount: number, inflow: boolean): string {
+	if (amount === 0) return money(0);
+	return `${inflow ? "+" : "−"}${money(Math.abs(amount))}`;
 }
 
 /** Members vary more than ~5% from typical: show the observed range. */
@@ -292,7 +292,7 @@ function amountNote(typical: number, members: number[]): string {
 		min < typical * (1 - AMOUNT_VARIATION) ||
 		max > typical * (1 + AMOUNT_VARIATION);
 	if (!varied) return "typical";
-	return `${exactMoney(min)}–${exactMoney(max)}`;
+	return `${money(min)}–${money(max)}`;
 }
 
 /**

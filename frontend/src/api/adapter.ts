@@ -100,6 +100,7 @@ export function balanceRowToDisplay(row: AccountBalanceRow): Account {
 		...(row.recognizedBusinessKey
 			? { recognizedBusinessKey: row.recognizedBusinessKey }
 			: {}),
+		...(row.loanTerms ? { loanTerms: row.loanTerms } : {}),
 	};
 }
 

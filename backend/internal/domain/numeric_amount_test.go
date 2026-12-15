@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 func TestParseNumericAmountPreservesAndNormalizesLiterals(t *testing.T) {
@@ -38,6 +39,64 @@ func TestParseNumericAmountPreservesAndNormalizesLiterals(t *testing.T) {
 				t.Fatalf("evaluated = %v, err %v, want %v", evaluated, err, tc.value)
 			}
 		})
+	}
+}
+
+func TestFixedAmountSharedRule(t *testing.T) {
+	expression := func(config map[string]any, inputs map[string]types.AmountInputBinding) types.TransactionAmountResolution {
+		return types.TransactionAmountResolution{Resolver: "expression", Config: config, Inputs: inputs}
+	}
+	literalInput := map[string]types.AmountInputBinding{
+		"base": {Source: types.AmountInputSourceLiteral, Value: 500},
+	}
+	providerInput := map[string]types.AmountInputBinding{
+		"growth": {Source: types.AmountInputSourceProvider, Provider: "growth-factor", Arguments: map[string]any{"annualGrowthRate": 0.03}},
+	}
+	for _, tc := range []struct {
+		name   string
+		amount types.TransactionAmountResolution
+		value  float64
+		fixed  bool
+	}{
+		{"numeric expression", expression(map[string]any{"expression": "10.5"}, nil), 10.5, true},
+		{"leading plus", expression(map[string]any{"expression": "+42"}, nil), 42, true},
+		{"leading dot", expression(map[string]any{"expression": ".5"}, nil), 0.5, true},
+		{"padded expression", expression(map[string]any{"expression": "  42 "}, nil), 42, true},
+		{"expression with identifier", expression(map[string]any{"expression": "balance * 2"}, nil), 0, false},
+		{"bound literal input", expression(map[string]any{"expression": "500"}, literalInput), 0, false},
+		{"bound provider input", expression(map[string]any{"expression": "(500) * growth"}, providerInput), 0, false},
+		{"value config", expression(map[string]any{"value": 7.25}, nil), 0, false},
+		{"amount config", expression(map[string]any{"amount": 3.0}, nil), 0, false},
+		{"formula with value fallback", expression(map[string]any{"expression": "balance * 2", "value": 7.25}, nil), 0, false},
+		{"non-string expression", expression(map[string]any{"expression": 42}, nil), 0, false},
+		{"nonfinite expression", expression(map[string]any{"expression": "1e999"}, nil), 0, false},
+		{"other resolver", types.TransactionAmountResolution{Resolver: "progressive-bracket", Config: map[string]any{"expression": "42"}, Inputs: nil}, 0, false},
+		{"no config", expression(nil, nil), 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			value, fixed := domain.FixedAmount(tc.amount)
+			if fixed != tc.fixed || (fixed && value != tc.value) {
+				t.Fatalf("FixedAmount = (%v, %v), want (%v, %v)", value, fixed, tc.value, tc.fixed)
+			}
+		})
+	}
+}
+
+func TestAnnualIncreasePercentReadsGrowthBinding(t *testing.T) {
+	growth := types.TransactionAmountResolution{Inputs: map[string]types.AmountInputBinding{
+		"growth": {Source: types.AmountInputSourceProvider, Provider: "growth-factor", Arguments: map[string]any{"annualGrowthRate": 0.03}},
+	}}
+	if got := domain.AnnualIncreasePercent(growth); math.Abs(got-3) > 1e-9 {
+		t.Fatalf("AnnualIncreasePercent = %v, want 3", got)
+	}
+	if got := domain.AnnualIncreasePercent(types.TransactionAmountResolution{}); got != 0 {
+		t.Fatalf("empty descriptor percent = %v, want 0", got)
+	}
+	otherName := types.TransactionAmountResolution{Inputs: map[string]types.AmountInputBinding{
+		"growth2": {Source: types.AmountInputSourceProvider, Provider: "growth-factor", Arguments: map[string]any{"annualGrowthRate": 0.03}},
+	}}
+	if got := domain.AnnualIncreasePercent(otherName); got != 0 {
+		t.Fatalf("differently named binding percent = %v, want 0", got)
 	}
 }
 

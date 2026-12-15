@@ -7,9 +7,8 @@ import {
 import type { EditorTarget } from "../../domain/accountEdits.ts";
 import {
 	dateLabel,
-	exactMoney,
-	isoDateFromEpochSeconds,
 	money,
+	isoDateFromEpochSeconds,
 } from "../../domain/format.ts";
 import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
@@ -59,11 +58,11 @@ export function LoanDetails({
 									{c.role === "interest" ? "Accrued interest" : c.role}
 								</ItemTitle>
 								<p className="m-0 mt-1 text-xl font-medium tabular-nums">
-									{exactMoney(Math.abs(c.balance))}
+									{money(Math.abs(c.balance))}
 								</p>
 								{c.observedAt !== null && c.observedBalance !== null && (
 									<p className="m-0 mt-1 text-xs text-muted-foreground">
-										Recorded {exactMoney(Math.abs(c.observedBalance))} on{" "}
+										Recorded {money(Math.abs(c.observedBalance))} on{" "}
 										{dateLabel(isoDateFromEpochSeconds(c.observedAt), true)}
 									</p>
 								)}

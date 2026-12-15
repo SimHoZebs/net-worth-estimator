@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	AMOUNT_RECIPES,
+	amountRecipe,
 	FALLBACK_TEMPLATES,
 	plainLanguageForAmount,
 } from "./amountCatalog.ts";
@@ -13,9 +13,7 @@ import {
 describe("amount catalog", () => {
 	it("uses the one versioned catalog for all eleven built-in recipes", () => {
 		expect(
-			AMOUNT_RECIPES.find((recipe) => recipe.id === "federal-tax")?.fields.map(
-				(field) => field.key,
-			),
+			amountRecipe("federal-tax")?.fields.map((field) => field.key),
 		).toContain("brackets");
 	});
 

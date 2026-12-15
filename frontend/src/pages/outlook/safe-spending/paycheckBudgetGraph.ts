@@ -2,7 +2,7 @@ import type {
 	TexturePattern,
 	TextureTone,
 } from "@/components/texture/texture.ts";
-import { exactMoney, moneyCents } from "@/domain/format.ts";
+import { money, moneyCents } from "@/domain/format.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 
 export interface PaycheckBudgetSegment {
@@ -256,7 +256,7 @@ export function buildPaycheckBudgetGraph({
 			...(uncovered > 0
 				? {
 						legendAmount: obligation.cents / 100,
-						legendDetail: `${exactMoney(uncovered / 100)} ${labels.notCovered}`,
+						legendDetail: `${money(uncovered / 100)} ${labels.notCovered}`,
 					}
 				: {}),
 		};

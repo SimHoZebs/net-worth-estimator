@@ -26,7 +26,7 @@ import type { AccountBalanceRow } from "@/api/generated/model/accountBalanceRow.
 import type { Checkpoint } from "@/api/generated/model/checkpoint.ts";
 import type { ListCheckpointsParams } from "@/api/generated/model/listCheckpointsParams.ts";
 import type { PaymentTerms } from "@/api/generated/model/paymentTerms.ts";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { ScheduleRow } from "@/api/generated/model/scheduleRow.ts";
 import type { TransactionRow } from "@/api/generated/model/transactionRow.ts";
 import type { AmountPreset as GeneratedAmountPreset } from "@/api/generated/model/amountPreset.ts";
 import type { PlannedPurchase as GeneratedPlannedPurchase } from "@/api/generated/model/plannedPurchase.ts";
@@ -257,7 +257,7 @@ export interface TransactionList {
 }
 
 export interface ScheduleList {
-	schedules: Schedule[];
+	schedules: ScheduleRow[];
 	revision: string | null;
 }
 

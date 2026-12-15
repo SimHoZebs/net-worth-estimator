@@ -2,11 +2,16 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import {
-	defaultActivityFilters,
-	type ActivityFilters,
-} from "../../domain/accountActivity.ts";
+import type { ActivityFilters } from "../../domain/accountActivity.ts";
 import { TransactionFilters } from "./TransactionFilters.tsx";
+
+const defaultActivityFilters: ActivityFilters = {
+	query: "",
+	source: "all",
+	direction: "all",
+	period: "all",
+	order: "newest",
+};
 
 function Filters({
 	recordedCount,

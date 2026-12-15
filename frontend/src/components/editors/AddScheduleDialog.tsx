@@ -150,8 +150,6 @@ export function AddScheduleDialog({
 	const amountGuidance = validateScheduleAmountDraft({
 		templateId: amountTemplateId,
 		fields: amountFields,
-		accounts: savedAccounts,
-		schedules: schedules.data?.schedules ?? [],
 	});
 	const termsGuidance = validateScheduleTerms(termsFor());
 	const guidance = dirty ? (amountGuidance ?? termsGuidance) : null;

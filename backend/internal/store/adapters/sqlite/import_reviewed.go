@@ -26,7 +26,7 @@ func (s *sqliteStore) ImportReviewedModel(current, next *types.FinancialModel) e
 		return fmt.Errorf("reviewed import begin: %w", err)
 	}
 	defer tx.Rollback()
-	target := &reviewedImportTarget{tx: tx}
+	target := &reviewedImportTarget{tx: tx, claimed: claimedComponents(next)}
 	if current != nil {
 		err = store.ApplyImportPlan(target, current, next)
 	} else {
@@ -47,12 +47,37 @@ func (s *sqliteStore) ImportReviewedModel(current, next *types.FinancialModel) e
 	return nil
 }
 
+// claimedComponents is the set of account IDs a grouped display in the
+// candidate model lists as components, mirroring replaceModel. Computed
+// from the candidate up front so component handling does not depend on
+// account write order within the import (for example converting an
+// existing account into a grouped principal whose interest account is
+// written first).
+func claimedComponents(model *types.FinancialModel) map[string]bool {
+	claimed := map[string]bool{}
+	if model == nil {
+		return claimed
+	}
+	for _, account := range model.Accounts {
+		if account.Display != nil && len(account.Display.Components) == 2 {
+			for _, c := range account.Display.Components {
+				claimed[c.AccountID] = true
+			}
+		}
+	}
+	return claimed
+}
+
 // reviewedImportTarget binds store.ModelImportTarget to one open
 // transaction. Its methods mirror the public row writers' validation
 // and ID generation but never open a transaction and never mark the
 // projection dirty per row; the import transaction bumps dirty once.
+// claimed holds the candidate model's grouped-display components: they
+// carry no display row of their own, so neither create nor update may
+// synthesize a passthrough display for them.
 type reviewedImportTarget struct {
-	tx *userTx
+	tx      *userTx
+	claimed map[string]bool
 }
 
 var _ store.ModelImportTarget = (*reviewedImportTarget)(nil)
@@ -75,6 +100,18 @@ func (t *reviewedImportTarget) DeleteEvaluation(instanceID string) error {
 
 func (t *reviewedImportTarget) UpdateAccount(account types.Account) (types.Account, error) {
 	account.DisplayBasis = types.NormalizeDisplayBasis(account.DisplayBasis)
+	if account.Display == nil && t.claimed[account.ID] {
+		// A claimed component carries no display row of its own. Update
+		// the row and delete any stale display (for example a passthrough
+		// synthesized by an older import) instead of synthesizing one.
+		if err := updateAccountTx(t.tx, &account); err != nil {
+			return types.Account{}, err
+		}
+		if err := saveAccountDisplay(t.tx, account); err != nil {
+			return types.Account{}, err
+		}
+		return account, nil
+	}
 	if err := updateAccountWithDisplayTx(t.tx, account); err != nil {
 		return types.Account{}, err
 	}
@@ -93,11 +130,19 @@ func (t *reviewedImportTarget) CreateAccount(account types.Account) (types.Accou
 		account.ID = id
 	}
 	account.DisplayBasis = types.NormalizeDisplayBasis(account.DisplayBasis)
-	if account.Display == nil {
+	claimed := account.Display == nil && t.claimed[account.ID]
+	if account.Display == nil && !claimed {
 		account.Display = types.PassthroughDisplay(account.ID, account.Name)
 	}
 	if err := createAccountTx(t.tx, account); err != nil {
 		return types.Account{}, err
+	}
+	if claimed {
+		// createAccountTx synthesizes a passthrough display for a nil
+		// display; a claimed component must store no display row.
+		if err := saveAccountDisplay(t.tx, types.Account{ID: account.ID}); err != nil {
+			return types.Account{}, err
+		}
 	}
 	return account, nil
 }

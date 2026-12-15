@@ -46,7 +46,7 @@ const DefaultProjectionTrialCount = 400
 func UnifiedProjectionDefaults() ProjectionState {
 	return ProjectionState{
 		CalendarTimezone: "UTC",
-		EngineVersion:    "v3",
+		EngineVersion:    "v4",
 		TrialCount:       DefaultProjectionTrialCount,
 	}
 }

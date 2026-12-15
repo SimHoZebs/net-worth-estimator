@@ -1,5 +1,4 @@
-import type { Schedule } from "@/api/generated/model/schedule.ts";
-import { literalAmountOf } from "./transactionRows.ts";
+import type { ScheduleRow } from "@/api/generated/model/scheduleRow.ts";
 
 export interface BillCandidate {
 	id: string;
@@ -11,7 +10,7 @@ export interface BillCandidate {
  * schedules, plus any explicitly stored bill id so a now-ineligible choice
  * stays visible for removal. Eligibility itself is server-owned. */
 export function billCandidates(
-	schedules: readonly Schedule[],
+	schedules: readonly ScheduleRow[],
 	candidateIds: readonly string[],
 	storedIds: readonly string[] | null = null,
 ): BillCandidate[] {
@@ -21,6 +20,6 @@ export function billCandidates(
 		.map((schedule) => ({
 			id: schedule.id,
 			name: schedule.name || schedule.id,
-			amount: literalAmountOf(schedule.amount),
+			amount: schedule.fixedAmount ?? null,
 		}));
 }

@@ -7,7 +7,8 @@ package types
 // as credits, null when any contributing amount is unknown. The Activity
 // field carries the server-selected Safe Spending Details rows for the
 // received period (the summary window), so Details rendering shares one
-// selection owner with this review.
+// selection owner with this review. AnchoredActivity carries the same
+// server-selected rows for the anchored period's counting transactions.
 type SpendingReview struct {
 	Revision   string `json:"revision"`
 	Anchor     string `json:"anchor" doc:"Period anchor date in YYYY-MM-DD form; defaults to cashAsOf"`
@@ -44,6 +45,12 @@ type SpendingReview struct {
 	// Activity is the server-selected recorded activity for the received
 	// period (the Safe Spending summary window), independent of the anchor.
 	Activity SpendingActivity `json:"activity" doc:"Server-selected recorded activity for the received period"`
+	// AnchoredActivity carries one server-selected activity row for every
+	// counting transaction in the anchored period, so drill-downs render
+	// the server's direction, flow, counterparty route, and signed
+	// spending amount in past periods too, including confirmed-transfer
+	// treatment the saved row alone cannot show.
+	AnchoredActivity []SpendingActivityRow `json:"anchoredActivity" doc:"Server-selected activity rows for the anchored period's counting transactions"`
 }
 
 // SpendingGroup is one category group's anchored-period figures. Typical

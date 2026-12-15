@@ -12,6 +12,9 @@ import "github.com/danielgtaylor/huma/v2"
 // ReachedDatePathResult is the deterministic result shape shared by every
 // evaluation whose outcome is the first date a measure crossed a target.
 type ReachedDatePathResult struct {
+	// AlreadyMet is true when the target was already reached on the first
+	// projected row, decided in the same scan that found the reached date.
+	AlreadyMet       bool    `json:"alreadyMet" doc:"True when the target was already reached on the first projected row"`
 	FirstReachedDate *string `json:"firstReachedDate"`
 	Reached          bool    `json:"reached"`
 }

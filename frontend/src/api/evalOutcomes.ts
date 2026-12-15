@@ -20,10 +20,6 @@ export interface EvaluationOutcomeContext {
 	currentNetWorth: number;
 	accountBalances: Map<string, ProjectionAccountSummary>;
 	projectionStartDate: string;
-	/** First non-historical timeline date. The backend scans only projected
-	 * rows for a reached date, so already-met compares against this date,
-	 * not the projection start (which may be a historical row). */
-	firstProjectedDate: string;
 	transactions: TransactionResult[];
 	model: {
 		accounts?: { id: string; name: string }[];
@@ -97,7 +93,7 @@ function reachedDateDisplay(
 		status,
 		firstDate,
 		reached: deterministic?.reached ?? false,
-		alreadyMet: firstDate !== null && firstDate === context.firstProjectedDate,
+		alreadyMet: deterministic?.alreadyMet ?? false,
 		current,
 		outcomeDate: firstDate,
 		outcomeText: statusLabel(status),

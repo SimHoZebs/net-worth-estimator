@@ -365,30 +365,30 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		await expectNoSchedulePost(
 			"Blank fixed",
 			"Checking",
-			"Enter amount (usd).",
+			"Enter dollars each time.",
 		);
 	});
 
-	it("warns on a negative fixed amount but still submits for the server to decide", async () => {
+	it("submits a negative fixed amount for the server to decide", async () => {
 		renderScheduleEditor();
 		const user = userEvent.setup();
 		await user.clear(screen.getByLabelText("Dollars each time"));
 		await user.type(screen.getByLabelText("Dollars each time"), "-1");
-		expect(screen.getByRole("note").textContent).toContain(
-			"Review amount (usd).",
+		expect(screen.queryByRole("note")?.textContent ?? "").not.toContain(
+			"Review dollars each time.",
 		);
 		const body = await submitSchedule("Negative fixed", "Checking");
 		expect(body.amount).toMatchObject({ config: { expression: "-1" } });
 	});
 
-	it("warns on a negative account percentage but still submits", async () => {
+	it("submits a negative account percentage for the server to decide", async () => {
 		renderScheduleEditor();
 		await selectOption("What kind of amount?", "Percent of account");
 		await selectOption("Account", "Brokerage");
 		const user = userEvent.setup();
 		await user.clear(screen.getByLabelText("Percent (0.04 = 4%)"));
 		await user.type(screen.getByLabelText("Percent (0.04 = 4%)"), "-0.01");
-		expect(screen.getByRole("note").textContent).toContain(
+		expect(screen.queryByRole("note")?.textContent ?? "").not.toContain(
 			"Review percent (0.04 = 4%).",
 		);
 		const body = await submitSchedule("Negative percentage", "Checking");
@@ -397,7 +397,7 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		});
 	});
 
-	it("warns on a negative Wobble but still submits", async () => {
+	it("submits a negative Wobble for the server to decide", async () => {
 		renderScheduleEditor();
 		await selectOption("What kind of amount?", "Investment growth");
 		await selectOption("Balance to grow", "Brokerage");
@@ -407,7 +407,7 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 			screen.getByLabelText("Wobble (0 = exact, 0.12 = bumpy)"),
 			"-0.01",
 		);
-		expect(screen.getByRole("note").textContent).toContain(
+		expect(screen.queryByRole("note")?.textContent ?? "").not.toContain(
 			"Review wobble (0 = exact, 0.12 = bumpy).",
 		);
 		const body = await submitSchedule("Invalid growth", "Brokerage");
@@ -423,7 +423,7 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		const user = userEvent.setup();
 		await user.clear(screen.getByLabelText("Yearly rate (0.07 = 7%)"));
 		await user.type(screen.getByLabelText("Yearly rate (0.07 = 7%)"), "1.5");
-		expect(screen.getByRole("note").textContent).not.toContain(
+		expect(screen.queryByRole("note")?.textContent ?? "").not.toContain(
 			"Review yearly rate",
 		);
 		const body = await submitSchedule("Steep growth", "Brokerage");

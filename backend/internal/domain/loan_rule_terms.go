@@ -3,14 +3,11 @@ package domain
 import (
 	"fmt"
 	"math"
-	"regexp"
 	"strings"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-var loanPaymentLiteral = regexp.MustCompile(`(?i)^-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$`)
 
 // LoanRuleTerms accepts exactly the periodic simple-interest and fixed-payment
 // rules the loan form can represent. Unknown formulas never become zero.
@@ -48,15 +45,11 @@ func LoanRuleTerms(principalID string, charge, payment types.Schedule) (annualRa
 	if !ok || principalInput == "" || rateInput == "" || strings.Join(strings.Fields(expression), "") != "abs("+principalInput+")*"+rateInput {
 		return 0, 0, "", unsupported
 	}
-	literal, ok := payment.Amount.Config["expression"].(string)
-	if !ok || !loanPaymentLiteral.MatchString(strings.TrimSpace(literal)) {
+	value, fixed := FixedAmount(payment.Amount)
+	if !fixed {
 		return 0, 0, "", unsupported
 	}
-	parsed, err := ParseNumericAmount(literal)
-	if err != nil {
-		return 0, 0, "", unsupported
-	}
-	paymentAmount = parsed.Value
+	paymentAmount = value
 	// The payment must be an exact number of cents under the shared rule;
 	// out-of-domain magnitudes reject here (bounds above), never zero out.
 	paymentCents, centsOK := money.Cents(paymentAmount)
@@ -64,4 +57,31 @@ func LoanRuleTerms(principalID string, charge, payment types.Schedule) (annualRa
 		return 0, 0, "", unsupported
 	}
 	return annualRate, paymentAmount, rateInput, nil
+}
+
+// ServedLoanTermsFor reads the loan editor's terms from the stored charge
+// and payment rules through LoanRuleTerms and FrequencyFromRecurrence.
+// Rules the loan form cannot represent report nil; recurrences it cannot
+// express keep their terms but omit that frequency.
+func ServedLoanTermsFor(principalID string, charge, payment types.Schedule) *types.ServedLoanTerms {
+	annualRate, paymentAmount, _, err := LoanRuleTerms(principalID, charge, payment)
+	if err != nil {
+		return nil
+	}
+	terms := &types.ServedLoanTerms{
+		AnnualRate:        annualRate,
+		Payment:           paymentAmount,
+		InterestStartDate: charge.StartDate,
+		PaymentStartDate:  payment.StartDate,
+	}
+	if frequency, ok := FrequencyFromRecurrence(charge.Recurrence); ok {
+		terms.InterestFrequency = &frequency
+	}
+	if frequency, ok := FrequencyFromRecurrence(payment.Recurrence); ok {
+		terms.PaymentFrequency = &frequency
+	}
+	if payment.SourceAccountID != nil {
+		terms.FundingAccountID = *payment.SourceAccountID
+	}
+	return terms
 }

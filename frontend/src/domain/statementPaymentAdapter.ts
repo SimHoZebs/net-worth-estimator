@@ -16,7 +16,7 @@ export type KnownBalanceRead = Omit<StatementAllocationRead, "statement"> & {
 };
 
 /** Statements with an unknown billed amount are never payment targets. */
-export function hasKnownBalance(
+function hasKnownBalance(
 	read: StatementAllocationRead,
 ): read is KnownBalanceRead {
 	return read.statement.balance !== null;
@@ -48,7 +48,7 @@ export function toDerivedCardStatement(
 	};
 }
 
-export function statementLabel(statement: DerivedStatement): string {
+function statementLabel(statement: DerivedStatement): string {
 	return `${dateLabel(statement.closingDate, true)} statement`;
 }
 

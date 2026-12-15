@@ -125,7 +125,7 @@ export interface AmountRecipe {
  * backend seeder. Editing copy, descriptors, or fields happens in
  * amountRecipes.v1.json; scripts/refresh-amount-recipes syncs the Go copy.
  */
-export const AMOUNT_RECIPES = catalog.recipes as unknown as AmountRecipe[];
+const AMOUNT_RECIPES = catalog.recipes as unknown as AmountRecipe[];
 
 export function amountRecipe(id: string): AmountRecipe | undefined {
 	return AMOUNT_RECIPES.find((recipe) => recipe.id === id);
@@ -205,21 +205,21 @@ export const FALLBACK_TEMPLATES: AmountTemplate[] = AMOUNT_RECIPES.map(
 	}),
 );
 
+/**
+ * Plain-language summary of an amount. The fixed figure comes from the
+ * served fixed-amount rule (or, in the builder, the typed fixed field),
+ * never from re-parsing the stored descriptor's expression.
+ */
 export function plainLanguageForAmount(
 	amount: TransactionAmountResolution | null | undefined,
+	fixedAmount?: number | null,
 ): string {
 	if (!amount) return "No amount set.";
 	if (amount.resolver === "progressive-bracket") {
 		return "Tax owed: progressive brackets on gross pay minus the pre-tax slice and deduction.";
 	}
-	const expression =
-		(amount.config as Record<string, unknown> | null)?.expression ?? "";
-	if (typeof expression !== "string" || !expression.trim()) {
-		return "Calculated from the values you pick below.";
-	}
-	const trimmed = expression.trim();
-	if (/^-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(trimmed)) {
-		return `Fixed amount of $${trimmed} every time.`;
+	if (fixedAmount != null && Number.isFinite(fixedAmount)) {
+		return `Fixed amount of $${fixedAmount} every time.`;
 	}
 	return "Calculated from the values you pick below.";
 }

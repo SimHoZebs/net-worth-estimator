@@ -122,6 +122,10 @@ type ProjectionResult struct {
 	Summary struct {
 		CurrentNetWorth float64 `json:"currentNetWorth"`
 		FinalNetWorth   float64 `json:"finalNetWorth"`
+		// ChangeSinceFirstSync matches the current-position statistic at
+		// the projection start cut; absent when no bank-sync checkpoint
+		// exists at or before it.
+		ChangeSinceFirstSync *NetWorthChangeSinceFirstSync `json:"changeSinceFirstSync,omitempty" doc:"Net worth change since the first bank-sync checkpoint instant; absent when none exists at or before the projection start"`
 	} `json:"summary"`
 	Evaluations       EvaluationResultTables `json:"evaluations"`
 	TransactionEvents []TransactionEventWire `json:"transactionEvents,omitempty"`
@@ -143,6 +147,11 @@ type ProjectionPath struct {
 	// continuation never repeats occurrences already applied. Never
 	// serialized: it is an execution guard, not result data.
 	HistoryCutInstant int64 `json:"-"`
+	// FirstSyncCapture carries the recorded balances at the first
+	// bank-sync checkpoint instant from the preparation replay, for the
+	// summary statistic. Never serialized: execution state, not result data.
+	FirstSyncInstant  int64              `json:"-"`
+	FirstSyncBalances map[string]float64 `json:"-"`
 }
 
 // EvaluationTimeline is the data deterministic evaluation readers consume:

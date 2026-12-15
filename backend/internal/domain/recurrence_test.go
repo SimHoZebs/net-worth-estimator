@@ -402,6 +402,36 @@ func TestRecurrenceDivisorValues(t *testing.T) {
 	}
 }
 
+func TestFrequencyFromRecurrenceRoundTripsLoanFrequencies(t *testing.T) {
+	for frequency, want := range map[types.Frequency]types.Frequency{
+		types.FrequencyDaily:     types.FrequencyDaily,
+		types.FrequencyWeekly:    types.FrequencyWeekly,
+		types.FrequencyMonthly:   types.FrequencyMonthly,
+		types.FrequencyQuarterly: types.FrequencyQuarterly,
+		types.FrequencyAnnual:    types.FrequencyAnnual,
+	} {
+		recurrence := recurrenceFromFrequency(frequency, "2026-01-05")
+		got, ok := FrequencyFromRecurrence(recurrence)
+		if !ok || got != want {
+			t.Fatalf("frequency %s -> recurrence %+v -> %s, %v; want %s, true", frequency, recurrence, got, ok, want)
+		}
+	}
+	for _, recurrence := range []types.Recurrence{
+		{Unit: types.RecurrenceWeek, Interval: 2, Weekdays: []int{1}},
+		{Unit: types.RecurrenceMonth, Interval: 2, MonthlyMode: types.RecurrenceMonthlyByDate},
+		{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByNthWeekday},
+		{Unit: types.RecurrenceMonth, Interval: 1},
+		{Unit: types.RecurrenceWeek, Interval: 1, Weekdays: []int{1, 3}},
+		{Unit: types.RecurrenceWeek, Interval: 1},
+		{Unit: types.RecurrenceDay, Interval: 2},
+		{Unit: types.RecurrenceYear, Interval: 2},
+	} {
+		if got, ok := FrequencyFromRecurrence(recurrence); ok {
+			t.Fatalf("recurrence %+v must not express as frequency %s", recurrence, got)
+		}
+	}
+}
+
 func TestInvalidRuleRecurrenceExpandsToNothing(t *testing.T) {
 	rule := types.Schedule{
 		ID: "bad", Name: "Bad", Recurrence: types.Recurrence{Unit: types.RecurrenceUnit("fortnightly"), Interval: 1},

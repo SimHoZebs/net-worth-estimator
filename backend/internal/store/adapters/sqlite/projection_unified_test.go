@@ -47,7 +47,7 @@ func TestInitializeProjectionStateFreezesOnce(t *testing.T) {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			if _, err := s.InitializeProjectionState("2026-01-01", "2027-01-01", "scope", "v3"); err != nil {
+			if _, err := s.InitializeProjectionState("2026-01-01", "2027-01-01", "scope", "v4"); err != nil {
 				errs <- err
 			}
 		}()
@@ -399,21 +399,21 @@ func TestInitializeProjectionStateEngineVersionBinding(t *testing.T) {
 // version must not break the engine_version comparison or the user scope.
 func TestInitializeProjectionStateEngineVersionUserIDCollision(t *testing.T) {
 	d := openSharedTestDatabase(t)
-	// Engine version defaults to "v3"; name the user "v3".
-	s := privateTestPlan(t, d, "v3")
+	// Engine version defaults to "v4"; name the user "v4".
+	s := privateTestPlan(t, d, "v4")
 
 	before, err := s.GetProjectionState()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if before.EngineVersion != "v3" {
+	if before.EngineVersion != "v4" {
 		t.Fatalf("unexpected engine version %q", before.EngineVersion)
 	}
-	updated, err := s.InitializeProjectionState("", "", "", "v4")
+	updated, err := s.InitializeProjectionState("", "", "", "v5")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.EngineVersion != "v4" || updated.Revision != before.Revision+1 || !updated.Dirty {
+	if updated.EngineVersion != "v5" || updated.Revision != before.Revision+1 || !updated.Dirty {
 		t.Fatalf("user ID equal to engine version broke binding: %+v", updated)
 	}
 }

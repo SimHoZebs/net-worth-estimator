@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { ScheduleRow } from "@/api/generated/model/scheduleRow.ts";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
 import type { Account } from "@/domain/model.ts";
 import type { SafeSpendingSettingsUpdate } from "@/state/useSafeSpendingSettings.ts";
@@ -109,7 +109,7 @@ export function useSafeSpendingDraft({
 	settings: SafeSpendingSettings;
 	updateSettings: SafeSpendingSettingsUpdate;
 	accounts: Account[];
-	schedules: Schedule[];
+	schedules: ScheduleRow[];
 	automatic: SafeSpendingAutomatic;
 }) {
 	const [state, setState] = useState<DraftState>(() => ({

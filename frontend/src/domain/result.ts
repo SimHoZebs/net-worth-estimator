@@ -81,6 +81,14 @@ export interface EvaluationDisplay {
 export interface Projection {
 	points: Point[];
 	currentNetWorth: number;
+	/** Server-owned change since the first bank sync at the projection
+	 * start cut; absent when no such checkpoint exists. */
+	changeSinceFirstSync?: {
+		date: string;
+		amount: number;
+		fraction: number | null;
+		baselineNetWorth: number;
+	} | null;
 	transactions: TransactionResult[];
 	firstFailure: TransactionResult | null;
 	evaluations: EvaluationDisplay[];

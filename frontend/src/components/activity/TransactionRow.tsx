@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import type { AccountTransaction } from "../../domain/accountActivity.ts";
 import { externalCounterpartyName } from "../../domain/accountActivity.ts";
-import { dateLabel, exactMoney } from "../../domain/format.ts";
+import { dateLabel, money } from "../../domain/format.ts";
 import type { Transaction } from "../../domain/model.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -84,7 +84,7 @@ export function TransactionRow({
 	// numbers carry the spending sign, as the category row does:
 	// spending reads unsigned, a refund reads negative throughout.
 	const signedMoney = (value: number) =>
-		value < 0 ? `−${exactMoney(-value)}` : exactMoney(value);
+		value < 0 ? `−${money(-value)}` : money(value);
 	const partialAmount =
 		typeof transaction.allocatedAmount === "number"
 			? `${signedMoney(transaction.allocatedAmount)} of ${signedMoney(
@@ -157,15 +157,15 @@ export function TransactionRow({
 					>
 						{partialAmount ??
 							(transaction.amount === 0
-								? exactMoney(0)
-								: `${transaction.direction === "in" ? "+" : "−"}${exactMoney(transaction.amount)}`)}
+								? money(0)
+								: `${transaction.direction === "in" ? "+" : "−"}${money(transaction.amount)}`)}
 					</strong>
 					{transaction.pending ? (
 						<Badge variant="secondary">Pending</Badge>
 					) : null}
 					{transaction.shortfall > 0.01 && (
 						<small className="block text-xs text-warning-text">
-							{exactMoney(transaction.requested)} planned
+							{money(transaction.requested)} planned
 						</small>
 					)}
 					{onRemove && (

@@ -36,10 +36,15 @@ func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountI
 	// Cent comparison, as in the net-worth threshold: the verdict agrees
 	// with the displayed (cent-rounded) snapshot balances.
 	roundedTarget := roundCurrency(target)
+	firstProjectedDate := (*string)(nil)
 	for index := range timeline.Rows {
 		row := &timeline.Rows[index]
 		if row.IsHistorical {
 			continue
+		}
+		date := row.Date
+		if firstProjectedDate == nil {
+			firstProjectedDate = &date
 		}
 		var balance float64
 		var ok bool
@@ -52,11 +57,12 @@ func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountI
 		if !ok || roundCurrency(balance) < roundedTarget {
 			continue
 		}
-		date := row.Date
-		firstReachedDate = &date
+		reachedDate := row.Date
+		firstReachedDate = &reachedDate
 		break
 	}
 	return ReachedDatePathResult{
+		AlreadyMet:       firstReachedDate != nil && firstProjectedDate != nil && *firstReachedDate == *firstProjectedDate,
 		Reached:          firstReachedDate != nil,
 		FirstReachedDate: firstReachedDate,
 	}

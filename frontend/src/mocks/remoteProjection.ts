@@ -87,7 +87,11 @@ export function projectionResultFixture(): ProjectionResult {
 				{
 					instanceId: "target",
 					status: "satisfied",
-					deterministic: { reached: true, firstReachedDate: "2026-02-01" },
+					deterministic: {
+						alreadyMet: true,
+						reached: true,
+						firstReachedDate: "2026-02-01",
+					},
 					probabilistic: null,
 					diagnostics: [],
 				},

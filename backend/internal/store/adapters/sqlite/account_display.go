@@ -54,6 +54,34 @@ func existingDisplayIsGrouped(tx *userTx, accountID string) (bool, error) {
 	return len(display.Components) == 2, nil
 }
 
+// accountClaimedByGroupedDisplay reports whether another account's grouped
+// display lists this account as a component (the interest account of a
+// loan). Such accounts carry no display row of their own; synthesizing a
+// passthrough display for one breaks loan validation on the next read.
+func accountClaimedByGroupedDisplay(tx *userTx, accountID string) (bool, error) {
+	rows, err := tx.Query(`SELECT account_id, display_json FROM account_displays WHERE user_id = ? AND account_id <> ?`, tx.userID, accountID)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var owner, data string
+		if err := rows.Scan(&owner, &data); err != nil {
+			return false, err
+		}
+		var display types.AccountDisplay
+		if err := json.Unmarshal([]byte(data), &display); err != nil {
+			return false, err
+		}
+		for _, component := range display.Components {
+			if component.AccountID == accountID {
+				return true, nil
+			}
+		}
+	}
+	return false, rows.Err()
+}
+
 func loadAccountDisplays(q queryer, accounts []types.Account) error {
 	rows, err := q.Query(`SELECT account_id, display_json FROM account_displays WHERE user_id = ?`)
 	if err != nil {

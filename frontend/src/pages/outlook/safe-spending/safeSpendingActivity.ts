@@ -8,10 +8,6 @@ import {
 	type AccountTransaction,
 } from "@/domain/accountActivity.ts";
 import {
-	categoryGroup,
-	transactionCategoryLabels,
-} from "@/domain/categories.ts";
-import {
 	destinationIdsOf,
 	type Account,
 	type Transaction,
@@ -170,92 +166,13 @@ export function toSafeSpendingActivity({
 	};
 }
 
-function isSpendCategory(category: string | null | undefined): boolean {
-	if (!category || !Object.hasOwn(transactionCategoryLabels, category))
-		return false;
-	const group = categoryGroup(category);
-	return (
-		group !== "INCOME" && group !== "TRANSFER_IN" && group !== "TRANSFER_OUT"
-	);
-}
-
-/**
- * Synthesize the shared row for one saved transaction the review counts
- * but the received-period activity did not list. Display only: the
- * review's own IDs stay authoritative for membership and order. The
- * signed spending effect mirrors the server rule (refunds credit,
- * structural transfers zero) so past-period drill rows read correctly.
- */
-export function savedTransactionToAccountTransaction({
-	saved,
-	accounts,
-}: {
-	saved: Transaction;
-	accounts: readonly Account[];
-}): AccountTransaction {
-	const names = accountNames(accounts);
-	const direction = saved.fromId ? ("out" as const) : ("in" as const);
-	const destinations = destinationIdsOf(saved);
-	const flow =
-		saved.fromId && destinations.length > 0
-			? ("transfer" as const)
-			: saved.fromId
-				? ("expense" as const)
-				: ("income" as const);
-	const from = saved.fromId
-		? (names.get(saved.fromId) ?? "Unknown account")
-		: externalCounterpartyName("in");
-	const firstDestination = destinations[0];
-	const to = firstDestination
-		? (names.get(firstDestination) ?? "Unknown account")
-		: externalCounterpartyName("out");
-	const instant = saved.transactionTime;
-	const refund = direction === "in" && isSpendCategory(saved.category);
-	const transfer = flow === "transfer";
-	return {
-		id: `recorded-${saved.id}`,
-		transactionId: saved.id,
-		date: saved.startDate,
-		sortDate:
-			typeof instant === "number" && Number.isFinite(instant)
-				? new Date(instant * 1000).toISOString()
-				: saved.startDate,
-		...(saved.syncOwned === true && saved.postedDate
-			? { postedDate: saved.postedDate }
-			: {}),
-		name: saved.name,
-		source: "historical",
-		direction,
-		flow,
-		counterparty: direction === "in" ? from : to,
-		from,
-		to,
-		amount: saved.amount,
-		spendingAmount: transfer
-			? 0
-			: direction === "out"
-				? saved.amount
-				: refund
-					? -saved.amount
-					: 0,
-		spendingAmountUnknown:
-			!transfer &&
-			saved.category !== "INCOME" &&
-			(direction === "out" || refund) &&
-			saved.amountKnown === false,
-		requested: saved.amount,
-		shortfall: 0,
-		constraint: null,
-		excluded: isExcluded(saved),
-		pending: saved.pending === true,
-		void: saved.void === true,
-	};
-}
-
 /**
  * Every transaction the review can drill into, keyed by transaction ID.
- * Server activity rows win where both exist; saved rows fill the rest so
- * an anchored-period row outside the Details window still opens.
+ * Rows come only from the server: the received-period activity for
+ * Details overlap, then the anchored-period activity rows, which win
+ * where both exist. The saved row joins only for the detail sheet and
+ * display-remapped endpoint names; amounts, direction, flow, and the
+ * signed spending effect stay server-owned in past periods too.
  */
 export function reviewTransactionsById({
 	review,
@@ -271,6 +188,7 @@ export function reviewTransactionsById({
 	for (const list of [
 		review.activity.spending ?? [],
 		review.activity.cashPayments ?? [],
+		review.anchoredActivity ?? [],
 	]) {
 		for (const row of list) {
 			byId.set(
@@ -283,25 +201,6 @@ export function reviewTransactionsById({
 			);
 		}
 	}
-	const ensure = (transactionId: string) => {
-		if (byId.has(transactionId)) return;
-		const saved = savedById.get(transactionId);
-		if (saved)
-			byId.set(
-				transactionId,
-				savedTransactionToAccountTransaction({ saved, accounts }),
-			);
-	};
-	for (const group of review.groups ?? []) {
-		for (const id of group.transactionIds ?? []) ensure(id);
-		for (const category of group.categories ?? [])
-			for (const id of category.transactionIds ?? []) ensure(id);
-		for (const id of group.needsCategoryTransactionIds ?? []) ensure(id);
-	}
-	for (const id of review.uncategorized.transactionIds ?? []) ensure(id);
-	for (const merchant of review.merchants ?? [])
-		for (const id of merchant.transactionIds ?? []) ensure(id);
-	for (const charge of review.recurring ?? []) ensure(charge.transactionId);
 	return byId;
 }
 

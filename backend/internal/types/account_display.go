@@ -62,6 +62,21 @@ type LoanTerms struct {
 	Enabled           bool      `json:"enabled"`
 }
 
+// ServedLoanTerms is the loan editor's read model, computed from the
+// stored principal, interest, and payment rules on every account read.
+// Frequencies are absent when the stored recurrence cannot be expressed
+// as a loan frequency, so the editor shows an explicit notice instead of
+// inventing one. Response metadata only, never stored.
+type ServedLoanTerms struct {
+	AnnualRate        float64    `json:"annualRate" doc:"Annual interest rate as a fraction, from the stored interest rule"`
+	Payment           float64    `json:"payment" doc:"Fixed payment amount from the stored payment rule"`
+	InterestFrequency *Frequency `json:"interestFrequency,omitempty" doc:"Interest frequency when the stored recurrence expresses one; absent when it cannot"`
+	InterestStartDate IsoDate    `json:"interestStartDate" doc:"First interest charge date from the stored interest rule"`
+	PaymentFrequency  *Frequency `json:"paymentFrequency,omitempty" doc:"Payment frequency when the stored recurrence expresses one; absent when it cannot"`
+	PaymentStartDate  IsoDate    `json:"paymentStartDate" doc:"First payment date from the stored payment rule"`
+	FundingAccountID  string     `json:"fundingAccountId" doc:"Payment rule source account; empty when dormant"`
+}
+
 type LoanBundle struct {
 	Accounts    []Account
 	Checkpoints []Checkpoint

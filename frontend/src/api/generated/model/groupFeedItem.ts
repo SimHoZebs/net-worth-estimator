@@ -10,6 +10,8 @@ import type { Transaction } from './transaction.ts';
 export interface GroupFeedItem {
   /** @nullable */
   audiences: GroupFeedAudience[] | null;
+  /** Fixed amount through the shared fixed-amount rule; absent when calculated */
+  fixedAmount?: number;
   ownerUserId: string;
   sourceDisplayName: string;
   transaction: Transaction;

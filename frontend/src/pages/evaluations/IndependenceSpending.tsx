@@ -4,10 +4,10 @@ import {
 	independenceFunding,
 	type IndependenceCandidate,
 } from "@/domain/financialIndependence.ts";
-import { dateLabel, exactMoney, money } from "@/domain/format.ts";
+import { dateLabel, money } from "@/domain/format.ts";
 
 const amount = (value: number) =>
-	value > 0 && value < 1 ? exactMoney(value) : money(value);
+	value > 0 && value < 1 ? money(value) : money(value);
 
 /** Secondary-stat figure shared by the paired spending figures. */
 const spendingFigureClassName =

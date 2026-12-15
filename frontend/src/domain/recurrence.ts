@@ -25,7 +25,7 @@ export interface Recurrence {
 	monthlyMode?: MonthlyMode;
 }
 
-export const RECURRENCE_UNITS: readonly RecurrenceUnit[] = Object.values(
+const RECURRENCE_UNITS: readonly RecurrenceUnit[] = Object.values(
 	GeneratedRecurrenceUnit,
 );
 
@@ -88,7 +88,7 @@ export function dayOfMonthOfIsoDate(iso: string): number {
 }
 
 /** English ordinal: 1st, 2nd, 3rd, 4th, 11th, 15th, 23rd. */
-export function ordinal(day: number): string {
+function ordinal(day: number): string {
 	const teen = day % 100;
 	if (teen >= 11 && teen <= 13) return `${day}th`;
 	switch (day % 10) {
@@ -301,8 +301,10 @@ export function recurrenceFromScheduleLike(
 		if (mode === null) return null;
 		monthlyMode = mode;
 	} else if (unit === "month") {
-		// An omitted mode is server-legal: resolution defaults it to byDate.
-		monthlyMode = "byDate";
+		// A monthly schedule with no mode is one the engine refuses to
+		// expand (the write path always stores a mode), so it has no
+		// parsed recurrence rather than an invented byDate default.
+		return null;
 	}
 	const recurrence: Recurrence = {
 		unit,

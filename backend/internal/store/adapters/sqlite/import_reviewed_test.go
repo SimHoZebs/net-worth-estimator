@@ -3,9 +3,194 @@ package sqlite
 import (
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
+
+// TestImportReviewedModelPreservesLoanComponents proves a reviewed import
+// that touches a loan's interest account does not synthesize a passthrough
+// display for it: the component stays display-less under the principal's
+// grouped display, so the imported model still validates.
+func TestImportReviewedModelPreservesLoanComponents(t *testing.T) {
+	database := openTestStore(t)
+	if _, err := database.CreateAccount(types.Account{ID: "cash", Name: "Cash", Kind: types.AccountKindCash, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := domain.BuildLoan("principal", "interest", "charge", "payment", types.LoanTerms{Name: "Loan", Principal: 1000, AccruedInterest: 10, ObservedAt: 1783987199, AnnualRate: 0.12, InterestFrequency: "monthly", InterestStartDate: "2026-08-13", Payment: 50, PaymentFrequency: "monthly", PaymentStartDate: "2026-08-13", FundingAccountID: "cash", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.SaveLoan(bundle, true); err != nil {
+		t.Fatal(err)
+	}
+	current, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate := *current
+	candidate.Accounts = append([]types.Account(nil), current.Accounts...)
+	candidate.Schedules = append([]types.Schedule(nil), current.Schedules...)
+	for i := range candidate.Accounts {
+		if candidate.Accounts[i].ID == "interest" {
+			candidate.Accounts[i].Name = "Loan interest renamed"
+		}
+	}
+	for i := range candidate.Schedules {
+		if candidate.Schedules[i].ID == "charge" {
+			candidate.Schedules[i].Recurrence = types.Recurrence{Unit: types.RecurrenceWeek, Interval: 2, Weekdays: []int{6}}
+			candidate.Schedules[i].StartDate = "2026-11-07"
+		}
+	}
+	if err := database.ImportReviewedModel(current, &candidate); err != nil {
+		t.Fatalf("reviewed import: %v", err)
+	}
+	stored, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range stored.Accounts {
+		if account.ID == "interest" && account.Display != nil {
+			t.Fatalf("interest account display = %+v, want nil (claimed component)", account.Display)
+		}
+	}
+	for _, schedule := range stored.Schedules {
+		if schedule.ID == "charge" && (schedule.Recurrence.Unit != types.RecurrenceWeek || schedule.Recurrence.Interval != 2) {
+			t.Fatalf("charge recurrence = %+v, want biweekly", schedule.Recurrence)
+		}
+	}
+	if _, err := domain.ResolveCurrentPosition(stored, "2026-11-15", types.ModelOverrides{}); err != nil {
+		t.Fatalf("imported loan model must validate: %v", err)
+	}
+}
+
+func loanBundleForImportTest(t *testing.T) types.LoanBundle {
+	t.Helper()
+	bundle, err := domain.BuildLoan("principal", "interest", "charge", "payment", types.LoanTerms{Name: "Loan", Principal: 1000, AccruedInterest: 10, ObservedAt: 1783987199, AnnualRate: 0.12, InterestFrequency: "monthly", InterestStartDate: "2026-08-13", Payment: 50, PaymentFrequency: "monthly", PaymentStartDate: "2026-08-13", FundingAccountID: "cash", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bundle
+}
+
+func TestImportReviewedModelCreatesLoanWithoutInterestDisplay(t *testing.T) {
+	database := openSQLiteStore(t)
+	bundle := loanBundleForImportTest(t)
+	model := &types.FinancialModel{
+		Accounts:    append([]types.Account{{ID: "cash", Name: "Cash", Kind: types.AccountKindCash, Enabled: true}}, bundle.Accounts...),
+		Schedules:   bundle.Schedules,
+		Checkpoints: bundle.Checkpoints,
+		Evaluations: types.EmptyEvaluationTables(),
+	}
+	if err := database.ImportReviewedModel(nil, model); err != nil {
+		t.Fatalf("create-into-empty import: %v", err)
+	}
+	stored, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range stored.Accounts {
+		if account.ID == "interest" && account.Display != nil {
+			t.Fatalf("interest display = %+v, want nil for a claimed component", account.Display)
+		}
+	}
+	if _, err := domain.ResolveCurrentPosition(stored, "2026-08-13", types.ModelOverrides{}); err != nil {
+		t.Fatalf("created loan model must validate: %v", err)
+	}
+}
+
+func TestImportReviewedModelHealsStrayInterestDisplay(t *testing.T) {
+	database := openSQLiteStore(t)
+	if _, err := database.CreateAccount(types.Account{ID: "cash", Name: "Cash", Kind: types.AccountKindCash, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.SaveLoan(loanBundleForImportTest(t), true); err != nil {
+		t.Fatal(err)
+	}
+	// Plant the stray passthrough row an older import could leave behind.
+	tx, err := database.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := savePassthroughDisplayTx(tx, "interest", "Loan (Interest)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	current, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate := *current
+	candidate.Accounts = append([]types.Account(nil), current.Accounts...)
+	for i := range candidate.Accounts {
+		if candidate.Accounts[i].ID == "interest" {
+			candidate.Accounts[i].Display = nil
+			candidate.Accounts[i].Name = "Loan interest healed"
+		}
+	}
+	if err := database.ImportReviewedModel(current, &candidate); err != nil {
+		t.Fatalf("re-import: %v", err)
+	}
+	stored, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range stored.Accounts {
+		if account.ID == "interest" && account.Display != nil {
+			t.Fatalf("stray interest display survived re-import: %+v", account.Display)
+		}
+	}
+	if _, err := domain.ResolveCurrentPosition(stored, "2026-08-13", types.ModelOverrides{}); err != nil {
+		t.Fatalf("healed loan model must validate: %v", err)
+	}
+}
+
+func TestImportReviewedModelConversionOrdering(t *testing.T) {
+	database := openSQLiteStore(t)
+	for _, account := range []types.Account{
+		{ID: "cash", Name: "Cash", Kind: types.AccountKindCash, Enabled: true},
+		{ID: "principal", Name: "Old principal", Kind: types.AccountKindDebt, Enabled: true},
+		{ID: "interest", Name: "Old interest", Kind: types.AccountKindDebt, Enabled: true},
+	} {
+		if _, err := database.CreateAccount(account); err != nil {
+			t.Fatal(err)
+		}
+	}
+	current, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := loanBundleForImportTest(t)
+	cash := current.Accounts[0]
+	// Interest is written before the principal that claims it: the claimed
+	// set comes from the candidate model, not from write order.
+	candidate := &types.FinancialModel{
+		Accounts:    []types.Account{bundle.Accounts[1], bundle.Accounts[0], cash},
+		Schedules:   bundle.Schedules,
+		Checkpoints: bundle.Checkpoints,
+		Evaluations: types.EmptyEvaluationTables(),
+	}
+	if err := database.ImportReviewedModel(current, candidate); err != nil {
+		t.Fatalf("conversion import: %v", err)
+	}
+	stored, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range stored.Accounts {
+		if account.ID == "interest" && account.Display != nil {
+			t.Fatalf("interest display = %+v, want nil after conversion", account.Display)
+		}
+		if account.ID == "principal" && (account.Display == nil || len(account.Display.Components) != 2) {
+			t.Fatalf("principal display = %+v, want grouped loan display", account.Display)
+		}
+	}
+	if _, err := domain.ResolveCurrentPosition(stored, "2026-08-13", types.ModelOverrides{}); err != nil {
+		t.Fatalf("converted loan model must validate: %v", err)
+	}
+}
 
 // TestImportReviewedModelRollsBackLateFailure is the 065 atomicity
 // proof: the reviewed diff runs in one transaction, so a failure late

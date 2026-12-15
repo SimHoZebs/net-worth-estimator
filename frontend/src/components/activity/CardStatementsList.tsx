@@ -1,5 +1,5 @@
 import { FileText } from "lucide-react";
-import { dateLabel, exactMoney } from "@/domain/format.ts";
+import { dateLabel, money } from "@/domain/format.ts";
 import { statementStatusLabel } from "@/domain/statementPayment.ts";
 import { toDerivedCardStatement } from "@/domain/statementPaymentAdapter.ts";
 import { useCardStatements } from "@/state/cardStatements.ts";
@@ -49,11 +49,11 @@ export function CardStatementsList({ accountId }: { accountId: string }) {
 						const billedLabel =
 							statement.billedAmount === null
 								? "Billed amount unknown"
-								: `${exactMoney(statement.billedAmount)} billed`;
+								: `${money(statement.billedAmount)} billed`;
 						const remainingLabel =
 							statement.billedAmount === null || statement.remaining === null
 								? "Remaining unknown"
-								: `${exactMoney(statement.remaining)} remaining`;
+								: `${money(statement.remaining)} remaining`;
 						const subtitleLabel = `${closeLabel} · ${dueLabel} · ${billedLabel}`;
 						return (
 							<TransactionItemRow

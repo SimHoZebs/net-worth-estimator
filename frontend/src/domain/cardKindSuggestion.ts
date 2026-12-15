@@ -15,7 +15,7 @@ function findingAccountId(finding: AnalysisFinding): string | undefined {
 }
 
 /** A card-kind finding belongs to the account it describes, not a transaction. */
-export function isCardKindFinding(finding: AnalysisFinding): boolean {
+function isCardKindFinding(finding: AnalysisFinding): boolean {
 	if (!findingAccountId(finding)) return false;
 	return (
 		finding.analysisType === "card-kind" ||

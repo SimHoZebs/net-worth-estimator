@@ -56,7 +56,7 @@ export interface ActivityFilters {
 	order: TransactionOrder;
 }
 
-export const defaultActivityFilters: ActivityFilters = {
+const defaultActivityFilters: ActivityFilters = {
 	query: "",
 	source: "all",
 	direction: "all",

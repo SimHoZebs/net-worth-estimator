@@ -67,6 +67,7 @@ Recorded-history application order is owned in
 Two computations over the same saved model. The **projection** is the single calculated path. The **range** is a percentile band across sampled scenarios.
 
 - **Scenario** names one sampled assumption set, as in "80% of 400 scenarios".
+- **Net worth change since first sync** is the net worth now minus the net worth recorded at the first bank-sync checkpoint instant: the earliest exact observation time among balance checks whose source is a bank sync, applied through the same recorded-history application as the current position, so no timeline row needs to exist on that day. Its **baseline** is that recorded net worth. The change is shown with a fraction: the change divided by the absolute baseline, absent when the baseline is zero. Displayed as "+$X (+Y%) since first sync · <date of the first sync instant>". Served fields `changeSinceFirstSync` on the current position and `summary.changeSinceFirstSync` on the projection; the statistic is absent when no bank-sync checkpoint exists at or before the cut. Mechanism: the current position in [Applying Recorded History and Checkpoints](../TECHNICAL_OVERVIEW.md#7-applying-recorded-history-and-checkpoints).
 
 ## D. Changes
 

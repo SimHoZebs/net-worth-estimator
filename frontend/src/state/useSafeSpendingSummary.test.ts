@@ -475,6 +475,7 @@ describe("safe spending summary query", () => {
 				config: { expression: "1" },
 				inputs: {},
 			},
+			annualIncreasePercent: 0,
 			destinations: null,
 			enabled: true,
 			endDate: null,

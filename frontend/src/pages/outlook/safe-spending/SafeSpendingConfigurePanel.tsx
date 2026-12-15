@@ -10,8 +10,7 @@ import {
 } from "@/components/ui/field.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Input } from "@/components/ui/input.tsx";
-import { exactMoney } from "../../../domain/format.ts";
-import { literalAmountOf } from "../../../domain/transactionRows.ts";
+import { money } from "../../../domain/format.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 import { TogglePill } from "./TogglePill.tsx";
 import { SAFE_SPENDING_NUMERIC_FIELDS } from "./safeSpendingDraft.ts";
@@ -120,7 +119,7 @@ export function SafeSpendingConfigurePanel({
 				<p className="m-0 text-sm leading-relaxed text-muted-foreground">
 					{monthlySavingsGoal === undefined
 						? "Monthly savings goal, split across each month's paychecks. "
-						: `Monthly savings goal ${exactMoney(monthlySavingsGoal)}, split across each month's paychecks. `}
+						: `Monthly savings goal ${money(monthlySavingsGoal)}, split across each month's paychecks. `}
 					<Link
 						to="/sources"
 						hash="about-you"
@@ -172,9 +171,9 @@ export function SafeSpendingConfigurePanel({
 								key={source.id}
 								name={source.name}
 								detail={
-									literalAmountOf(source.amount) === null
+									source.fixedAmount == null
 										? "Calculated amount"
-										: exactMoney(literalAmountOf(source.amount)!)
+										: money(source.fixedAmount)
 								}
 								checked={incomeScheduleIds.includes(source.id)}
 								disabled={disabled}
@@ -200,7 +199,7 @@ export function SafeSpendingConfigurePanel({
 								detail={
 									bill.amount === null
 										? "Calculated amount"
-										: exactMoney(bill.amount)
+										: money(bill.amount)
 								}
 								checked={trackedBillIds.includes(bill.id)}
 								disabled={disabled}

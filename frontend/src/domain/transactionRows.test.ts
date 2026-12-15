@@ -1,66 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { TransactionRow } from "../api/generated/model/transactionRow.ts";
 import {
-	growthPercentOf,
-	literalAmountOf,
 	transactionStartDateOf,
 	transactionToDisplay,
 } from "./transactionRows.ts";
 
 describe("transaction rows", () => {
-	it("reads literal and calculated amounts", () => {
-		expect(
-			literalAmountOf({
-				resolver: "expression",
-				config: { expression: "200" },
-				inputs: {},
-			}),
-		).toBe(200);
-		expect(
-			literalAmountOf({
-				resolver: "expression",
-				config: { expression: "(500) * growth" },
-				inputs: {
-					growth: {
-						source: "provider",
-						provider: "growth-factor",
-						arguments: { annualGrowthRate: 0.03 },
-					},
-				},
-			}),
-		).toBeNull();
-		expect(
-			literalAmountOf({
-				resolver: "other",
-				config: { value: 42 },
-				inputs: {},
-			}),
-		).toBe(42);
-		expect(
-			growthPercentOf({
-				resolver: "expression",
-				config: { expression: "(500) * growth" },
-				inputs: {
-					growth: {
-						source: "provider",
-						provider: "growth-factor",
-						arguments: { annualGrowthRate: 0.03 },
-					},
-				},
-			}),
-		).toBeCloseTo(3, 10);
-		expect(
-			growthPercentOf({
-				resolver: "expression",
-				config: { expression: "200" },
-				inputs: {},
-			}),
-		).toBe(0);
-	});
-
 	it("normalizes a row start day from its date or timestamps", () => {
 		const stamp = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 		const row = {
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "10" },
@@ -104,24 +52,6 @@ describe("transaction rows", () => {
 		).toBe("");
 	});
 
-	it("treats malformed amount shapes as no literal instead of throwing", () => {
-		expect(literalAmountOf({ config: "200" })).toBeNull();
-		expect(literalAmountOf({ config: { value: Number.NaN } })).toBeNull();
-		expect(literalAmountOf(null)).toBeNull();
-		expect(
-			growthPercentOf({
-				config: {},
-				inputs: "growth",
-			} as unknown as TransactionRow["amount"]),
-		).toBe(0);
-		expect(
-			growthPercentOf({
-				config: {},
-				inputs: { growth: { arguments: "0.03" } },
-			} as unknown as TransactionRow["amount"]),
-		).toBe(0);
-	});
-
 	it("maps narrow rows to display transactions", () => {
 		const rule = transactionToDisplay(
 			{
@@ -129,6 +59,7 @@ describe("transaction rows", () => {
 				name: "Salary",
 				sourceAccountId: null,
 				destinations: ["cash"],
+				annualIncreasePercent: 3,
 				amount: {
 					resolver: "expression",
 					config: { expression: "(500) * growth" },
@@ -165,6 +96,8 @@ describe("transaction rows", () => {
 			name: "Groceries",
 			sourceAccountId: "cash",
 			destinations: null,
+			fixedAmount: 200,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "200" },
@@ -187,6 +120,7 @@ describe("transaction rows", () => {
 				name: "Varied",
 				sourceAccountId: null,
 				destinations: ["cash"],
+				annualIncreasePercent: 0,
 				amount: { resolver: "other", config: {}, inputs: {} },
 				startDate: "2026-02-01",
 				endDate: null,
@@ -205,6 +139,8 @@ describe("transaction rows", () => {
 			name: "Vanished auth",
 			sourceAccountId: "cash",
 			destinations: null,
+			fixedAmount: 42.1,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "42.10" },
@@ -228,6 +164,8 @@ describe("transaction rows", () => {
 			name: "Live auth",
 			sourceAccountId: "cash",
 			destinations: null,
+			fixedAmount: 18.5,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "18.50" },
@@ -253,6 +191,7 @@ describe("transaction rows", () => {
 			name: "Odd row",
 			sourceAccountId: null,
 			destinations: null,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "10" },
@@ -263,7 +202,7 @@ describe("transaction rows", () => {
 			enabled: true,
 			syncOwned: false,
 			claim: "salary",
-			receiptIds: ["r1", 7],
+			receiptIds: ["r1"],
 		} as never);
 		expect(display.claimScheduleId).toBeNull();
 		expect(display.claimOccurrenceDate).toBeNull();
@@ -278,6 +217,8 @@ describe("transaction rows", () => {
 			name: "Corner Store",
 			sourceAccountId: "card",
 			destinations: null,
+			fixedAmount: 42.1,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "42.10" },
@@ -307,6 +248,8 @@ describe("transaction rows", () => {
 			name: "Spotify",
 			sourceAccountId: "card",
 			destinations: null,
+			fixedAmount: 12,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "12" },
@@ -327,6 +270,8 @@ describe("transaction rows", () => {
 			name: "Rent",
 			sourceAccountId: "cash",
 			destinations: null,
+			fixedAmount: 100,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "100" },
@@ -347,6 +292,8 @@ describe("transaction rows", () => {
 			name: "Split transfer",
 			sourceAccountId: "checking",
 			destinations: ["savings", "brokerage"],
+			fixedAmount: 100,
+			annualIncreasePercent: 0,
 			amount: {
 				resolver: "expression",
 				config: { expression: "100" },

@@ -102,7 +102,10 @@ function InboxItemCard({
 					>
 						<SharedTransactionRow
 							readOnly
-							transaction={transaction}
+							transaction={{
+								...transaction,
+								fixedAmount: item.fixedAmount ?? null,
+							}}
 							subtitle={
 								transactionDay && (
 									<time className="whitespace-normal" dateTime={transactionDay}>

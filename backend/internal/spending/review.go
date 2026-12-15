@@ -91,6 +91,10 @@ func Build(input Input) (types.SpendingReview, error) {
 		Merchants:   []types.SpendingMerchant{},
 		Recurring:   []types.SpendingRecurringCharge{},
 		Activity:    activity,
+		// The anchored selection already applied transfer links and the
+		// unknown-amount rule; its rows are the drill-down authority for
+		// every id the groups, merchants, and recurring lists name.
+		AnchoredActivity: activityRows(spending),
 	}
 	if period.currentReceived {
 		review.Through = summary.CashAsOf

@@ -55,19 +55,22 @@ func isArchivedDebt(terms map[string]types.PaymentTerms, account types.Account, 
 type accountBalanceRow struct {
 	ComponentBalance *float64              `json:"componentBalance,omitempty" doc:"Unrounded modeled balance for a component of one visible account"`
 	Display          *types.AccountDisplay `json:"display,omitempty"`
-	ID               string                `json:"id"`
-	Name             string                `json:"name"`
-	Kind             types.AccountKind     `json:"kind"`
-	Enabled          bool                  `json:"enabled"`
-	Archived         bool                  `json:"archived"`
-	Color            *string               `json:"color,omitempty"`
-	MinBalance       *float64              `json:"minBalance"`
-	MaxBalance       *float64              `json:"maxBalance"`
-	Balance          float64               `json:"balance"`
-	ObservedOn       types.IsoDate         `json:"observedOn"`
-	HasCheckpoint    bool                  `json:"hasCheckpoint"`
-	SyncOwned        bool                  `json:"syncOwned"`
-	ReadOnly         bool                  `json:"readOnly"`
+	// LoanTerms are the visible loan's editor terms computed from its
+	// stored rules; absent for non-loan accounts and unrepresentable rules.
+	LoanTerms     *types.ServedLoanTerms `json:"loanTerms,omitempty" doc:"Loan editor terms computed from the stored loan rules"`
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	Kind          types.AccountKind      `json:"kind"`
+	Enabled       bool                   `json:"enabled"`
+	Archived      bool                   `json:"archived"`
+	Color         *string                `json:"color,omitempty"`
+	MinBalance    *float64               `json:"minBalance"`
+	MaxBalance    *float64               `json:"maxBalance"`
+	Balance       float64                `json:"balance"`
+	ObservedOn    types.IsoDate          `json:"observedOn"`
+	HasCheckpoint bool                   `json:"hasCheckpoint"`
+	SyncOwned     bool                   `json:"syncOwned"`
+	ReadOnly      bool                   `json:"readOnly"`
 	// Institution is the bank organization name for the linked bridge
 	// account, empty for manual accounts or when the bridge reported
 	// none. It identifies where a synced account came from.
@@ -170,6 +173,10 @@ func (s *handler) listAccountBalances(ctx context.Context, input *struct {
 	rows := []accountBalanceRow{}
 	if model != nil {
 		terms := domain.PaymentTermsByAccount(model)
+		scheduleByID := make(map[string]types.Schedule, len(model.Schedules))
+		for _, schedule := range model.Schedules {
+			scheduleByID[schedule.ID] = schedule
+		}
 		components := map[string]bool{}
 		for _, a := range model.Accounts {
 			if a.Display != nil {
@@ -254,6 +261,13 @@ func (s *handler) listAccountBalances(ctx context.Context, input *struct {
 				value := adjusted.UnroundedBalance
 				row.ComponentBalance = &value
 			}
+			if account.Display != nil && !types.IsPassthroughDisplay(account.Display, account.ID) {
+				charge, chargeOK := scheduleByID[account.Display.InterestScheduleID]
+				payment, paymentOK := scheduleByID[account.Display.PaymentScheduleID]
+				if chargeOK && paymentOK {
+					row.LoanTerms = domain.ServedLoanTermsFor(account.ID, charge, payment)
+				}
+			}
 			rows = append(rows, row)
 		}
 	}
@@ -300,6 +314,12 @@ type transactionRow struct {
 	// ReceiptIDs is the reverse lookup this row displays, read once for the
 	// whole list instead of loading the model document.
 	ReceiptIDs []string `json:"receiptIds,omitempty"`
+	// FixedAmount is the stored descriptor's fixed figure through the
+	// shared fixed-amount rule; null when the amount is calculated.
+	FixedAmount *float64 `json:"fixedAmount,omitempty" doc:"Fixed amount through the shared fixed-amount rule; absent when calculated"`
+	// AnnualIncreasePercent is the yearly percent from the stored growth
+	// binding, or zero when the descriptor carries none.
+	AnnualIncreasePercent float64 `json:"annualIncreasePercent" doc:"Annual increase percent from the stored growth binding; zero when none"`
 }
 
 // transactionDay renders a unix stamp as a UTC calendar day for display rows.
@@ -336,15 +356,17 @@ func (s *handler) listTransactions(ctx context.Context, input *struct {
 			if startDate == "" {
 				startDate = transactionDay(transaction.PostedTime)
 			}
-			transactions = append(transactions, transactionRow{
-				ID:              transaction.ID,
-				Name:            transaction.Name,
-				SourceAccountID: transaction.SourceAccountID,
-				Destinations:    transaction.Destinations,
-				Amount:          transaction.Amount,
-				StartDate:       startDate,
-				Enabled:         transaction.Enabled,
-				SyncOwned:       syncOwned,
+			fixedAmount, isFixed := domain.FixedAmount(transaction.Amount)
+			row := transactionRow{
+				AnnualIncreasePercent: domain.AnnualIncreasePercent(transaction.Amount),
+				ID:                    transaction.ID,
+				Name:                  transaction.Name,
+				SourceAccountID:       transaction.SourceAccountID,
+				Destinations:          transaction.Destinations,
+				Amount:                transaction.Amount,
+				StartDate:             startDate,
+				Enabled:               transaction.Enabled,
+				SyncOwned:             syncOwned,
 				// Bank rows are owner-editable including pending and void,
 				// so the row carries no readOnly field at all.
 				Claim:           transaction.Claim,
@@ -352,7 +374,11 @@ func (s *handler) listTransactions(ctx context.Context, input *struct {
 				Void:            transaction.Void,
 				PostedTime:      transaction.PostedTime,
 				TransactionTime: transaction.TransactionTime,
-			})
+			}
+			if isFixed {
+				row.FixedAmount = &fixedAmount
+			}
+			transactions = append(transactions, row)
 		}
 		categories, err := s.store.LoadTransactionCategories(transactionIDs)
 		if err != nil {
@@ -410,10 +436,50 @@ func (s *handler) listTransactions(ctx context.Context, input *struct {
 	return output, nil
 }
 
+// scheduleRow is one schedule as served to row-first clients: the stored
+// schedule plus its fixed figure and annual increase percent through the
+// shared amount rules, so clients never re-parse the stored descriptor.
+type scheduleRow struct {
+	ID                    string                            `json:"id"`
+	Name                  string                            `json:"name"`
+	SourceAccountID       *string                           `json:"sourceAccountId"`
+	Destinations          []string                          `json:"destinations"`
+	Amount                types.TransactionAmountResolution `json:"amount"`
+	Recurrence            types.Recurrence                  `json:"recurrence"`
+	StartDate             types.IsoDate                     `json:"startDate"`
+	EndDate               *types.IsoDate                    `json:"endDate"`
+	AnnualCap             *float64                          `json:"annualCap"`
+	Priority              int                               `json:"priority"`
+	Enabled               bool                              `json:"enabled"`
+	FixedAmount           *float64                          `json:"fixedAmount,omitempty" doc:"Fixed amount through the shared fixed-amount rule; absent when calculated"`
+	AnnualIncreasePercent float64                           `json:"annualIncreasePercent" doc:"Annual increase percent from the stored growth binding; zero when none"`
+}
+
+func scheduleRowOf(schedule types.Schedule) scheduleRow {
+	row := scheduleRow{
+		ID:                    schedule.ID,
+		Name:                  schedule.Name,
+		SourceAccountID:       schedule.SourceAccountID,
+		Destinations:          schedule.Destinations,
+		Amount:                schedule.Amount,
+		Recurrence:            schedule.Recurrence,
+		StartDate:             schedule.StartDate,
+		EndDate:               schedule.EndDate,
+		AnnualCap:             schedule.AnnualCap,
+		Priority:              schedule.Priority,
+		Enabled:               schedule.Enabled,
+		AnnualIncreasePercent: domain.AnnualIncreasePercent(schedule.Amount),
+	}
+	if value, fixed := domain.FixedAmount(schedule.Amount); fixed {
+		row.FixedAmount = &value
+	}
+	return row
+}
+
 type scheduleListOutput struct {
 	Body struct {
-		Schedules []types.Schedule `json:"schedules"`
-		Revision  string           `json:"revision"`
+		Schedules []scheduleRow `json:"schedules"`
+		Revision  string        `json:"revision"`
 	} `json:"body"`
 }
 
@@ -428,11 +494,12 @@ func (s *handler) listSchedules(ctx context.Context, input *struct {
 	if err != nil {
 		return nil, apierror.Internal(ctx, err)
 	}
-	if schedules == nil {
-		schedules = []types.Schedule{}
+	rows := []scheduleRow{}
+	for _, schedule := range schedules {
+		rows = append(rows, scheduleRowOf(schedule))
 	}
 	output := &scheduleListOutput{}
-	output.Body.Schedules = schedules
+	output.Body.Schedules = rows
 	output.Body.Revision = revision
 	return output, nil
 }

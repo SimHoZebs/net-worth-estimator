@@ -127,6 +127,10 @@
 					"kindSource": {
 						"type": ["string", "null"]
 					},
+					"loanTerms": {
+						"$ref": "#/components/schemas/ServedLoanTerms",
+						"description": "Loan editor terms computed from the stored loan rules"
+					},
 					"maxBalance": {
 						"format": "double",
 						"type": ["number", "null"]
@@ -1854,6 +1858,10 @@
 					},
 					"asOfDate": {
 						"type": "string"
+					},
+					"changeSinceFirstSync": {
+						"$ref": "#/components/schemas/NetWorthChangeSinceFirstSync",
+						"description": "Net worth change since the first bank-sync checkpoint instant; absent when none exists at or before the cut"
 					},
 					"netWorth": {
 						"format": "double",
@@ -4144,6 +4152,11 @@
 						},
 						"type": ["array", "null"]
 					},
+					"fixedAmount": {
+						"description": "Fixed amount through the shared fixed-amount rule; absent when calculated",
+						"format": "double",
+						"type": "number"
+					},
 					"ownerUserId": {
 						"type": "string"
 					},
@@ -4415,6 +4428,11 @@
 					"decidedAt": {
 						"format": "int64",
 						"type": "integer"
+					},
+					"fixedAmount": {
+						"description": "Preview transaction fixed amount; absent when calculated or unauthorized",
+						"format": "double",
+						"type": "number"
 					},
 					"kind": {
 						"enum": ["share", "split-request"],
@@ -5055,6 +5073,32 @@
 						"type": "string"
 					}
 				},
+				"type": "object"
+			},
+			"NetWorthChangeSinceFirstSync": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"description": "Current net worth minus baseline net worth, in dollars",
+						"format": "double",
+						"type": "number"
+					},
+					"baselineNetWorth": {
+						"description": "Net worth recorded at the first bank-sync checkpoint instant, in dollars",
+						"format": "double",
+						"type": "number"
+					},
+					"date": {
+						"description": "UTC day of the first bank-sync checkpoint instant",
+						"type": "string"
+					},
+					"fraction": {
+						"description": "Amount divided by the absolute baseline; absent when the baseline is zero",
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": ["amount", "baselineNetWorth", "date"],
 				"type": "object"
 			},
 			"PatternDatedAmount": {
@@ -5908,6 +5952,10 @@
 			"ProjectionResultSummaryStruct": {
 				"additionalProperties": false,
 				"properties": {
+					"changeSinceFirstSync": {
+						"$ref": "#/components/schemas/NetWorthChangeSinceFirstSync",
+						"description": "Net worth change since the first bank-sync checkpoint instant; absent when none exists at or before the projection start"
+					},
 					"currentNetWorth": {
 						"format": "double",
 						"type": "number"
@@ -6057,6 +6105,10 @@
 			"ReachedDatePathResult": {
 				"additionalProperties": false,
 				"properties": {
+					"alreadyMet": {
+						"description": "True when the target was already reached on the first projected row",
+						"type": "boolean"
+					},
 					"firstReachedDate": {
 						"type": ["string", "null"]
 					},
@@ -6064,7 +6116,7 @@
 						"type": "boolean"
 					}
 				},
-				"required": ["firstReachedDate", "reached"],
+				"required": ["alreadyMet", "firstReachedDate", "reached"],
 				"type": "object"
 			},
 			"Receipt": {
@@ -7578,7 +7630,7 @@
 					},
 					"schedules": {
 						"items": {
-							"$ref": "#/components/schemas/Schedule"
+							"$ref": "#/components/schemas/ScheduleRow"
 						},
 						"type": ["array", "null"]
 					}
@@ -7695,6 +7747,117 @@
 						"type": "string"
 					}
 				},
+				"type": "object"
+			},
+			"ScheduleRow": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"$ref": "#/components/schemas/TransactionAmountResolution"
+					},
+					"annualCap": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"annualIncreasePercent": {
+						"description": "Annual increase percent from the stored growth binding; zero when none",
+						"format": "double",
+						"type": "number"
+					},
+					"destinations": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"enabled": {
+						"type": "boolean"
+					},
+					"endDate": {
+						"type": ["string", "null"]
+					},
+					"fixedAmount": {
+						"description": "Fixed amount through the shared fixed-amount rule; absent when calculated",
+						"format": "double",
+						"type": "number"
+					},
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"priority": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"recurrence": {
+						"$ref": "#/components/schemas/Recurrence"
+					},
+					"sourceAccountId": {
+						"type": ["string", "null"]
+					},
+					"startDate": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"sourceAccountId",
+					"destinations",
+					"amount",
+					"recurrence",
+					"startDate",
+					"endDate",
+					"annualCap",
+					"priority",
+					"enabled",
+					"annualIncreasePercent"
+				],
+				"type": "object"
+			},
+			"ServedLoanTerms": {
+				"additionalProperties": false,
+				"properties": {
+					"annualRate": {
+						"description": "Annual interest rate as a fraction, from the stored interest rule",
+						"format": "double",
+						"type": "number"
+					},
+					"fundingAccountId": {
+						"description": "Payment rule source account; empty when dormant",
+						"type": "string"
+					},
+					"interestFrequency": {
+						"description": "Interest frequency when the stored recurrence expresses one; absent when it cannot",
+						"type": "string"
+					},
+					"interestStartDate": {
+						"description": "First interest charge date from the stored interest rule",
+						"type": "string"
+					},
+					"payment": {
+						"description": "Fixed payment amount from the stored payment rule",
+						"format": "double",
+						"type": "number"
+					},
+					"paymentFrequency": {
+						"description": "Payment frequency when the stored recurrence expresses one; absent when it cannot",
+						"type": "string"
+					},
+					"paymentStartDate": {
+						"description": "First payment date from the stored payment rule",
+						"type": "string"
+					}
+				},
+				"required": [
+					"annualRate",
+					"payment",
+					"interestStartDate",
+					"paymentStartDate",
+					"fundingAccountId"
+				],
 				"type": "object"
 			},
 			"SessionResource": {
@@ -8666,6 +8829,13 @@
 						"description": "Period anchor date in YYYY-MM-DD form; defaults to cashAsOf",
 						"type": "string"
 					},
+					"anchoredActivity": {
+						"description": "Server-selected activity rows for the anchored period's counting transactions",
+						"items": {
+							"$ref": "#/components/schemas/SpendingActivityRow"
+						},
+						"type": ["array", "null"]
+					},
 					"cashAsOf": {
 						"description": "UTC calendar date of the cash evidence cut",
 						"type": "string"
@@ -8740,7 +8910,8 @@
 					"uncategorized",
 					"merchants",
 					"recurring",
-					"activity"
+					"activity",
+					"anchoredActivity"
 				],
 				"type": "object"
 			},
@@ -9866,6 +10037,11 @@
 					"amount": {
 						"$ref": "#/components/schemas/TransactionAmountResolution"
 					},
+					"annualIncreasePercent": {
+						"description": "Annual increase percent from the stored growth binding; zero when none",
+						"format": "double",
+						"type": "number"
+					},
 					"category": {
 						"enum": [
 							"INCOME",
@@ -9940,6 +10116,11 @@
 					"endDate": {
 						"type": ["string", "null"]
 					},
+					"fixedAmount": {
+						"description": "Fixed amount through the shared fixed-amount rule; absent when calculated",
+						"format": "double",
+						"type": "number"
+					},
 					"id": {
 						"type": "string"
 					},
@@ -9993,7 +10174,8 @@
 					"startDate",
 					"endDate",
 					"enabled",
-					"syncOwned"
+					"syncOwned",
+					"annualIncreasePercent"
 				],
 				"type": "object"
 			},

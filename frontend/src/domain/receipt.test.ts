@@ -1,18 +1,23 @@
 import { expect, it } from "vitest";
 import {
 	emptyReceiptItem,
-	parseReceiptMoney,
 	receiptDetails,
 	receiptDraft,
 	receiptMoney,
 	receiptReviewLabel,
 } from "./receipt.ts";
 
+function totalCentsFor(total: string): number | null {
+	const draft = receiptDraft();
+	draft.total = total;
+	return receiptDetails(draft).totalCents;
+}
+
 it("converts exact decimal USD values without rounding arbitrary input", () => {
-	expect(parseReceiptMoney("12.34")).toBe(1234);
-	expect(parseReceiptMoney("0.29")).toBe(29);
-	expect(parseReceiptMoney("2.5")).toBe(250);
-	expect(parseReceiptMoney("  ")).toBeNull();
+	expect(totalCentsFor("12.34")).toBe(1234);
+	expect(totalCentsFor("0.29")).toBe(29);
+	expect(totalCentsFor("2.5")).toBe(250);
+	expect(totalCentsFor("  ")).toBeNull();
 	for (const input of [
 		"-1",
 		"NaN",
@@ -22,7 +27,7 @@ it("converts exact decimal USD values without rounding arbitrary input", () => {
 		"0.009",
 		"10000000000.01",
 	]) {
-		expect(() => parseReceiptMoney(input)).toThrow(/decimal places|too large/);
+		expect(() => totalCentsFor(input)).toThrow(/decimal places|too large/);
 	}
 	expect(receiptMoney(null)).toBe("");
 	expect(receiptMoney(1234)).toBe("12.34");

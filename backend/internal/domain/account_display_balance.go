@@ -8,9 +8,14 @@ func evaluateDisplayAccountBalanceTimeline(timeline *types.EvaluationTimeline, d
 	if timeline == nil {
 		return ReachedDatePathResult{}
 	}
+	firstProjectedDate := (*string)(nil)
 	for _, row := range timeline.Rows {
 		if row.IsHistorical {
 			continue
+		}
+		date := string(row.Date)
+		if firstProjectedDate == nil {
+			firstProjectedDate = &date
 		}
 		// Cent comparison over rounded parts: the displayed loan balance is
 		// the sum of the rounded component balances.
@@ -25,7 +30,11 @@ func evaluateDisplayAccountBalanceTimeline(timeline *types.EvaluationTimeline, d
 		}
 		if complete && roundCurrency(total) >= roundCurrency(target) {
 			date := string(row.Date)
-			return ReachedDatePathResult{Reached: true, FirstReachedDate: &date}
+			return ReachedDatePathResult{
+				AlreadyMet:       firstProjectedDate != nil && date == *firstProjectedDate,
+				Reached:          true,
+				FirstReachedDate: &date,
+			}
 		}
 	}
 	return ReachedDatePathResult{}

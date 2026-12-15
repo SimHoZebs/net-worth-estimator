@@ -32,7 +32,6 @@ function context(
 			],
 		]),
 		projectionStartDate: "2026-01-01",
-		firstProjectedDate: "2026-01-01",
 		transactions: [],
 		model: null,
 		horizonEndDate: "2046-01-01",
@@ -53,7 +52,11 @@ function reachedEnvelope(
 	return {
 		instanceId: "t",
 		status: "satisfied",
-		deterministic: { reached: true, firstReachedDate: "2027-06-01" },
+		deterministic: {
+			alreadyMet: false,
+			reached: true,
+			firstReachedDate: "2027-06-01",
+		},
 		probabilistic: null,
 		diagnostics: [],
 		...overrides,
@@ -74,31 +77,34 @@ describe("reached-date outcome rendering", () => {
 		expect(display.current).toBe(60);
 	});
 
-	it("marks already met when the first projected row is historical-start-relative", () => {
-		// Historical start shape: the start row is historical, so the first
-		// projected row (and first possible reached date) is later.
+	it("renders the server-decided already met flag without comparing dates", () => {
 		const display = EVALUATION_OUTCOME_RENDERERS.netWorthThreshold(
 			threshold,
 			reachedEnvelope({
-				deterministic: { reached: true, firstReachedDate: "2026-02-01" },
+				deterministic: {
+					alreadyMet: true,
+					reached: true,
+					firstReachedDate: "2026-02-01",
+				},
 			}),
-			context({
-				projectionStartDate: "2026-01-31",
-				firstProjectedDate: "2026-02-01",
-			}),
+			context({ projectionStartDate: "2026-01-31" }),
 		);
 		expect(display.alreadyMet).toBe(true);
 	});
 
-	it("marks already met only when first reached at the first projected date", () => {
+	it("does not re-derive already met from the reached date", () => {
 		const display = EVALUATION_OUTCOME_RENDERERS.netWorthThreshold(
 			threshold,
 			reachedEnvelope({
-				deterministic: { reached: true, firstReachedDate: "2026-01-01" },
+				deterministic: {
+					alreadyMet: false,
+					reached: true,
+					firstReachedDate: "2026-01-01",
+				},
 			}),
 			context(),
 		);
-		expect(display.alreadyMet).toBe(true);
+		expect(display.alreadyMet).toBe(false);
 	});
 
 	it("keeps warning and indeterminate distinct and never rewrites the name", () => {
@@ -127,20 +133,22 @@ describe("reached-date outcome rendering", () => {
 			config: { target: 300, accountId: "cash" },
 		});
 		const envelope: AccountBalanceEnvelope = {
-			...reachedEnvelope(),
+			...reachedEnvelope({
+				deterministic: {
+					alreadyMet: true,
+					reached: true,
+					firstReachedDate: "2027-06-01",
+				},
+			}),
 			instanceId: "b",
 		};
 		const display = EVALUATION_OUTCOME_RENDERERS.accountBalance(
 			balance,
 			envelope,
-			context({
-				projectionStartDate: "2026-01-31",
-				firstProjectedDate: "2027-06-01",
-			}),
+			context({ projectionStartDate: "2026-01-31" }),
 		);
 		expect(display.current).toBe(100);
-		// The fixture envelope first reaches target on the first projected
-		// date for this context, so the balance check is already met.
+		// The server decided already met on the envelope; the card renders it.
 		expect(display.alreadyMet).toBe(true);
 		expect(display.evaluation.kind).toBe("accountBalance");
 	});

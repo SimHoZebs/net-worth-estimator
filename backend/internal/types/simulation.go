@@ -63,6 +63,13 @@ type PreparedProjection struct {
 	EffectiveModel      FinancialModel                  `json:"effectiveModel"`
 	HistoricalSnapshots []HistoricalObservationSnapshot `json:"historicalSnapshots"`
 	Request             SimulationRequest               `json:"request"`
+	// FirstSyncCapture carries the recorded balances at the first
+	// bank-sync checkpoint instant, captured during the history replay
+	// that produced this preparation, for the summary statistic. Nil
+	// balances mean no such capture exists at or before the history cut.
+	// Never serialized: execution state, not result data.
+	FirstSyncInstant  int64              `json:"-"`
+	FirstSyncBalances map[string]float64 `json:"-"`
 }
 
 // Stochastic types.

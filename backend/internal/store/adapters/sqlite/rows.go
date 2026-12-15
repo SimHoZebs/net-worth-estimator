@@ -365,6 +365,19 @@ func updateAccountWithDisplayTx(tx *userTx, account types.Account) error {
 	if grouped {
 		return nil
 	}
+	claimed, err := accountClaimedByGroupedDisplay(tx, account.ID)
+	if err != nil {
+		return err
+	}
+	if claimed {
+		// A loan component (interest account) carries no display row of
+		// its own; a synthesized passthrough would break loan validation.
+		// Delete any stale row (for example one synthesized by an older
+		// import) so the next validated read heals. The reviewed-import
+		// target resolves this from the candidate model up front; this
+		// scan covers the generic writer.
+		return saveAccountDisplay(tx, account)
+	}
 	return savePassthroughDisplayTx(tx, account.ID, account.Name)
 }
 

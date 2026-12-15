@@ -461,18 +461,14 @@ func (s *handler) startScheduleFromTransaction(ctx context.Context, input *struc
 	return &scheduleFromTransactionOutput{Body: writeResult[types.Schedule]{Result: row, Issues: issues, Saved: saved, Revision: revision}}, nil
 }
 
-// literalValueOf returns the literal amount of a stored descriptor when it is
-// a plain numeric expression, or nil when the amount is calculated.
+// literalValueOf returns the fixed figure of a stored descriptor through
+// the one shared fixed-amount rule, or nil when the amount is calculated.
 func literalValueOf(amount types.TransactionAmountResolution) *float64 {
-	expression, _ := amount.Config["expression"].(string)
-	if expression == "" {
+	value, fixed := domain.FixedAmount(amount)
+	if !fixed {
 		return nil
 	}
-	parsed, err := domain.ParseNumericAmount(expression)
-	if err != nil {
-		return nil
-	}
-	return &parsed.Value
+	return &value
 }
 
 func (s *handler) deleteTransaction(ctx context.Context, input *struct {

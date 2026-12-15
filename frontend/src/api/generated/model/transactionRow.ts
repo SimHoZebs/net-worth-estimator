@@ -10,6 +10,8 @@ import type { TransactionRowCategory } from './transactionRowCategory.ts';
 
 export interface TransactionRow {
   amount: TransactionAmountResolution;
+  /** Annual increase percent from the stored growth binding; zero when none */
+  annualIncreasePercent: number;
   category?: TransactionRowCategory;
   categorySource?: string;
   claim?: TransactionClaim;
@@ -18,6 +20,8 @@ export interface TransactionRow {
   enabled: boolean;
   /** @nullable */
   endDate: string | null;
+  /** Fixed amount through the shared fixed-amount rule; absent when calculated */
+  fixedAmount?: number;
   id: string;
   name: string;
   pending?: boolean;

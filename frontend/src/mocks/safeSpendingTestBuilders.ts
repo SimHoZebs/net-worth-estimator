@@ -1,4 +1,4 @@
-import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { ScheduleRow } from "@/api/generated/model/scheduleRow.ts";
 import type { SafeSpendingBill } from "@/api/generated/model/safeSpendingBill.ts";
 import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
@@ -31,7 +31,7 @@ export function transaction(
 	};
 }
 
-export function schedule(overrides: Partial<Schedule> = {}): Schedule {
+export function schedule(overrides: Partial<ScheduleRow> = {}): ScheduleRow {
 	return {
 		id: "income",
 		name: "Income",
@@ -40,6 +40,8 @@ export function schedule(overrides: Partial<Schedule> = {}): Schedule {
 			config: { expression: "1000" },
 			inputs: {},
 		},
+		fixedAmount: 1000,
+		annualIncreasePercent: 0,
 		annualCap: null,
 		destinations: ["checking"],
 		enabled: true,

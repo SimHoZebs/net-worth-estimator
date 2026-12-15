@@ -1,6 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { dateLabel, exactMoney } from "@/domain/format.ts";
+import { dateLabel, money } from "@/domain/format.ts";
 import type { useStatementPaymentReview } from "./useStatementPaymentReview.ts";
 
 export function AppliedStatementPayment({
@@ -21,11 +21,11 @@ export function AppliedStatementPayment({
 			<AlertTitle>Statement payment applied</AlertTitle>
 			<AlertDescription>
 				<p>
-					{exactMoney(allocation.amount)} applied to the statement closed{" "}
+					{money(allocation.amount)} applied to the statement closed{" "}
 					{dateLabel(read.statement.closingDate, true)}.{" "}
 					{read.remaining === 0
 						? "Paid in full."
-						: `${exactMoney(read.remaining)} remains.`}
+						: `${money(read.remaining)} remains.`}
 				</p>
 				{!readOnly && (
 					<Button

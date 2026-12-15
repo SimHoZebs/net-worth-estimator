@@ -240,8 +240,6 @@ export function projectionResultToLocal(
 				},
 			];
 	const projectionStartDate = result.milestones.projectionStartDate;
-	const firstProjectedDate =
-		rows.find((row) => !row.isHistorical)?.date ?? projectionStartDate;
 	const startCheckpoint =
 		model?.checkpoints.some(
 			(checkpoint) =>
@@ -274,7 +272,6 @@ export function projectionResultToLocal(
 					currentNetWorth: result.summary.currentNetWorth,
 					accountBalances: balances,
 					projectionStartDate,
-					firstProjectedDate,
 					transactions,
 					model,
 					horizonEndDate: horizonEnd,
@@ -286,6 +283,12 @@ export function projectionResultToLocal(
 	return {
 		points,
 		currentNetWorth: result.summary.currentNetWorth,
+		changeSinceFirstSync: result.summary.changeSinceFirstSync
+			? {
+					...result.summary.changeSinceFirstSync,
+					fraction: result.summary.changeSinceFirstSync.fraction ?? null,
+				}
+			: null,
 		transactions,
 		firstFailure:
 			transactions.find((transaction) => transaction.constraint !== null) ??

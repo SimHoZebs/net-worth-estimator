@@ -20,7 +20,6 @@ function context(
 		currentNetWorth: 60,
 		accountBalances: new Map(),
 		projectionStartDate: "2026-01-01",
-		firstProjectedDate: "2026-01-01",
 		transactions: [],
 		model: null,
 		horizonEndDate: "2046-01-01",
@@ -41,7 +40,11 @@ describe("evaluation card registry", () => {
 			{
 				instanceId: "b",
 				status: "warning",
-				deterministic: { reached: false, firstReachedDate: null },
+				deterministic: {
+					alreadyMet: false,
+					reached: false,
+					firstReachedDate: null,
+				},
 				probabilistic: null,
 				diagnostics: [
 					{

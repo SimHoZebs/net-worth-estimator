@@ -221,8 +221,13 @@ type ProjectionEvent struct {
 // ProjectionPayload is one assembled deterministic projected-result payload:
 // the future timeline rows for one state and revision. Recorded history is
 // computed live and evaluation outputs live in their own table.
+// ChangeSinceFirstSync is the summary statistic computed from the build
+// replay and persisted with the payload, so stored reads serve it verbatim
+// instead of replaying history again. Nil means the build found no
+// bank-sync checkpoint at or before its cut.
 type ProjectionPayload struct {
-	Rows []types.ProjectionRow
+	ChangeSinceFirstSync *types.NetWorthChangeSinceFirstSync `json:"changeSinceFirstSync,omitempty"`
+	Rows                 []types.ProjectionRow
 }
 
 // SyncTransaction separates the exact provider identity from the local transaction ID.
@@ -472,6 +477,11 @@ type InboxShareItem struct {
 	DecidedAt         int64              `json:"decidedAt,omitempty"`
 	CopyTransactionID string             `json:"copyTransactionId,omitempty"`
 	Transaction       *types.Transaction `json:"transaction,omitempty"`
+	// FixedAmount is the preview transaction's fixed figure through the
+	// shared fixed-amount rule, served so previews never re-parse the
+	// stored descriptor. Nil when the amount is calculated or no preview
+	// is authorized. Response metadata only, never stored.
+	FixedAmount *float64 `json:"fixedAmount,omitempty" doc:"Preview transaction fixed amount; absent when calculated or unauthorized"`
 }
 
 // Social audit action for accepted copies. Consent actions reuse the landed
@@ -517,6 +527,11 @@ type GroupFeedItem struct {
 	SourceDisplayName string              `json:"sourceDisplayName"`
 	Audiences         []GroupFeedAudience `json:"audiences"`
 	Transaction       types.Transaction   `json:"transaction"`
+	// FixedAmount is the transaction's fixed figure through the shared
+	// fixed-amount rule, served so feed rows never re-parse the stored
+	// descriptor. Nil when the amount is calculated. Response metadata
+	// only, never stored.
+	FixedAmount *float64 `json:"fixedAmount,omitempty" doc:"Fixed amount through the shared fixed-amount rule; absent when calculated"`
 }
 
 // GroupFeedTotals are the viewer-specific totals over the filtered feed

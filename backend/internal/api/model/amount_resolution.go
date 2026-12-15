@@ -15,9 +15,9 @@ import (
 // malformed descriptor errors here with the same diagnostic the engine and
 // model validation report, instead of reaching the store as an opaque map.
 
-// growthInputName is the single input every growth-compiled descriptor reads.
-// The engine resolves it from the growth-factor provider binding.
-const growthInputName = "growth"
+// growthInputName is the single input every growth-compiled descriptor
+// reads, owned by domain so readers and writers cannot drift apart.
+const growthInputName = domain.GrowthInputName
 
 // literalAmountConfig is the typed form of the "expression" resolver config
 // for a fixed amount.

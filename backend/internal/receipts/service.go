@@ -294,12 +294,10 @@ func (s *Service) Diagnostics(receipt types.Receipt) []string {
 		return out
 	}
 	transaction, err := s.transaction(receipt.TransactionID)
-	if err == nil && transaction.Amount.Resolver == "expression" && len(transaction.Amount.Inputs) == 0 {
+	if err == nil {
 		// Only a finite literal is comparable. Calculated amounts remain unknown.
-		if expression, ok := transaction.Amount.Config["expression"].(string); ok {
-			if amount, err := domain.ParseNumericAmount(expression); err == nil && math.Abs(amount.Value*100-float64(*details.TotalCents)) >= 1 {
-				out = append(out, "The receipt total differs from the saved transaction amount.")
-			}
+		if amount, fixed := domain.FixedAmount(transaction.Amount); fixed && math.Abs(amount*100-float64(*details.TotalCents)) >= 1 {
+			out = append(out, "The receipt total differs from the saved transaction amount.")
 		}
 	}
 	if len(details.Items) > 0 {

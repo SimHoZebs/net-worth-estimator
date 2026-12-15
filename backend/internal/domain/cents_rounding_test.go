@@ -144,6 +144,7 @@ func TestWireJSONShapeMatchesGoldenKeys(t *testing.T) {
 		"result.evaluations.financialIndependence",
 		"result.evaluations.netWorthThreshold",
 		"result.evaluations.netWorthThreshold[].deterministic",
+		"result.evaluations.netWorthThreshold[].deterministic.alreadyMet",
 		"result.evaluations.netWorthThreshold[].deterministic.firstReachedDate",
 		"result.evaluations.netWorthThreshold[].deterministic.reached",
 		"result.evaluations.netWorthThreshold[].diagnostics",

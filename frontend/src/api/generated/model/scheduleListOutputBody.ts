@@ -4,12 +4,12 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
-import type { Schedule } from './schedule.ts';
+import type { ScheduleRow } from './scheduleRow.ts';
 
 export interface ScheduleListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   revision: string;
   /** @nullable */
-  schedules: Schedule[] | null;
+  schedules: ScheduleRow[] | null;
 }

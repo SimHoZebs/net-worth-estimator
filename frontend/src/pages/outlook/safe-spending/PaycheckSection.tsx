@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingPaycheckStatement } from "@/api/generated/model/safeSpendingPaycheckStatement.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
-import { exactMoney } from "@/domain/format.ts";
+import { money } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
 import {
 	BudgetAmount,
@@ -166,8 +166,8 @@ export function PaycheckSection({
 					<SegmentedBar
 						caption="Paycheck breakdown"
 						captionClassName="sr-only"
-						formatAmount={exactMoney}
-						ariaLabel={`${heading} ${exactMoney(graph.headline)}. ${graph.segments.map((segment) => `${segment.label} ${exactMoney(segment.legendAmount ?? segment.amount)}${segment.legendDetail ? ` (${segment.legendDetail})` : ""}`).join(". ")}.${graph.shortfall != null ? ` ${labels.short} ${exactMoney(graph.shortfall)}.` : ""}`}
+						formatAmount={money}
+						ariaLabel={`${heading} ${money(graph.headline)}. ${graph.segments.map((segment) => `${segment.label} ${money(segment.legendAmount ?? segment.amount)}${segment.legendDetail ? ` (${segment.legendDetail})` : ""}`).join(". ")}.${graph.shortfall != null ? ` ${labels.short} ${money(graph.shortfall)}.` : ""}`}
 						segments={graph.segments}
 					/>
 					{graph.shortfall != null && (
@@ -175,7 +175,7 @@ export function PaycheckSection({
 							className="m-0 text-xs font-medium text-danger-text"
 							data-testid={`paycheck-short-${paycheck.date}`}
 						>
-							{`${labels.short} ${exactMoney(graph.shortfall)}`}
+							{`${labels.short} ${money(graph.shortfall)}`}
 						</p>
 					)}
 				</div>

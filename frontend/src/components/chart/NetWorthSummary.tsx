@@ -6,7 +6,6 @@ import {
 	isoDateFromEpochSeconds,
 	money,
 } from "../../domain/format.ts";
-import { netWorthChangeSinceFirstSync } from "../../domain/netWorthChange.ts";
 import type { Projection } from "../../domain/result.ts";
 import { CardAction, CardHeader } from "@/components/ui/card.tsx";
 
@@ -26,7 +25,7 @@ export function NetWorthSummary({
 	actions?: ReactNode;
 }) {
 	const checkpoints = useCheckpoints().data?.checkpoints ?? EMPTY_CHECKPOINTS;
-	const change = netWorthChangeSinceFirstSync(projection, checkpoints);
+	const change = projection.changeSinceFirstSync ?? null;
 	const asOf = checkpoints
 		.map((checkpoint) => isoDateFromEpochSeconds(checkpoint.observedAt))
 		.reduce<string | null>(
@@ -54,7 +53,7 @@ export function NetWorthSummary({
 						>
 							{change.amount > 0 ? "+" : ""}
 							{money(change.amount)}
-							{change.fraction !== null &&
+							{change.fraction != null &&
 								` (${changePercent.format(change.fraction)})`}
 						</span>
 						<span>since first sync · {dateLabel(change.date, true)}</span>

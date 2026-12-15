@@ -175,6 +175,7 @@ function share(
 		transactionId: id,
 		status: "pending",
 		receivedAt: FIRST_RECEIVED_AT,
+		fixedAmount: 100,
 		transaction: transaction(id, name),
 		...overrides,
 	};
@@ -388,6 +389,7 @@ describe("InboxPage share presentation", () => {
 			share("one", "First share", { senderDisplayName: "Maya Chen" }),
 			share("two", "Second share", {
 				receivedAt: SECOND_RECEIVED_AT,
+				fixedAmount: 40,
 				transaction: transaction("two", "Second share", {
 					amount: literalAmount("40"),
 					destinations: [],

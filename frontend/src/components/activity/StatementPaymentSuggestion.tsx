@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { CreditCard, Info } from "lucide-react";
-import { dateLabel, exactMoney } from "@/domain/format.ts";
+import { dateLabel, money } from "@/domain/format.ts";
 import {
 	maxApplyAmount,
 	statementStatusLabel,
@@ -127,19 +127,19 @@ export function StatementPaymentSuggestion({
 				<div className="flex items-center justify-between gap-3">
 					<span className="text-muted-foreground">Statement balance</span>
 					<span className="tabular-nums">
-						{exactMoney(suggestion.statementBalance)}
+						{money(suggestion.statementBalance)}
 					</span>
 				</div>
 				<div className="flex items-center justify-between gap-3">
 					<span className="text-muted-foreground">Applied</span>
 					<span className="tabular-nums">
-						{exactMoney(suggestion.appliedAmount)}
+						{money(suggestion.appliedAmount)}
 					</span>
 				</div>
 				<div className="flex items-center justify-between gap-3 font-semibold">
 					<span>Remaining</span>
 					<span className="tabular-nums">
-						{exactMoney(suggestion.remainingBalance)}
+						{money(suggestion.remainingBalance)}
 					</span>
 				</div>
 				<div className="flex items-center justify-between gap-3">
@@ -217,7 +217,7 @@ export function StatementPaymentSuggestion({
 										key={option.statementId}
 										value={option.statementId}
 									>
-										{option.label} · {exactMoney(option.remainingBalance)}
+										{option.label} · {money(option.remainingBalance)}
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -250,8 +250,8 @@ export function StatementPaymentSuggestion({
 							}}
 						/>
 						<p className="m-0 text-xs leading-relaxed text-muted-foreground">
-							Up to {exactMoney(max)} for this payment. Enter less to apply part
-							of it.
+							Up to {money(max)} for this payment. Enter less to apply part of
+							it.
 						</p>
 						<FieldError id={amountErrorId}>{fieldError ?? ""}</FieldError>
 					</Field>
@@ -265,10 +265,10 @@ export function StatementPaymentSuggestion({
 							type="button"
 							variant="default"
 							disabled={locked}
-							aria-label={`Apply ${exactMoney(buttonAmount)} to ${suggestion.statementLabel}`}
+							aria-label={`Apply ${money(buttonAmount)} to ${suggestion.statementLabel}`}
 							onClick={() => void apply(amount)}
 						>
-							{pending ? "Applying…" : `Apply ${exactMoney(buttonAmount)}`}
+							{pending ? "Applying…" : `Apply ${money(buttonAmount)}`}
 						</Button>
 					)}
 					{!readOnly && !paid && onDismiss && (

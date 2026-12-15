@@ -12,7 +12,6 @@ import {
 	describeNodeTooltip,
 	filterFlowEdges,
 	hasFlowCycle,
-	topLaneSources,
 } from "./flowDiagram.ts";
 /** Shared contract-shaped fixture: one inflow, one outflow, one transfer,
  * one planned edge, and one dust edge that must aggregate. */
@@ -439,8 +438,6 @@ describe("describeLaneTooltip", () => {
 				realizedAmount: n * 100,
 			})),
 		});
-		expect(topLaneSources(long)).toHaveLength(3);
-		expect(topLaneSources(long)[0]?.transactionId).toBe("p5");
 		expect(
 			describeLaneTooltip(
 				long,

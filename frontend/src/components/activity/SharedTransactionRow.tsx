@@ -1,7 +1,6 @@
 import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge.tsx";
-import { exactMoney } from "../../domain/format.ts";
-import { literalAmountOf } from "../../domain/transactionRows.ts";
+import { money } from "../../domain/format.ts";
 import { transactionAmountStyles } from "./activityStyles.ts";
 import {
 	TransactionItemRow,
@@ -12,7 +11,8 @@ import {
 /** The fields both shared-transaction hosts carry for one preview row. */
 type SharedTransaction = {
 	name: string;
-	amount: Parameters<typeof literalAmountOf>[0];
+	/** Served fixed figure; absent or null when the amount is calculated. */
+	fixedAmount?: number | null;
 	sourceAccountId: string | null;
 	destinations: readonly string[] | null | undefined;
 	pending?: boolean;
@@ -31,7 +31,7 @@ type SharedTransactionRowProps = TransactionItemSlots &
  */
 export function SharedTransactionRow(props: SharedTransactionRowProps) {
 	const { transaction, subtitle, badges, ...action } = props;
-	const literal = literalAmountOf(transaction.amount);
+	const literal = transaction.fixedAmount ?? null;
 	const from = transaction.sourceAccountId;
 	const to = transaction.destinations ?? [];
 	const tone = from
@@ -61,10 +61,10 @@ export function SharedTransactionRow(props: SharedTransactionRowProps) {
 					})}
 				>
 					{tone === "inflow"
-						? `+${exactMoney(literal)}`
+						? `+${money(literal)}`
 						: tone === "outflow"
-							? `−${exactMoney(literal)}`
-							: exactMoney(literal)}
+							? `−${money(literal)}`
+							: money(literal)}
 				</strong>
 			)}
 			{transaction.pending ? <Badge variant="secondary">Pending</Badge> : null}

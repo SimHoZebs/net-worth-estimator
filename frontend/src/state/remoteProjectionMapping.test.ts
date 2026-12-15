@@ -108,8 +108,8 @@ describe("remote projection mapping and SSE", () => {
 		});
 		expect(local.firstFailure).toBeNull();
 		expect(local.evaluations[0]?.firstDate).toBe("2026-02-01");
-		// First reached on the first non-historical row (2026-02-01), after
-		// the historical projection start (2026-01-31): already met.
+		// The server decided already met: first reached on the first
+		// projected row (2026-02-01), after the historical start.
 		expect(local.evaluations[0]?.alreadyMet).toBe(true);
 		const modelWithoutResult = {
 			...model,

@@ -12,13 +12,13 @@ import type {
 	FinancialIndependenceAnalysis,
 	IndependenceCandidate,
 } from "@/domain/financialIndependence.ts";
-import { dateLabel, exactMoney, money, percent } from "@/domain/format.ts";
+import { dateLabel, money, percent } from "@/domain/format.ts";
 import { useRouter } from "@tanstack/react-router";
 import { IndependenceBranchChart } from "./IndependenceBranchChart.tsx";
 
 const amount = (value: number | null) => (value === null ? "—" : money(value));
 const exactAmount = (value: number | null) =>
-	value === null ? "—" : exactMoney(value);
+	value === null ? "—" : money(value);
 const constraints: Record<string, string> = {
 	"source-floor": "Protected account balance",
 	"source-unavailable": "Funding account unavailable",

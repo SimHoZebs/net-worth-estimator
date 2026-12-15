@@ -11,6 +11,23 @@ type CurrentPosition struct {
 	AsOfDate IsoDate           `json:"asOfDate"`
 	NetWorth float64           `json:"netWorth"`
 	Accounts []PositionAccount `json:"accounts"`
+	// ChangeSinceFirstSync is the change in net worth since the first
+	// bank-sync checkpoint instant at or before the cut; see
+	// NetWorthChangeSinceFirstSync. Absent when no such checkpoint exists.
+	ChangeSinceFirstSync *NetWorthChangeSinceFirstSync `json:"changeSinceFirstSync,omitempty" doc:"Net worth change since the first bank-sync checkpoint instant; absent when none exists at or before the cut"`
+}
+
+// NetWorthChangeSinceFirstSync is the server-owned "since first sync"
+// statistic: the current net worth minus the net worth recorded at the
+// first bank-sync checkpoint instant, replayed through the same
+// recorded-history application as the current position. Fraction is
+// Amount divided by the absolute baseline, absent when the baseline is
+// zero. Date is the UTC day of that first sync instant.
+type NetWorthChangeSinceFirstSync struct {
+	Amount           float64  `json:"amount" doc:"Current net worth minus baseline net worth, in dollars"`
+	BaselineNetWorth float64  `json:"baselineNetWorth" doc:"Net worth recorded at the first bank-sync checkpoint instant, in dollars"`
+	Date             string   `json:"date" doc:"UTC day of the first bank-sync checkpoint instant"`
+	Fraction         *float64 `json:"fraction,omitempty" doc:"Amount divided by the absolute baseline; absent when the baseline is zero"`
 }
 
 type PositionAccount struct {

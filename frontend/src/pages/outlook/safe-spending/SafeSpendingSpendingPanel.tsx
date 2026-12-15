@@ -6,7 +6,7 @@ import { TransactionDetail } from "../../../components/activity/TransactionDetai
 import { categoryIcon } from "../../../components/categories/CategoryPicker.tsx";
 import { useTransactionSelection } from "../../../components/activity/useTransactionSelection.ts";
 import { useTransferPeers } from "../../../components/activity/useTransferPeers.ts";
-import { dateLabel, exactMoney } from "../../../domain/format.ts";
+import { dateLabel, money } from "../../../domain/format.ts";
 import type { Account, Transaction } from "../../../domain/model.ts";
 import type { TransactionOrder } from "../../../domain/transactionSort.ts";
 import { amountText } from "./amountText.ts";
@@ -24,7 +24,7 @@ import { TransactionSectionView } from "./TransactionSectionView.tsx";
 
 function countAverageText(count: number, average: number | null): string {
 	if (average === null) return `${count} × ${labels.unavailable} avg`;
-	return `${count} × ${exactMoney(average)} avg`;
+	return `${count} × ${money(average)} avg`;
 }
 
 function typicalText(typical: number | null): string | null {

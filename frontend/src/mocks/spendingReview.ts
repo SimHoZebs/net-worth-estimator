@@ -64,6 +64,7 @@ export function spendingReviewFixture(
 		merchants: [],
 		recurring: [],
 		activity: spendingActivity(),
+		anchoredActivity: [],
 		...overrides,
 	};
 }

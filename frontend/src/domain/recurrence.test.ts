@@ -164,12 +164,6 @@ describe("current schedule recurrence reader", () => {
 				startDate: "2026-01-06",
 			}),
 		).toEqual({ unit: "day", interval: 1 });
-		expect(
-			recurrenceFromScheduleLike({
-				recurrence: { unit: "month", interval: 1 },
-				startDate: "2026-01-06",
-			}),
-		).toEqual({ unit: "month", interval: 1, monthlyMode: "byDate" });
 	});
 	it.each([
 		undefined,
@@ -188,6 +182,7 @@ describe("current schedule recurrence reader", () => {
 		{ unit: "week", interval: 1, weekdays: [2, 7] },
 		{ unit: "week", interval: 1, weekdays: [3] },
 		{ unit: "month", interval: 1, monthlyMode: "byWeek" },
+		{ unit: "month", interval: 1 },
 		{ unit: "day", interval: 1, weekdays: [2] },
 		{ unit: "year", interval: 1, monthlyMode: "byDate" },
 	])("rejects malformed current recurrence %#", (recurrence) => {

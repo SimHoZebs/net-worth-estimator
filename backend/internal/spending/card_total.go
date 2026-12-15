@@ -95,8 +95,8 @@ func CardTotalForAccount(input Input, accountID string) CardTotal {
 
 // RecordedRows builds spending rows from a stored model the way the
 // spending review handler does: amounts resolve through the Safe
-// Spending evidence cut (recordedAmounts), with a static-descriptor
-// fallback for rows the replayed cut did not record; anything else stays
+// Spending evidence cut (recordedAmounts), with the shared fixed-amount
+// rule as fallback for rows the replayed cut did not record; anything else stays
 // unknown (AmountKnown false, amount zero). Categories overlay from the
 // caller's category map. Receipts are left for the caller to attach.
 func RecordedRows(model *types.FinancialModel, recordedAmounts map[string]float64, categories map[string]types.TransactionCategory) []Row {
@@ -126,18 +126,9 @@ func RecordedRows(model *types.FinancialModel, recordedAmounts map[string]float6
 	return rows
 }
 
-// staticAmount resolves a descriptor whose inputs are all literals, so a
-// recorded row the replayed evidence cut did not reach still prices from
-// its own static amount. Provider-backed amounts stay unknown here.
+// staticAmount prices a recorded row the replayed evidence cut did not
+// reach from its own fixed figure, through the one shared fixed-amount
+// rule. Calculated recipes stay unknown here.
 func staticAmount(amount types.TransactionAmountResolution) (float64, bool) {
-	for _, binding := range amount.Inputs {
-		if binding.Source != types.AmountInputSourceLiteral {
-			return 0, false
-		}
-	}
-	value, err := domain.ResolveTransactionAmountDescriptor(amount, &domain.AmountProviderContext{})
-	if err != nil {
-		return 0, false
-	}
-	return value, true
+	return domain.FixedAmount(amount)
 }

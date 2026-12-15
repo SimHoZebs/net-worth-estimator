@@ -1,4 +1,3 @@
-export const RUNTIME_CONFIG_KEY = "__WAYPOINT_CONFIG__";
 export const DEFAULT_RUNTIME_API_BASE_URL = "";
 
 export interface WaypointRuntimeConfig {

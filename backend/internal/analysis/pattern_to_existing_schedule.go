@@ -79,12 +79,8 @@ func patternDisplayAmount(facts map[string]types.TransactionFacts, transactions 
 		}
 	}
 	if transaction, ok := transactions[transactionID]; ok {
-		if expr, ok := transaction.Amount.Config["expression"]; ok {
-			if s, ok := expr.(string); ok {
-				if parsed, err := parsePatternAmount(s); err == nil {
-					return parsed
-				}
-			}
+		if value, fixed := domain.FixedAmount(transaction.Amount); fixed {
+			return formatCents(math.Abs(value))
 		}
 	}
 	return ""

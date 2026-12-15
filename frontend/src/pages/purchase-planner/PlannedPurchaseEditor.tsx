@@ -5,7 +5,7 @@ import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSumm
 import { previewSafeSpendingSummary } from "@/api/generated/endpoints.ts";
 import type { Account, PlannedPurchase } from "../../domain/model.ts";
 import { visibleAccounts } from "../../domain/model.ts";
-import { exactMoney, money, monthDay } from "../../domain/format.ts";
+import { money, monthDay } from "../../domain/format.ts";
 import { plannedPurchaseSchema } from "../../domain/modelSchemas.ts";
 import { serverQueryClient } from "../../state/serverQuery.ts";
 import { useSavedPurchases } from "../../state/savedState.ts";
@@ -86,7 +86,7 @@ export function previewSentence(
 	if (placement.status === "placed") {
 		return {
 			text: `Lands on the ${placement.paycheckDate ? monthDay(placement.paycheckDate) : ""} paycheck and leaves ${
-				left != null ? exactMoney(left) : "…"
+				left != null ? money(left) : "…"
 			} for card spending.`,
 			tone,
 		};
@@ -105,7 +105,7 @@ export function previewSentence(
 				total === 1 ? "paycheck" : "paychecks"
 			}; covered by the ${
 				placement.paycheckDate ? monthDay(placement.paycheckDate) : ""
-			} paycheck, which then leaves ${left != null ? exactMoney(left) : "…"}.`,
+			} paycheck, which then leaves ${left != null ? money(left) : "…"}.`,
 			tone,
 		};
 	}

@@ -1,4 +1,4 @@
-import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { ScheduleRow } from "@/api/generated/model/scheduleRow.ts";
 import type { Account } from "@/domain/model.ts";
 import { billCandidates as buildBillCandidates } from "@/domain/safeSpendingBills.ts";
 import {
@@ -35,7 +35,7 @@ export const emptySafeSpendingAutomatic: SafeSpendingAutomatic = {
 
 type SafeSpendingSelectionInput = {
 	accounts: Account[];
-	schedules: Schedule[];
+	schedules: ScheduleRow[];
 	settings: SafeSpendingSettings;
 	automatic: SafeSpendingAutomatic;
 };

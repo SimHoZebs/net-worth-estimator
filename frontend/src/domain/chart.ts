@@ -97,7 +97,7 @@ export interface AccountTrendSeries {
  * weight. Keyed by nothing: callers assign them through
  * assignAccountDashes.
  */
-export const ACCOUNT_LINE_DASHES: ReadonlyArray<string | undefined> = [
+const ACCOUNT_LINE_DASHES: ReadonlyArray<string | undefined> = [
 	undefined, // solid
 	"6 3", // dash
 	"1.5 3", // dots

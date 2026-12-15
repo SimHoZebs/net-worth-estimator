@@ -301,6 +301,38 @@ func recurrenceFromFrequency(frequency types.Frequency, startDate string) types.
 	}
 }
 
+// FrequencyFromRecurrence maps a schedule recurrence back to the loan-term
+// frequency that would rebuild it, the inverse of recurrenceFromFrequency.
+// Recurrences the frequency vocabulary cannot express (every-2-weeks,
+// by-weekday monthly, multi-weekday weekly, and the like) report false so
+// callers surface an explicit notice instead of inventing a frequency.
+func FrequencyFromRecurrence(recurrence types.Recurrence) (types.Frequency, bool) {
+	switch recurrence.Unit {
+	case types.RecurrenceDay:
+		if recurrence.Interval == 1 {
+			return types.FrequencyDaily, true
+		}
+	case types.RecurrenceWeek:
+		if recurrence.Interval == 1 && len(recurrence.Weekdays) == 1 {
+			return types.FrequencyWeekly, true
+		}
+	case types.RecurrenceMonth:
+		if recurrence.MonthlyMode == types.RecurrenceMonthlyByDate {
+			if recurrence.Interval == 1 {
+				return types.FrequencyMonthly, true
+			}
+			if recurrence.Interval == 3 {
+				return types.FrequencyQuarterly, true
+			}
+		}
+	case types.RecurrenceYear:
+		if recurrence.Interval == 1 {
+			return types.FrequencyAnnual, true
+		}
+	}
+	return "", false
+}
+
 // validRecurrence reports whether a recurrence expands. Unknown units,
 // out-of-range intervals, and monthly schedules without a known mode never
 // reach expansion past validation, but expansion must still terminate on

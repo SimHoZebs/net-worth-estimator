@@ -257,7 +257,13 @@ export function AmountBuilder({
 			workspaceAccounts,
 			initialAmount,
 		);
-	const plain = plainLanguageForAmount(amount);
+	const draftFixedAmount =
+		template.id === "fixed" &&
+		(currentFields["amount"] ?? "").trim() !== "" &&
+		Number.isFinite(Number(currentFields["amount"]))
+			? Number(currentFields["amount"])
+			: undefined;
+	const plain = plainLanguageForAmount(amount, draftFixedAmount);
 	const wire = JSON.stringify(amount, null, 2);
 	const templatePickerId = useId();
 	return (

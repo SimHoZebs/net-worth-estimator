@@ -54,6 +54,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
@@ -742,6 +743,11 @@ func (h *Handler) groupFeed(ctx context.Context, input *groupFeedInput) (*groupF
 		return nil, api.SocialProblem(http.StatusBadRequest, err.Error())
 	}
 	filtered := applyFeedFilters(items, filters)
+	for index := range filtered {
+		if value, fixed := domain.FixedAmount(filtered[index].Transaction.Amount); fixed {
+			filtered[index].FixedAmount = &value
+		}
+	}
 	totals := sumFeedTotals(filtered)
 	page, next, hasMore := pageFeedItems(filtered, filters.cursor, filters.limit)
 	output := &groupFeedOutput{}
@@ -877,7 +883,7 @@ func sumFeedTotals(items []store.GroupFeedItem) store.GroupFeedTotals {
 		if item.Transaction.Pending {
 			totals.PendingCount++
 		}
-		amount, fixed := store.FeedLiteralAmount(item.Transaction.Amount)
+		amount, fixed := domain.FixedAmount(item.Transaction.Amount)
 		if !fixed {
 			totals.VaryingCount++
 			continue

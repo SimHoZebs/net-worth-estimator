@@ -28,20 +28,13 @@ func preserveOccurredTime(candidate, stored types.Transaction) types.Transaction
 }
 
 func transactionAmountCents(transaction types.Transaction) (int64, bool) {
-	if transaction.Amount.Resolver != "expression" {
-		return 0, false
-	}
-	raw, ok := transaction.Amount.Config["expression"].(string)
-	if !ok {
-		return 0, false
-	}
-	amount, err := domain.ParseNumericAmount(raw)
-	if err != nil {
+	value, fixed := domain.FixedAmount(transaction.Amount)
+	if !fixed {
 		return 0, false
 	}
 	// Skip (false) when the literal is outside money.Cents' domain; the
 	// caller treats the row as unpriced, never as zero.
-	return money.Cents(amount.Value)
+	return money.Cents(value)
 }
 
 // Bank rows never carry both sides; the source leg alone marks an outflow.

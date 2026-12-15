@@ -11,6 +11,8 @@ import type { Transaction } from './transaction.ts';
 export interface InboxShareItem {
   copyTransactionId?: string;
   decidedAt?: number;
+  /** Preview transaction fixed amount; absent when calculated or unauthorized */
+  fixedAmount?: number;
   kind: InboxShareItemKind;
   ownerUserId: string;
   receivedAt: number;

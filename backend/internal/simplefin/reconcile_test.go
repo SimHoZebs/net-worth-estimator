@@ -86,7 +86,7 @@ func TestTransactionAmountCentsUsesNumericAmountParser(t *testing.T) {
 		{name: "nonfinite", raw: "Inf", resolver: "expression"},
 		{name: "calculated", raw: "1 + 2", resolver: "expression"},
 		{name: "wrong resolver", raw: "1", resolver: "literal"},
-		{name: "inputs remain caller-owned", raw: "1", resolver: "expression", inputs: map[string]types.AmountInputBinding{"rate": {Source: "literal", Value: 1.0}}, want: 100, ok: true},
+		{name: "bound inputs are not a fixed figure", raw: "1", resolver: "expression", inputs: map[string]types.AmountInputBinding{"rate": {Source: "literal", Value: 1.0}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			transaction := types.Transaction{Amount: types.TransactionAmountResolution{Resolver: tc.resolver, Config: map[string]any{"expression": tc.raw}, Inputs: tc.inputs}}

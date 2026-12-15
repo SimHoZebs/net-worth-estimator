@@ -508,7 +508,7 @@ func schemaStatements() []string {
 			projection_start TEXT NOT NULL DEFAULT '',
 			horizon_end TEXT NOT NULL DEFAULT '',
 			calendar_timezone TEXT NOT NULL DEFAULT 'UTC',
-			engine_version TEXT NOT NULL DEFAULT 'v3',
+			engine_version TEXT NOT NULL DEFAULT 'v4',
 			trial_count INTEGER NOT NULL DEFAULT 400,
 			stochastic_seed INTEGER,
 			det_evaluations_json TEXT NOT NULL DEFAULT '',

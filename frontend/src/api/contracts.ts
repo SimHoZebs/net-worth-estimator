@@ -773,7 +773,7 @@ function toGeneratedPlannedPurchase(
 	};
 }
 
-export function toGeneratedEvaluationTables(
+function toGeneratedEvaluationTables(
 	tables: EvaluationTables,
 ): GeneratedEvaluationTables {
 	const generated = {} as GeneratedEvaluationTables;
@@ -837,7 +837,7 @@ export function toGeneratedFinancialModel(
 	};
 }
 
-export function toGeneratedProjectionRuntimeSettings(
+function toGeneratedProjectionRuntimeSettings(
 	settings: ProjectionRuntimeSettings,
 ): GeneratedProjectionRuntimeSettings {
 	return {
@@ -987,6 +987,14 @@ export function normalizeCurrentPosition(
 		// A null account list means no positions were reported; the dialog
 		// renders it exactly like an empty list.
 		accounts: result.accounts ?? [],
+		...(result.changeSinceFirstSync
+			? {
+					changeSinceFirstSync: {
+						...result.changeSinceFirstSync,
+						fraction: result.changeSinceFirstSync.fraction ?? null,
+					},
+				}
+			: {}),
 	};
 }
 
@@ -1170,6 +1178,7 @@ function buildReachedDatePath(
 	value: Record<string, unknown>,
 ): GeneratedReachedDatePathResult {
 	return {
+		alreadyMet: requiredBoolean(value.alreadyMet),
 		firstReachedDate: requiredNullableString(value.firstReachedDate),
 		reached: requiredBoolean(value.reached),
 	};
@@ -1519,6 +1528,23 @@ function projectionNullableString(value: unknown): string | null {
 	return projectionString(value);
 }
 
+function projectionNetWorthChange(
+	value: unknown,
+):
+	| import("./generated/model/netWorthChangeSinceFirstSync.ts").NetWorthChangeSinceFirstSync
+	| undefined {
+	if (value === undefined || value === null) return undefined;
+	const record = requiredRecord(value);
+	return {
+		amount: projectionFiniteNumber(record.amount),
+		baselineNetWorth: projectionFiniteNumber(record.baselineNetWorth),
+		date: projectionString(record.date),
+		...(record.fraction === undefined
+			? {}
+			: { fraction: projectionFiniteNumber(record.fraction) }),
+	};
+}
+
 function projectionFiniteNumber(value: unknown): number {
 	if (typeof value !== "number" || !Number.isFinite(value))
 		throw new Error(PROJECTION_ERROR);
@@ -1645,6 +1671,9 @@ export function normalizeProjectionResult(value: unknown): ProjectionResult {
 	const totals = projectionRecord(result.totals);
 	const milestones = projectionRecord(result.milestones);
 	const summary = projectionRecord(result.summary);
+	const changeSinceFirstSync = projectionNetWorthChange(
+		summary.changeSinceFirstSync,
+	);
 	if (
 		result.accountSummaries !== null &&
 		result.accountSummaries !== undefined &&
@@ -1721,6 +1750,7 @@ export function normalizeProjectionResult(value: unknown): ProjectionResult {
 		summary: {
 			currentNetWorth: projectionFiniteNumber(summary.currentNetWorth),
 			finalNetWorth: projectionFiniteNumber(summary.finalNetWorth),
+			...(changeSinceFirstSync ? { changeSinceFirstSync } : {}),
 		},
 		evaluations: normalizeEvaluationResultTables(result.evaluations),
 		transactionEvents:

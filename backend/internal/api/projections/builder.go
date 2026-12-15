@@ -17,7 +17,7 @@ import (
 // authoritative write invalidates the whole window; the next canonical request
 // recomputes it and publishes the assembled result atomically.
 
-const unifiedEngineVersion = "v3"
+const unifiedEngineVersion = "v4"
 
 // canonicalEvalJSON serializes evaluation tables in EvaluationTypeOrder
 // via the tables codec.
@@ -178,7 +178,7 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 	// recorded history plus the projected rows, events sorted, the
 	// stored model), so the cold response equals the warm one without
 	// rereading storage.
-	served, err := s.assembleComputedDeterministic(model, settings, state, write, result)
+	served, err := s.assembleComputedDeterministic(model, settings, state, write, result, path)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 // from storage: recorded history computed live, the write's projected
 // rows, its events sorted by date and sequence, and the computed
 // evaluation tables.
-func (s *handler) assembleComputedDeterministic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, state types.ProjectionState, write store.DeterministicProjectionWrite, computed types.ProjectionResult) (*types.ProjectionResult, error) {
+func (s *handler) assembleComputedDeterministic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, state types.ProjectionState, write store.DeterministicProjectionWrite, computed types.ProjectionResult, path *types.ProjectionPath) (*types.ProjectionResult, error) {
 	history, initialBalances, err := domain.HistoricalProjectionRows(model, settings, types.ModelOverrides{})
 	if err != nil {
 		return nil, err
@@ -213,7 +213,10 @@ func (s *handler) assembleComputedDeterministic(model *types.FinancialModel, set
 		}
 		return events[i].Sequence < events[j].Sequence
 	})
-	served := domain.RenderProjectionResult(rows, events, *model, initialBalances, types.IsoDate(state.ProjectionStart))
+	// Thread the build replay's captured first-sync baseline and actual
+	// history cut so the served summary matches the computed result
+	// without a second replay.
+	served := domain.RenderProjectionResultWithFirstSync(rows, events, *model, initialBalances, types.IsoDate(state.ProjectionStart), path.HistoryCutInstant, path.FirstSyncInstant, path.FirstSyncBalances)
 	served.Evaluations = computed.Evaluations
 	return served, nil
 }
@@ -223,6 +226,9 @@ func (s *handler) assembleComputedDeterministic(model *types.FinancialModel, set
 func (s *handler) deterministicWrite(state types.ProjectionState, path *types.ProjectionPath, result types.ProjectionResult, evalJSON string, selected *types.EvaluationTables) (store.DeterministicProjectionWrite, error) {
 	write := store.DeterministicProjectionWrite{
 		StateID: state.ID, Revision: state.Revision, EvaluationsJSON: evalJSON,
+		// Persist the summary statistic computed by the build replay so
+		// stored reads serve it verbatim instead of replaying again.
+		ChangeSinceFirstSync: result.Summary.ChangeSinceFirstSync,
 	}
 	for _, row := range path.Rows {
 		if row.IsHistorical || string(row.Date) < state.ProjectionStart {
@@ -457,7 +463,9 @@ func (s *handler) readDeterministic(model *types.FinancialModel, settings *types
 		}
 		return events[i].Sequence < events[j].Sequence
 	})
-	result := domain.RenderProjectionResult(rows, events, *model, initialBalances, types.IsoDate(state.ProjectionStart))
+	// The statistic was computed by the build replay and persisted with
+	// the payload; serve it verbatim instead of replaying history again.
+	result := domain.RenderProjectionResultWithStoredChange(rows, events, *model, initialBalances, types.IsoDate(state.ProjectionStart), payload.ChangeSinceFirstSync)
 	result.Evaluations = tables
 	if err := s.applyStoredFundingIconKinds(result); err != nil {
 		return nil, false, err

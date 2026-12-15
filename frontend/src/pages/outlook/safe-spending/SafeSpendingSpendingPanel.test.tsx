@@ -167,6 +167,19 @@ function baseReview(overrides: Partial<SpendingReview> = {}): SpendingReview {
 			total: 46,
 			count: 2,
 		}),
+		anchoredActivity: [
+			...groceries.slice(2).map((id) => spendingRow(id)),
+			...[
+				"needs-1",
+				"needs-2",
+				"transit-1",
+				"transit-2",
+				"shop-1",
+				"shop-2",
+				"shop-3",
+				"mystery-shop",
+			].map((id) => spendingRow(id)),
+		],
 		...overrides,
 	});
 }
@@ -468,6 +481,9 @@ describe("safe spending Spending tab", () => {
 			total: 60,
 			count: 1,
 		});
+		review.anchoredActivity = [
+			spendingRow("grocery-2", { amount: 10, spendingAmount: 10 }),
+		];
 		render(<Panel review={review} savedRows={baseSaved()} />);
 		fireEvent.click(screen.getByRole("button", { name: /Groceries/ }));
 		const table = screen.getByRole("table", {

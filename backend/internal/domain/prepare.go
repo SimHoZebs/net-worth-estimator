@@ -42,6 +42,11 @@ type appliedHistory struct {
 	// Persistence uses this exact set so a sub-dollar balance change is never
 	// mistaken for a no-op.
 	noopCheckpointKeys map[ObservationKey]struct{}
+	// captureBalances are the recorded balances at the requested capture
+	// instant (the first bank-sync instant), captured mid-replay so the
+	// since-first-sync statistic needs no second replay. Nil when no
+	// capture was requested.
+	captureBalances map[string]float64
 }
 
 // historyEvent is the single unified input for applying recorded history: either one transaction/rule
@@ -202,6 +207,7 @@ type historyEvidence struct {
 	snapshots          []types.HistoricalObservationSnapshot
 	latestObserved     map[string]types.Checkpoint
 	noopCheckpointKeys map[ObservationKey]struct{}
+	captureBalances    map[string]float64
 }
 
 // executeHistoryOccurrence applies one occurrence, mapping amount failures to
@@ -249,7 +255,7 @@ func applyHistoryObservation(runtime *TransitionRuntime, observation types.Check
 // no-op resets derive from the recorded side, so the single pass replaces
 // the former recorded-only plus modeled replays without changing their
 // merged result.
-func runUnifiedHistoryEvents(recorded, modeled *TransitionRuntime, events []historyEvent) (*historyEvidence, error) {
+func runUnifiedHistoryEvents(recorded, modeled *TransitionRuntime, events []historyEvent, captureInstant int64) (*historyEvidence, error) {
 	evidence := &historyEvidence{
 		latestObserved:     map[string]types.Checkpoint{},
 		noopCheckpointKeys: map[ObservationKey]struct{}{},
@@ -266,7 +272,12 @@ func runUnifiedHistoryEvents(recorded, modeled *TransitionRuntime, events []hist
 		}
 		evidence.snapshots = append(evidence.snapshots, snapshot)
 	}
+	captured := captureInstant <= 0
 	for _, event := range events {
+		if !captured && event.instant > captureInstant {
+			evidence.captureBalances = SnapshotBalances(recorded.State.Balances)
+			captured = true
+		}
 		if event.execDate != currentDay {
 			flushDay()
 			currentDay = event.execDate
@@ -289,6 +300,9 @@ func runUnifiedHistoryEvents(recorded, modeled *TransitionRuntime, events []hist
 			return nil, err
 		}
 	}
+	if !captured {
+		evidence.captureBalances = SnapshotBalances(recorded.State.Balances)
+	}
 	flushDay()
 	return evidence, nil
 }
@@ -305,6 +319,13 @@ func runUnifiedHistoryEvents(recorded, modeled *TransitionRuntime, events []hist
 // observation on a tie with owner observations last at the same instant,
 // and each account anchors independently so arrival order never matters.
 func applyChronologicalHistoryUnified(model *types.FinancialModel, projectionStartDate string, cutInstant int64) (*appliedHistory, error) {
+	return applyChronologicalHistoryUnifiedCapture(model, projectionStartDate, cutInstant, 0)
+}
+
+// applyChronologicalHistoryUnifiedCapture additionally captures the
+// recorded balances at captureInstant (events at the instant included)
+// during the same forward pass. A captureInstant of zero disables capture.
+func applyChronologicalHistoryUnifiedCapture(model *types.FinancialModel, projectionStartDate string, cutInstant int64, captureInstant int64) (*appliedHistory, error) {
 	for _, checkpoint := range model.Checkpoints {
 		day := FormatIsoDate(time.Unix(CheckpointInstant(checkpoint), 0).UTC())
 		if CompareIsoDates(day, projectionStartDate) > 0 {
@@ -325,7 +346,7 @@ func applyChronologicalHistoryUnified(model *types.FinancialModel, projectionSta
 	historyReplayPasses.Add(1)
 	recorded := newHistoryRuntime(model, projectionStartDate)
 	modeled := newHistoryRuntime(model, projectionStartDate)
-	evidence, err := runUnifiedHistoryEvents(recorded, modeled, events)
+	evidence, err := runUnifiedHistoryEvents(recorded, modeled, events, captureInstant)
 	if err != nil {
 		return nil, err
 	}
@@ -338,6 +359,7 @@ func applyChronologicalHistoryUnified(model *types.FinancialModel, projectionSta
 		includeStartDateEvents: true,
 		latestObserved:         evidence.latestObserved,
 		noopCheckpointKeys:     evidence.noopCheckpointKeys,
+		captureBalances:        evidence.captureBalances,
 	}, nil
 }
 
@@ -379,13 +401,23 @@ func prepareRecordedProjectionPosition(model *types.FinancialModel, settings *ty
 			}}}
 		}
 	}
-	return preparePositionWithValidator(model, startDate, cutInstant, overrides, ValidateFinancialModel)
+	captureInstant := int64(0)
+	if firstSync, ok := firstBankSyncInstant(model); ok && firstSync > 0 && firstSync <= cutInstant {
+		captureInstant = firstSync
+	}
+	return preparePositionWithValidator(model, startDate, cutInstant, overrides, ValidateFinancialModel, captureInstant)
 }
 
 // prepareFinancePositionAt applies recorded history for ordinary finance reads
 // (current position, account balances) using pure finance validation, so
 // no evaluation-owned check can block history.
 func prepareFinancePositionAt(model *types.FinancialModel, startDate string, cutInstant int64, overrides types.ModelOverrides) (*preparedPosition, error) {
+	return prepareFinancePositionAtCapture(model, startDate, cutInstant, overrides, 0)
+}
+
+// prepareFinancePositionAtCapture is prepareFinancePositionAt with a
+// mid-replay balance capture at captureInstant (zero disables capture).
+func prepareFinancePositionAtCapture(model *types.FinancialModel, startDate string, cutInstant int64, overrides types.ModelOverrides, captureInstant int64) (*preparedPosition, error) {
 	// Historical finance reads ignore later observations. Projection preparation
 	// retains its future-checkpoint validation. Copy before filtering so a read
 	// cannot alter the caller's model or its checkpoint backing array.
@@ -399,10 +431,10 @@ func prepareFinancePositionAt(model *types.FinancialModel, startDate string, cut
 		}
 		model = &cutModel
 	}
-	return preparePositionWithValidator(model, startDate, cutInstant, overrides, ValidateFinanceModel)
+	return preparePositionWithValidator(model, startDate, cutInstant, overrides, ValidateFinanceModel, captureInstant)
 }
 
-func preparePositionWithValidator(model *types.FinancialModel, startDate string, cutInstant int64, overrides types.ModelOverrides, validate func(*types.FinancialModel) []types.ModelValidationIssue) (*preparedPosition, error) {
+func preparePositionWithValidator(model *types.FinancialModel, startDate string, cutInstant int64, overrides types.ModelOverrides, validate func(*types.FinancialModel) []types.ModelValidationIssue, captureInstant int64) (*preparedPosition, error) {
 	if model == nil {
 		model = &types.FinancialModel{Evaluations: types.EmptyEvaluationTables()}
 	}
@@ -426,7 +458,7 @@ func preparePositionWithValidator(model *types.FinancialModel, startDate string,
 			Path:     []any{"fallbackProjectionStartDate"},
 		}}}
 	}
-	applied, err := applyChronologicalHistoryUnified(&effectiveModel, startDate, cutInstant)
+	applied, err := applyChronologicalHistoryUnifiedCapture(&effectiveModel, startDate, cutInstant, captureInstant)
 	if err != nil {
 		return nil, err
 	}
@@ -456,20 +488,26 @@ func PrepareSimulationRequest(model *types.FinancialModel, settings *types.Proje
 	prepared := &types.PreparedProjection{
 		EffectiveModel:      effectiveModel,
 		HistoricalSnapshots: position.snapshots,
-		Request: types.SimulationRequest{
-			Model: types.SimulationInputs{
-				Accounts:     effectiveModel.Accounts,
-				Transactions: effectiveModel.Transactions,
-				Schedules:    effectiveModel.Schedules,
-				PaymentTerms: effectiveModel.PaymentTerms,
-			},
-			InitialState:           *position.state,
-			StartDate:              settings.FallbackProjectionStartDate,
-			EndDate:                AddYearsClamped(settings.FallbackProjectionStartDate, settings.HorizonYears),
-			IncludeStartDateEvents: true,
-			MonteCarloSample:       monteCarloSample,
-			HistoryCutInstant:      cutInstant,
+	}
+	if position.appliedHistory != nil && position.appliedHistory.captureBalances != nil {
+		if firstSync, ok := firstBankSyncInstant(model); ok {
+			prepared.FirstSyncInstant = firstSync
+			prepared.FirstSyncBalances = position.appliedHistory.captureBalances
+		}
+	}
+	prepared.Request = types.SimulationRequest{
+		Model: types.SimulationInputs{
+			Accounts:     effectiveModel.Accounts,
+			Transactions: effectiveModel.Transactions,
+			Schedules:    effectiveModel.Schedules,
+			PaymentTerms: effectiveModel.PaymentTerms,
 		},
+		InitialState:           *position.state,
+		StartDate:              settings.FallbackProjectionStartDate,
+		EndDate:                AddYearsClamped(settings.FallbackProjectionStartDate, settings.HorizonYears),
+		IncludeStartDateEvents: true,
+		MonteCarloSample:       monteCarloSample,
+		HistoryCutInstant:      cutInstant,
 	}
 	return prepared, nil
 }

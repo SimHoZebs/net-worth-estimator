@@ -46,7 +46,7 @@ export interface AggregatedEdge {
 // PROVISIONAL grouping threshold (VIS-01 leaves grouping thresholds open):
 // edges below this share of the largest visible edge fold into one "other
 // flows" group per origin/kind/movement. Change only with that decision.
-export const SMALL_EDGE_SHARE = 0.03;
+const SMALL_EDGE_SHARE = 0.03;
 
 export function aggregateFlowEdges(edges: FlowEdge[]): AggregatedEdge[] {
 	if (edges.length === 0) return [];
@@ -253,10 +253,10 @@ export function describeFlowEdge(
 
 // PROVISIONAL summary cap: a flow tooltip names at most this many source
 // transactions, then points at the edge inspector for the rest.
-export const TOOLTIP_SOURCE_CAP = 3;
+const TOOLTIP_SOURCE_CAP = 3;
 
 /** Largest source transactions first, capped for compact summaries. */
-export function topLaneSources(
+function topLaneSources(
 	edge: Pick<FlowEdge, "sources">,
 	cap: number = TOOLTIP_SOURCE_CAP,
 ): FlowEdge["sources"] {

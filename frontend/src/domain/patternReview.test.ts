@@ -6,7 +6,6 @@ import {
 	reviewDirection,
 	reviewPurposeLabel,
 	reviewSummary,
-	reviewTabFor,
 	reviewTitle,
 } from "./patternReview.ts";
 import type { Transaction } from "./model.ts";
@@ -138,15 +137,15 @@ describe("pattern review grouping", () => {
 		const rejected = payment("two", {
 			review: { decision: "rejected", provider: "acme", answeredAt: 1 },
 		});
-		expect(reviewTabFor([confirmed, rejected])).toBe("saved");
-		expect(reviewTabFor([rejected])).toBe("dismissed");
-		expect(reviewTabFor([payment("three", { dismissed: true })])).toBe(
-			"dismissed",
+		const tabOf = (findings: AnalysisFinding[]) =>
+			groupPatternReviews(findings)[0]!.tab;
+		expect(tabOf([confirmed, rejected])).toBe("saved");
+		expect(tabOf([rejected])).toBe("dismissed");
+		expect(tabOf([payment("three", { dismissed: true })])).toBe("dismissed");
+		expect(tabOf([payment("four")])).toBe("review");
+		expect(tabOf([payment("five", { stale: true, status: "withdrawn" })])).toBe(
+			"review",
 		);
-		expect(reviewTabFor([payment("four")])).toBe("review");
-		expect(
-			reviewTabFor([payment("five", { stale: true, status: "withdrawn" })]),
-		).toBe("review");
 	});
 });
 

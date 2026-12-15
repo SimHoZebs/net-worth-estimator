@@ -48,15 +48,23 @@ func EvaluateNetWorthThresholdTimeline(timeline *types.EvaluationTimeline, targe
 	// Cent comparison: the verdict agrees with the displayed (cent-rounded)
 	// row values rather than sub-cent exact internals.
 	roundedTarget := roundCurrency(target)
+	firstProjectedDate := (*string)(nil)
 	for index := range timeline.Rows {
 		row := &timeline.Rows[index]
-		if !row.IsHistorical && roundCurrency(row.NetWorth) >= roundedTarget {
-			date := row.Date
+		if row.IsHistorical {
+			continue
+		}
+		date := row.Date
+		if firstProjectedDate == nil {
+			firstProjectedDate = &date
+		}
+		if roundCurrency(row.NetWorth) >= roundedTarget {
 			firstReachedDate = &date
 			break
 		}
 	}
 	return ReachedDatePathResult{
+		AlreadyMet:       firstReachedDate != nil && firstProjectedDate != nil && *firstReachedDate == *firstProjectedDate,
 		Reached:          firstReachedDate != nil,
 		FirstReachedDate: firstReachedDate,
 	}

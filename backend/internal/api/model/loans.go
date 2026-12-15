@@ -74,6 +74,15 @@ func (s *handler) updateLoan(ctx context.Context, input *struct {
 		if err != nil {
 			return nil, huma.Error409Conflict(err.Error())
 		}
+		// A stored recurrence the frequency vocabulary cannot express is
+		// preserved verbatim: the editor shows an explicit notice for it
+		// and saving other terms must not rewrite its cadence.
+		if _, expressible := domain.FrequencyFromRecurrence(charge.Recurrence); !expressible {
+			bundle.Schedules[0].Recurrence = charge.Recurrence
+		}
+		if _, expressible := domain.FrequencyFromRecurrence(payment.Recurrence); !expressible {
+			bundle.Schedules[1].Recurrence = payment.Recurrence
+		}
 		// Preserve exact descriptors and input aliases when their terms did
 		// not change. Name-only edits cannot rewrite financial behavior.
 		if input.Body.AnnualRate == rate {

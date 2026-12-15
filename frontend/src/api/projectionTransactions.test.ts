@@ -85,7 +85,6 @@ function fundingGapsOf(transactions: TransactionResult[]) {
 			currentNetWorth: 0,
 			accountBalances: new Map(),
 			projectionStartDate: "2026-01-31",
-			firstProjectedDate: "2026-02-05",
 			transactions,
 			model: null,
 			horizonEndDate: null,

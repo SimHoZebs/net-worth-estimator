@@ -4,11 +4,14 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { NetWorthChangeSinceFirstSync } from './netWorthChangeSinceFirstSync.ts';
 import type { PositionAccount } from './positionAccount.ts';
 
 export interface CurrentPosition {
   /** @nullable */
   accounts: PositionAccount[] | null;
   asOfDate: string;
+  /** Net worth change since the first bank-sync checkpoint instant; absent when none exists at or before the cut */
+  changeSinceFirstSync?: NetWorthChangeSinceFirstSync;
   netWorth: number;
 }

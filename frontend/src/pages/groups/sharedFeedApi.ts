@@ -38,6 +38,8 @@ export interface FeedItem {
 	sourceDisplayName: string;
 	audiences: FeedAudience[];
 	transaction: FeedTransaction;
+	/** Served fixed figure; absent when the amount is calculated. */
+	fixedAmount?: number;
 }
 
 export interface FeedTotals {

@@ -13,6 +13,9 @@ type DeterministicProjectionWrite struct {
 	Rows            []types.ProjectionRow
 	Events          []ProjectionEvent
 	Outputs         []types.EvaluationOutput
+	// ChangeSinceFirstSync is the build's summary statistic, persisted
+	// with the payload so stored reads serve it without replaying.
+	ChangeSinceFirstSync *types.NetWorthChangeSinceFirstSync
 }
 
 // StochasticProjectionWrite replaces one published range atomically. The

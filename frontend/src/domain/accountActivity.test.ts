@@ -7,10 +7,18 @@ import {
 } from "../mocks/projection.ts";
 import {
 	accountTransactions,
-	defaultActivityFilters,
 	filterTransactions,
 	isExcluded,
+	type ActivityFilters,
 } from "./accountActivity.ts";
+
+const defaultActivityFilters: ActivityFilters = {
+	query: "",
+	source: "all",
+	direction: "all",
+	period: "all",
+	order: "newest",
+};
 
 const projection = activityProjection();
 const { accounts, transactions, startDate } = financialModelFixture;

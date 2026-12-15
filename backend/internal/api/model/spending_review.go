@@ -26,9 +26,9 @@ type spendingReviewInput struct {
 // user-scoped through the store: model, settings, categories, and transfer
 // links all load inside the caller's scope. Amounts resolve through the
 // Safe Spending evidence cut at the same instant as the summary, returned
-// from the same single evidence pass, with a static-descriptor fallback
-// for rows the replayed cut does not record (for example a hold dated
-// later today); anything else stays unknown. Receipts load only for
+// from the same single evidence pass, with the shared fixed-amount rule
+// as fallback for rows the replayed cut does not record (for example a
+// hold dated later today); anything else stays unknown. Receipts load only for
 // linked transactions, and the spending package decides whether a
 // confirmed receipt allocates its items.
 func (s *handler) getSpendingReview(ctx context.Context, input *spendingReviewInput) (*spendingReviewOutput, error) {

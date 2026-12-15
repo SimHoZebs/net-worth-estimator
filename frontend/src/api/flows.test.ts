@@ -5,7 +5,6 @@ import {
 	type FlowEdge,
 	flowNodeById,
 	flowNodeName,
-	isFlowGraph,
 	readFlowGraph,
 	type FlowGraph,
 } from "./flows.ts";
@@ -93,7 +92,7 @@ describe("flow payload key parity", () => {
 	});
 });
 
-describe("isFlowGraph", () => {
+describe("readFlowGraph payload validation", () => {
 	it("accepts a full graph and narrows generated nullable arrays", () => {
 		const payload = graph();
 		const nullable = {
@@ -102,7 +101,6 @@ describe("isFlowGraph", () => {
 			unmatched: null,
 			coverage: { observedAccounts: null, unobservedAccounts: null },
 		};
-		expect(isFlowGraph(nullable)).toBe(true);
 		expect(readFlowGraph(nullable)).toEqual({
 			...payload,
 			edges: [],
@@ -119,46 +117,47 @@ describe("isFlowGraph", () => {
 	});
 
 	it("rejects a payload missing the contract keys", () => {
-		expect(isFlowGraph({ nodes: [], edges: [] })).toBe(false);
+		expect(() => readFlowGraph({ nodes: [], edges: [] })).toThrow(
+			"missing required graph keys",
+		);
 	});
 
 	it("rejects unknown edge kinds and movements", () => {
 		const payload = graph();
-		expect(
-			isFlowGraph({
+		expect(() =>
+			readFlowGraph({
 				...payload,
 				edges: [{ ...payload.edges[0]!, kind: "mystery" }],
 			}),
-		).toBe(false);
-		expect(
-			isFlowGraph({
+		).toThrow("edge.kind is not a flow kind");
+		expect(() =>
+			readFlowGraph({
 				...payload,
 				edges: [{ ...payload.edges[0]!, movement: "maybe" }],
 			}),
-		).toBe(false);
+		).toThrow("edge.movement is not a flow movement");
 	});
 
 	it("rejects null and non-numeric scalar fields", () => {
 		const payload = graph();
-		expect(
-			isFlowGraph({
+		expect(() =>
+			readFlowGraph({
 				...payload,
 				reconciliation: { ...payload.reconciliation, windowEvents: null },
 			}),
-		).toBe(false);
-		expect(isFlowGraph({ ...payload, endDate: null })).toBe(false);
+		).toThrow("windowEvents must be a finite number");
+		expect(() => readFlowGraph({ ...payload, endDate: null })).toThrow(
+			"endDate must be a string",
+		);
 	});
 
 	it("rejects a non-object payload", () => {
-		expect(isFlowGraph(null)).toBe(false);
-		expect(isFlowGraph("graph")).toBe(false);
+		expect(() => readFlowGraph(null)).toThrow("expected an object");
+		expect(() => readFlowGraph("graph")).toThrow("expected an object");
 	});
 
 	it("rejects non-object row entries instead of dropping them", () => {
 		const payload = graph();
-		expect(
-			isFlowGraph({ ...payload, nodes: [{ ...payload.nodes[0]! }, 42] }),
-		).toBe(false);
 		expect(() =>
 			readFlowGraph({ ...payload, nodes: [{ ...payload.nodes[0]! }, 42] }),
 		).toThrow("nodes[1] must be an object");
@@ -169,7 +168,6 @@ describe("isFlowGraph", () => {
 		const edges = [
 			{ ...payload.edges[0]!, sources: [...payload.edges[0]!.sources, "tx"] },
 		];
-		expect(isFlowGraph({ ...payload, edges })).toBe(false);
 		expect(() => readFlowGraph({ ...payload, edges })).toThrow(
 			"sources[1] must be an object",
 		);
@@ -181,7 +179,6 @@ describe("isFlowGraph", () => {
 			observedAccounts: ["checking", 7],
 			unobservedAccounts: [],
 		};
-		expect(isFlowGraph({ ...payload, coverage })).toBe(false);
 		expect(() => readFlowGraph({ ...payload, coverage })).toThrow(
 			"observedAccounts[1] must be a string",
 		);

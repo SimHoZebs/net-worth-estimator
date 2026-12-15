@@ -6,6 +6,8 @@
  */
 
 export interface ReachedDatePathResult {
+  /** True when the target was already reached on the first projected row */
+  alreadyMet: boolean;
   /** @nullable */
   firstReachedDate: string | null;
   reached: boolean;

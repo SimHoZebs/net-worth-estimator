@@ -9,7 +9,6 @@ import {
 import type { Account } from "@/domain/model.ts";
 import {
 	reviewTransactionsById,
-	savedTransactionToAccountTransaction,
 	spendingActivityRowToAccountTransaction,
 	toSafeSpendingActivity,
 } from "./safeSpendingActivity.ts";
@@ -165,7 +164,7 @@ describe("server spending activity adapter", () => {
 		]);
 	});
 
-	it("prefers server activity rows and synthesizes saved-only drill rows", () => {
+	it("serves past-period drill rows from anchored activity, never from saved rows", () => {
 		const byId = reviewTransactionsById({
 			review: spendingReviewFixture({
 				groups: [
@@ -185,10 +184,10 @@ describe("server spending activity adapter", () => {
 								count: 2,
 								average: 15,
 								typical: null,
-								transactionIds: ["in-activity", "saved-only"],
+								transactionIds: ["in-activity", "anchored-only"],
 							},
 						],
-						transactionIds: ["in-activity", "saved-only"],
+						transactionIds: ["in-activity", "anchored-only"],
 					},
 				],
 				activity: spendingActivity({
@@ -201,11 +200,21 @@ describe("server spending activity adapter", () => {
 					total: 25,
 					count: 1,
 				}),
+				anchoredActivity: [
+					spendingRow("anchored-only", {
+						amount: 5,
+						spendingAmount: 5,
+						direction: "out",
+						sourceAccountId: checking.id,
+						date: "2026-11-12",
+						sortDate: "2026-11-12T00:00:00Z",
+					}),
+				],
 			}),
 			savedTransactions: [
 				transaction("in-activity", { amount: 10 }),
-				transaction("saved-only", {
-					amount: 5,
+				transaction("anchored-only", {
+					amount: 999,
 					fromId: checking.id,
 					startDate: "2026-11-12",
 				}),
@@ -213,9 +222,10 @@ describe("server spending activity adapter", () => {
 			accounts,
 		});
 		expect(byId.get("in-activity")?.amount).toBe(25);
-		expect(byId.get("saved-only")).toMatchObject({
-			transactionId: "saved-only",
+		expect(byId.get("anchored-only")).toMatchObject({
+			transactionId: "anchored-only",
 			amount: 5,
+			spendingAmount: 5,
 			direction: "out",
 			date: "2026-11-12",
 			counterparty: "External spending",
@@ -259,56 +269,66 @@ describe("server spending activity adapter", () => {
 		expect(orphan.to).toBe("Unknown account");
 	});
 
-	it("signs synthesized spending amounts like the server rule", () => {
-		const refund = savedTransactionToAccountTransaction({
-			saved: transaction("refund-only", {
-				fromId: null,
-				toId: checking.id,
-				destinations: [checking.id],
-				amount: 20,
-				category: "FOOD_AND_DRINK_GROCERIES",
+	it("passes server-signed anchored amounts through untouched", () => {
+		const byId = reviewTransactionsById({
+			review: spendingReviewFixture({
+				anchoredActivity: [
+					spendingRow("refund-only", {
+						direction: "in",
+						flow: "income",
+						amount: 20,
+						spendingAmount: -20,
+						sourceAccountId: null,
+						destinations: [checking.id],
+					}),
+					spendingRow("pay-only", {
+						direction: "in",
+						flow: "income",
+						amount: 500,
+						spendingAmount: 0,
+						sourceAccountId: null,
+						destinations: [checking.id],
+					}),
+					spendingRow("unknown-only", {
+						amount: 0,
+						spendingAmount: 0,
+						spendingAmountUnknown: true,
+						amountKnown: false,
+						sourceAccountId: checking.id,
+					}),
+				],
+				activity: spendingActivity({
+					cashPayments: [
+						spendingRow("transfer-only", {
+							flow: "transfer",
+							spendingAmount: 0,
+							amount: 80,
+							amountKnown: false,
+							sourceAccountId: checking.id,
+							destinations: [card.id],
+						}),
+					],
+				}),
 			}),
+			savedTransactions: [
+				transaction("refund-only", { amount: 999, category: "INCOME" }),
+				transaction("pay-only", { amount: 999 }),
+				transaction("unknown-only", { amount: 999, amountKnown: true }),
+				transaction("transfer-only", { amount: 999, amountKnown: true }),
+			],
 			accounts,
 		});
-		expect(refund).toMatchObject({
+		expect(byId.get("refund-only")).toMatchObject({
 			direction: "in",
 			spendingAmount: -20,
 			spendingAmountUnknown: false,
 		});
-		const income = savedTransactionToAccountTransaction({
-			saved: transaction("pay-only", {
-				fromId: null,
-				toId: checking.id,
-				destinations: [checking.id],
-				amount: 500,
-				category: "INCOME",
-			}),
-			accounts,
-		});
-		expect(income.spendingAmount).toBe(0);
-		const unknownOut = savedTransactionToAccountTransaction({
-			saved: transaction("unknown-only", {
-				fromId: checking.id,
-				amount: 0,
-				amountKnown: false,
-			}),
-			accounts,
-		});
-		expect(unknownOut).toMatchObject({
+		expect(byId.get("pay-only")?.spendingAmount).toBe(0);
+		expect(byId.get("unknown-only")).toMatchObject({
 			spendingAmount: 0,
 			spendingAmountUnknown: true,
 		});
-		const transfer = savedTransactionToAccountTransaction({
-			saved: transaction("transfer-only", {
-				fromId: checking.id,
-				toId: card.id,
-				destinations: [card.id],
-				amount: 80,
-				amountKnown: false,
-			}),
-			accounts,
-		});
-		expect(transfer).toMatchObject({
+		expect(byId.get("transfer-only")).toMatchObject({
 			flow: "transfer",
 			spendingAmount: 0,
 			spendingAmountUnknown: false,

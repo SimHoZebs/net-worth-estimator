@@ -1,8 +1,11 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { createLoan, updateLoan } from "@/api/generated/endpoints.ts";
 import type { Account } from "../../domain/model.ts";
-import { literalAmountOf } from "../../domain/transactionRows.ts";
-import { exactMoney, todayIso } from "../../domain/format.ts";
+import { money, todayIso } from "../../domain/format.ts";
+import {
+	recurrenceFromScheduleLike,
+	recurrenceSentence,
+} from "../../domain/recurrence.ts";
 import { useSavedAccounts } from "../../state/savedState.ts";
 import {
 	refreshAccounts,
@@ -28,21 +31,6 @@ const frequencies = [
 	"annual",
 ] as const;
 type Frequency = (typeof frequencies)[number];
-
-/** Loan-term frequency implied by a linked schedule's recurrence. Loan
- * charges and payments are monthly in practice; anything else falls back
- * to monthly rather than blocking the editor. */
-function loanFrequencyOf(schedule?: {
-	recurrence?: { unit?: string; interval?: number } | null;
-}): Frequency {
-	const unit = schedule?.recurrence?.unit;
-	const interval = schedule?.recurrence?.interval;
-	if (unit === "day" && interval === 1) return "daily";
-	if (unit === "week" && interval === 1) return "weekly";
-	if (unit === "month" && interval === 3) return "quarterly";
-	if (unit === "year" && interval === 1) return "annual";
-	return "monthly";
-}
 
 const frequencyOptions = frequencies.map((frequency) => ({
 	value: frequency,
@@ -96,14 +84,23 @@ function LoanForm({
 	const paymentRule = schedules.find(
 		(s) => s.id === item?.display?.paymentScheduleId,
 	);
-	const rateBinding = Object.values(charge?.amount.inputs ?? {}).find(
-		(b) => b.source === "provider" && b.provider === "occurrence-rate",
-	);
-	const rateArguments =
-		rateBinding?.source === "provider"
-			? (rateBinding.arguments as Record<string, unknown>)
-			: undefined;
+	// Served loan terms are the prefill authority: rate, payment,
+	// frequencies, starts, and funding come from the stored rules through
+	// the server, never from re-parsing linked schedule descriptors.
+	const terms = item?.loanTerms;
 	const plain = !!item && !isGroupedDisplay(item);
+	const interestUnsupported = !!terms && !terms.interestFrequency;
+	const paymentUnsupported = !!terms && !terms.paymentFrequency;
+	// A grouped loan whose stored rules the server cannot read as standard
+	// loan terms serves no terms at all: say so instead of offering the
+	// default monthly frequencies as if they described the stored rules.
+	const termsAbsent = !!item && isGroupedDisplay(item) && !terms;
+	const cadenceOf = (schedule: typeof charge) => {
+		const recurrence = recurrenceFromScheduleLike(schedule);
+		return recurrence && schedule
+			? recurrenceSentence(recurrence, schedule.startDate)
+			: null;
+	};
 	const principal = Math.abs(
 		item?.components?.find((c) => c.role === "principal")?.balance ??
 			(plain ? (item?.balance ?? 0) : 0),
@@ -116,28 +113,33 @@ function LoanForm({
 		principal: String(Number(principal.toFixed(2))),
 		interest: String(Number(interest.toFixed(2))),
 		rate: String(
-			typeof rateArguments?.annualRate === "number"
-				? Number((rateArguments.annualRate * 100).toFixed(4))
+			terms
+				? Number((terms.annualRate * 100).toFixed(4))
 				: item && !plain
 					? ""
 					: 0,
 		),
 		payment: String(
-			paymentRule
-				? (literalAmountOf(paymentRule.amount) ?? "")
-				: item && !plain
-					? ""
-					: 0,
+			terms
+				? terms.payment
+				: paymentRule
+					? (paymentRule.fixedAmount ?? "")
+					: item && !plain
+						? ""
+						: 0,
 		),
 		funding:
-			paymentRule?.sourceAccountId ??
+			terms?.fundingAccountId ||
+			paymentRule?.sourceAccountId ||
 			accounts.find((a) => a.id !== item?.id && !isLiability(a) && !a.archived)
-				?.id ??
+				?.id ||
 			"",
-		interestFrequency: loanFrequencyOf(charge),
-		paymentFrequency: loanFrequencyOf(paymentRule),
-		interestStart: charge?.startDate ?? today,
-		paymentStart: paymentRule?.startDate ?? today,
+		interestFrequency:
+			(terms?.interestFrequency as Frequency | undefined) ?? "monthly",
+		paymentFrequency:
+			(terms?.paymentFrequency as Frequency | undefined) ?? "monthly",
+		interestStart: terms?.interestStartDate ?? charge?.startDate ?? today,
+		paymentStart: terms?.paymentStartDate ?? paymentRule?.startDate ?? today,
 	};
 	const [baseline] = useState(initial);
 	const [values, setValues] = useState(initial);
@@ -175,9 +177,8 @@ function LoanForm({
 				principal: Number(values.principal),
 				accruedInterest: Number(values.interest),
 				annualRate:
-					values.rate === baseline.rate &&
-					typeof rateArguments?.annualRate === "number"
-						? rateArguments.annualRate
+					values.rate === baseline.rate && terms
+						? terms.annualRate
 						: Number(values.rate) / 100,
 				payment: Number(values.payment),
 				fundingAccountId: values.funding,
@@ -221,6 +222,13 @@ function LoanForm({
 				className="m-0 flex flex-col gap-5 border-0 p-0"
 			>
 				<legend className="sr-only">Loan terms</legend>
+				{termsAbsent && (
+					<p role="note" className="m-0 text-sm text-muted-foreground">
+						These loan terms can’t be shown as a standard schedule here. The
+						stored rules keep their amounts and cadence; frequency fields stay
+						unavailable for this loan.
+					</p>
+				)}
 				<FieldSet className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
 					<FieldLegend>Amount owed</FieldLegend>
 					<MoneyField
@@ -250,7 +258,7 @@ function LoanForm({
 					<p className="col-span-full m-0 flex justify-between text-sm text-muted-foreground">
 						Total owed{" "}
 						<strong className="type-value text-foreground">
-							{exactMoney(Number(values.principal) + Number(values.interest))}
+							{money(Number(values.principal) + Number(values.interest))}
 						</strong>
 					</p>
 				</FieldSet>
@@ -281,9 +289,19 @@ function LoanForm({
 								change("interestFrequency", next as Frequency)
 							}
 							options={frequencyOptions}
-							disabled={locked}
+							disabled={locked || interestUnsupported || termsAbsent}
 						/>
 					</EditorField>
+					{interestUnsupported && (
+						<p
+							role="note"
+							className="col-span-full m-0 text-sm text-muted-foreground"
+						>
+							Interest cadence {cadenceOf(charge) ?? "as stored"} cannot be
+							expressed as a frequency here. Saving keeps its current cadence
+							unchanged.
+						</p>
+					)}
 					<EditorField label="First interest charge" htmlFor={interestStartId}>
 						<Input
 							id={interestStartId}
@@ -338,9 +356,19 @@ function LoanForm({
 								change("paymentFrequency", next as Frequency)
 							}
 							options={frequencyOptions}
-							disabled={locked}
+							disabled={locked || paymentUnsupported || termsAbsent}
 						/>
 					</EditorField>
+					{paymentUnsupported && (
+						<p
+							role="note"
+							className="col-span-full m-0 text-sm text-muted-foreground"
+						>
+							Payment cadence {cadenceOf(paymentRule) ?? "as stored"} cannot be
+							expressed as a frequency here. Saving keeps its current cadence
+							unchanged.
+						</p>
+					)}
 					<EditorField label="First payment" htmlFor={paymentStartId}>
 						<Input
 							id={paymentStartId}

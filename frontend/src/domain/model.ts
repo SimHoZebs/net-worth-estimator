@@ -11,6 +11,7 @@ import type {
 } from "../api/contracts.ts";
 export type { PlannedPurchase } from "./modelSchemas.ts";
 export type { AccountKind } from "../api/contracts.ts";
+import type { ServedLoanTerms } from "../api/generated/model/servedLoanTerms.ts";
 
 export interface AccountComponent {
 	accountId: string;
@@ -78,6 +79,10 @@ export interface Account {
 	// when sync provisioning classified the account automatically, null
 	// when never recorded. Read-only; the server sets it on account writes.
 	kindSource?: string | null;
+	// Loan editor terms computed by the server from the stored loan rules.
+	// Frequencies are absent when a stored recurrence cannot be expressed
+	// as one. Read-only response metadata, never persisted here.
+	loanTerms?: ServedLoanTerms;
 }
 
 /** Display transaction adapted from a saved transaction or schedule row. */

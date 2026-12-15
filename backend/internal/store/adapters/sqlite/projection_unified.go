@@ -75,7 +75,7 @@ func (s *sqliteStore) SaveProjectionState(state types.ProjectionState) (types.Pr
 		state.CalendarTimezone = "UTC"
 	}
 	if state.EngineVersion == "" {
-		state.EngineVersion = "v3"
+		state.EngineVersion = "v4"
 	}
 	if state.TrialCount <= 0 {
 		state.TrialCount = types.DefaultProjectionTrialCount
@@ -187,7 +187,7 @@ func (s *sqliteStore) SaveDeterministicProjection(write store.DeterministicProje
 		}
 	}
 
-	encoded, err := json.Marshal(&store.ProjectionPayload{Rows: write.Rows})
+	encoded, err := json.Marshal(&store.ProjectionPayload{Rows: write.Rows, ChangeSinceFirstSync: write.ChangeSinceFirstSync})
 	if err != nil {
 		return false, fmt.Errorf("encode deterministic projection rows: %w", err)
 	}

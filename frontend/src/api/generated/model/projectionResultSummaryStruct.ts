@@ -4,8 +4,11 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { NetWorthChangeSinceFirstSync } from './netWorthChangeSinceFirstSync.ts';
 
 export interface ProjectionResultSummaryStruct {
+  /** Net worth change since the first bank-sync checkpoint instant; absent when none exists at or before the projection start */
+  changeSinceFirstSync?: NetWorthChangeSinceFirstSync;
   currentNetWorth: number;
   finalNetWorth: number;
 }

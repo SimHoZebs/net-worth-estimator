@@ -26,6 +26,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
@@ -151,6 +152,17 @@ type inboxListOutput struct {
 	}
 }
 
+// withFixedAmount serves the preview transaction's fixed figure through
+// the shared fixed-amount rule, so previews never re-parse the descriptor.
+func withFixedAmount(item *store.InboxShareItem) {
+	if item.Transaction == nil {
+		return
+	}
+	if value, fixed := domain.FixedAmount(item.Transaction.Amount); fixed {
+		item.FixedAmount = &value
+	}
+}
+
 // listInbox lists the recipient's received shares, newest first. The
 // status filter names one of pending, accepted, declined, canceled, or
 // all (default pending). pendingCount covers every pending item
@@ -183,6 +195,7 @@ func (h *Handler) listInbox(ctx context.Context, input *listInboxInput) (*inboxL
 		if countOnly || (status != "all" && item.Status != status) {
 			continue
 		}
+		withFixedAmount(&item)
 		filtered = append(filtered, item)
 	}
 	output := &inboxListOutput{}
@@ -227,6 +240,7 @@ func (h *Handler) acceptShare(ctx context.Context, input *shareBodyInput) (*inbo
 	if err != nil {
 		return nil, storeError(err, "Shared transaction not found.")
 	}
+	withFixedAmount(&item)
 	output := &inboxItemOutput{}
 	output.Body.Item = item
 	return output, nil
@@ -248,6 +262,7 @@ func (h *Handler) declineShare(ctx context.Context, input *shareBodyInput) (*inb
 	if err != nil {
 		return nil, storeError(err, "Shared transaction not found.")
 	}
+	withFixedAmount(&item)
 	output := &inboxItemOutput{}
 	output.Body.Item = item
 	return output, nil

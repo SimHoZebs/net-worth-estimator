@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { SpendingActivity } from './spendingActivity.ts';
+import type { SpendingActivityRow } from './spendingActivityRow.ts';
 import type { SpendingGroup } from './spendingGroup.ts';
 import type { SpendingMerchant } from './spendingMerchant.ts';
 import type { SpendingRecurringCharge } from './spendingRecurringCharge.ts';
@@ -18,6 +19,11 @@ export interface SpendingReview {
   activity: SpendingActivity;
   /** Period anchor date in YYYY-MM-DD form; defaults to cashAsOf */
   anchor: string;
+  /**
+     * Server-selected activity rows for the anchored period's counting transactions
+     * @nullable
+     */
+  anchoredActivity: SpendingActivityRow[] | null;
   /** UTC calendar date of the cash evidence cut */
   cashAsOf: string;
   /** Number of distinct transactions counted in the anchored period */

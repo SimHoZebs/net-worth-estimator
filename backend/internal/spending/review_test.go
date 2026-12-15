@@ -558,6 +558,53 @@ func rowsMonthEnd(t *testing.T, groceries func(string, string, float64) Row) []R
 	}
 }
 
+func TestAnchoredActivityServesPastPeriodRowsFromServer(t *testing.T) {
+	// Anchored in a past calendar month, outside the received window: the
+	// anchored rows carry the server's signed amounts, a linked transfer
+	// leg counts as a transfer (never spending), and an unknown amount
+	// stays unknown instead of being recomputed from the saved row.
+	rows := []Row{
+		baseRow(t, "past-charge", "2026-05-03").amt(30).
+			cat(types.CategoryFoodAndDrinkGroceries, types.CategorySourceUser),
+		baseRow(t, "past-refund", "2026-05-04").fromNil().to(cardID).amt(5).
+			cat(types.CategoryFoodAndDrinkGroceries, types.CategorySourceUser),
+		baseRow(t, "linked-out", "2026-05-05").from(checkingID).amt(40).
+			cat(types.CategoryTransferOutAccountTransfer, types.CategorySourceUser),
+		baseRow(t, "linked-in", "2026-05-05").fromNil().to(checkingID).amt(40).
+			cat(types.CategoryTransferInAccountTransfer, types.CategorySourceUser),
+		baseRow(t, "past-unknown", "2026-05-06").amt(0).unknownAmt().
+			cat(types.CategoryFoodAndDrinkGroceries, types.CategorySourceUser),
+	}
+	review := buildReview(t, Input{
+		Rows:          rows,
+		Summary:       calendarSummary("2026-06-15"),
+		TransferLinks: []types.TransferLink{transferLink("linked-out", "linked-in")},
+		Anchor:        "2026-05-10",
+	})
+	byID := map[string]types.SpendingActivityRow{}
+	for _, row := range review.AnchoredActivity {
+		byID[row.TransactionID] = row
+	}
+	charge, ok := byID["past-charge"]
+	if !ok || charge.SpendingAmount != 30 || charge.SpendingAmountUnknown || charge.Direction != "out" {
+		t.Fatalf("anchored charge = %+v (present %v), want out $30 known", charge, ok)
+	}
+	refund, ok := byID["past-refund"]
+	if !ok || refund.SpendingAmount != -5 || refund.Direction != "in" {
+		t.Fatalf("anchored refund = %+v (present %v), want in -$5", refund, ok)
+	}
+	if _, present := byID["linked-out"]; present {
+		t.Fatalf("linked transfer leg must not appear as anchored spending: %+v", byID["linked-out"])
+	}
+	if _, present := byID["linked-in"]; present {
+		t.Fatalf("linked transfer leg must not appear as anchored spending: %+v", byID["linked-in"])
+	}
+	unknown, ok := byID["past-unknown"]
+	if !ok || !unknown.SpendingAmountUnknown {
+		t.Fatalf("anchored unknown = %+v (present %v), want spendingAmountUnknown", unknown, ok)
+	}
+}
+
 func TestMerchantExemplarTieUsesEarliestName(t *testing.T) {
 	rows := []Row{
 		baseRow(t, "later", "2026-06-03").amt(1).named("WHOLE FOODS #123"),

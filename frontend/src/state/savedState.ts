@@ -13,7 +13,7 @@ import {
 	transactionStartDateOf,
 	transactionToDisplay,
 } from "../domain/transactionRows.ts";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { ScheduleRow } from "@/api/generated/model/scheduleRow.ts";
 import type {
 	Account,
 	Evaluation,
@@ -123,7 +123,7 @@ export function useSavedTransactions(): Transaction[] | null {
  * transactions; callers that need the shared row views read
  * useSavedScheduleTransactions and read cadence directly from the rule.
  */
-export function useSavedSchedules(): Schedule[] | null {
+export function useSavedSchedules(): ScheduleRow[] | null {
 	return useSchedules().data?.schedules ?? null;
 }
 

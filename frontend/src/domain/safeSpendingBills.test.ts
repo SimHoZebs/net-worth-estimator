@@ -17,6 +17,7 @@ describe("billCandidates", () => {
 				inputs: {},
 			},
 		});
+		recipe.fixedAmount = undefined;
 		recipe.amount = {
 			resolver: "expression",
 			config: { expression: "balance * 0.1" },
@@ -38,6 +39,7 @@ describe("billCandidates", () => {
 						enabled: true,
 						destinations: [],
 						priority: 1,
+						fixedAmount: 120,
 						amount: {
 							resolver: "expression",
 							config: { expression: "120" },
@@ -97,6 +99,7 @@ describe("billCandidates", () => {
 			enabled: false,
 			destinations: [],
 			priority: 1,
+			fixedAmount: 120,
 			amount: {
 				resolver: "expression",
 				config: { expression: "120" },

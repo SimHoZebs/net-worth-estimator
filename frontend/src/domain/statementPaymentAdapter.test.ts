@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StatementAllocationRead } from "@/api/generated/model/statementAllocationRead.ts";
 import {
-	hasKnownBalance,
-	statementLabel,
 	toDerivedCardStatement,
 	toStatementPaymentSuggestion,
 	type KnownBalanceRead,
@@ -44,7 +42,13 @@ function known(
 
 describe("statement payment adapter", () => {
 	it("labels a statement from its observed close date", () => {
-		expect(statementLabel(octStatement)).toBe("Oct 19, 2026 statement");
+		expect(
+			toStatementPaymentSuggestion({
+				read: known(),
+				paymentAmount: 0,
+				evidence: null,
+			}).statementLabel,
+		).toBe("Oct 19, 2026 statement");
 	});
 
 	it("derives status from the authoritative totals", () => {
@@ -82,7 +86,6 @@ describe("statement payment adapter", () => {
 			allocated: 0,
 			remaining: 0,
 		};
-		expect(hasKnownBalance(unknown)).toBe(false);
 		expect(toDerivedCardStatement(unknown)).toMatchObject({
 			billedAmount: null,
 			remaining: 0,

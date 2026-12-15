@@ -190,3 +190,33 @@ func TestDanglingAccountBalanceEvaluationWarnsAtRuntime(t *testing.T) {
 		t.Fatalf("expected a missing-account runtime warning, got %+v", diagnostics)
 	}
 }
+
+func TestAlreadyMetDecidedInEvaluator(t *testing.T) {
+	// Met on the first projected row (historical rows before it do not count).
+	atStart := pathOf(
+		row("2025-12-01", true, 99999, map[string]float64{"checking": 99999}),
+		row("2026-01-01", false, 31000, map[string]float64{"checking": 31000}),
+		row("2026-02-01", false, 32000, map[string]float64{"checking": 32000}),
+	)
+	if result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(atStart), "checking", 30000); !result.Reached || !result.AlreadyMet {
+		t.Fatalf("account balance met at projection start = %+v, want reached and alreadyMet", result)
+	}
+	if result := EvaluateNetWorthThresholdTimeline(types.TimelineFromPath(atStart), 30000); !result.Reached || !result.AlreadyMet {
+		t.Fatalf("net worth threshold met at projection start = %+v, want reached and alreadyMet", result)
+	}
+	// Met mid-projection is reached but not already met.
+	mid := pathOf(
+		row("2026-01-01", false, 1000, map[string]float64{"checking": 1000}),
+		row("2026-02-01", false, 31000, map[string]float64{"checking": 31000}),
+	)
+	if result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(mid), "checking", 30000); !result.Reached || result.AlreadyMet {
+		t.Fatalf("account balance met mid-projection = %+v, want reached without alreadyMet", result)
+	}
+	if result := EvaluateNetWorthThresholdTimeline(types.TimelineFromPath(mid), 30000); !result.Reached || result.AlreadyMet {
+		t.Fatalf("net worth threshold met mid-projection = %+v, want reached without alreadyMet", result)
+	}
+	// Not reached is never already met.
+	if result := EvaluateNetWorthThresholdTimeline(types.TimelineFromPath(mid), 99000); result.Reached || result.AlreadyMet {
+		t.Fatalf("unreached threshold = %+v, want neither flag", result)
+	}
+}

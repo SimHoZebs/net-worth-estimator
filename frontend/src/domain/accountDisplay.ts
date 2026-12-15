@@ -211,6 +211,9 @@ export function toDisplayTransaction(
 		toId: transaction.toId
 			? (displayIds.get(transaction.toId) ?? transaction.toId)
 			: null,
+		destinations: (transaction.destinations ?? []).map(
+			(id) => displayIds.get(id) ?? id,
+		),
 	};
 }
 
