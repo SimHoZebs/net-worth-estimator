@@ -1,10 +1,9 @@
 import {
 	keepPreviousData,
 	queryOptions,
+	type QueryClient,
 	useQuery,
-	useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo, useRef } from "react";
 import { projectDeterministic } from "../api/generated/endpoints.ts";
 import {
 	EVALUATION_KINDS,
@@ -527,45 +526,30 @@ export function useRemoteProjection({
 	const baseSource = scope.status === "ready" ? rowSource.source : null;
 	const hasModel = rowSource.hasModel;
 	const activeSource = baseSource;
-	// Manual memos stay in this hook only: the React Compiler bails on it
-	// (the queryClient ref assignment below reads a ref during render), so
-	// it cannot memoize these values itself. The projection source hook
-	// above compiles cleanly and needs no manual memo.
-	const baseKey = useMemo(
-		() => (baseSource ? baseSource.modelKey : "pending"),
-		[baseSource],
-	);
+	const baseKey = baseSource ? baseSource.modelKey : "pending";
 	const evalKey = "base";
 	// The range request scopes stochastic evaluation to the selected saved
 	// instances by id; the server resolves them against the saved model.
-	const rangeEvalKey = useMemo(
-		() =>
-			rangeEvaluationIds === undefined
-				? evalKey
-				: `ids:${JSON.stringify([...rangeEvaluationIds].sort())}`,
-		[rangeEvaluationIds, evalKey],
-	);
+	const rangeEvalKey =
+		rangeEvaluationIds === undefined
+			? evalKey
+			: `ids:${JSON.stringify([...rangeEvaluationIds].sort())}`;
 	const years = yearsOverride ?? DEFAULT_PROJECTION_YEARS;
 	const ranges = rangesOverride ?? DEFAULT_PROJECTION_RANGES;
-	const effectiveRange = useMemo(
-		() =>
-			baseSource
-				? resolveProjectionRange(baseSource, years, dateRangeOverride)
-				: null,
-		[baseSource, years, dateRangeOverride],
-	);
+	const effectiveRange = baseSource
+		? resolveProjectionRange(baseSource, years, dateRangeOverride)
+		: null;
 	const rangeKey = effectiveRange ? projectionRangeKey(effectiveRange) : "";
-	const queryClient = useQueryClient();
-	const queryClientRef = useRef(queryClient);
-	// oxlint-disable-next-line react/refs
-	queryClientRef.current = queryClient;
-	const reportDeterministicError = (queryKey: readonly unknown[]) => ({
+	const reportDeterministicError = (
+		client: QueryClient,
+		queryKey: readonly unknown[],
+	) => ({
 		label: "Retry calculation",
-		onAction: () =>
-			queryClientRef.current.refetchQueries({ queryKey, exact: true }),
+		onAction: () => client.refetchQueries({ queryKey, exact: true }),
 		pendingLabel: "Retrying…",
 	});
 	const notifyDeterministicError = (
+		client: QueryClient,
 		queryKey: readonly unknown[],
 		cause: unknown,
 	) => {
@@ -575,7 +559,7 @@ export function useRemoteProjection({
 				cause instanceof Error && cause.message
 					? cause.message
 					: "The projection request failed. Retry the connection.",
-				reportDeterministicError(queryKey),
+				reportDeterministicError(client, queryKey),
 			);
 	};
 	// Mapping lives in the fetch chain, as the stochastic query maps inside
@@ -586,7 +570,7 @@ export function useRemoteProjection({
 	// remap this result against newer rows.
 	const deterministic = useQuery({
 		queryKey: deterministicQueryKey(baseKey, years, rangeKey, evalKey),
-		queryFn: async ({ signal, queryKey }): Promise<Projection> => {
+		queryFn: async ({ signal, queryKey, client }): Promise<Projection> => {
 			const current = activeSource;
 			if (!current) throw new Error(MISSING_MODEL_MESSAGE);
 			const range = effectiveRange ?? resolveProjectionRange(current, years);
@@ -596,7 +580,7 @@ export function useRemoteProjection({
 			try {
 				result = await fetchDeterministicResult(current, years, range, signal);
 			} catch (cause) {
-				notifyDeterministicError(queryKey, cause);
+				notifyDeterministicError(client, queryKey, cause);
 				throw cause;
 			}
 			// Mapping is further work after fetching: a retired scope drops
@@ -610,7 +594,7 @@ export function useRemoteProjection({
 					cause instanceof Error && cause.message
 						? cause
 						: new Error("The projection could not be mapped for display.");
-				notifyDeterministicError(queryKey, error);
+				notifyDeterministicError(client, queryKey, error);
 				throw error;
 			}
 			dismissKey("projection");
@@ -626,7 +610,7 @@ export function useRemoteProjection({
 	const sourcePending = enabled && rowSource.pending;
 	const missingModel =
 		enabled && !hasModel && !sourcePending && rowSource.error === null;
-	const missingError = useMemo(() => new Error(MISSING_MODEL_MESSAGE), []);
+	const missingError = new Error(MISSING_MODEL_MESSAGE);
 	const sourceError = rowSource.error;
 	const base: Projection | Error | null = missingModel
 		? missingError
