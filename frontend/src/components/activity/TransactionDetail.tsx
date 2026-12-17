@@ -112,6 +112,7 @@ import {
 } from "@/api/generated/endpoints.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
 import type { SettleCandidateRow } from "@/api/generated/model/settleCandidateRow.ts";
+import type { TransactionAmountResolution } from "@/api/generated/model/transactionAmountResolution.ts";
 import {
 	getScheduleList,
 	refreshTransactions,
@@ -235,6 +236,7 @@ function useTransactionEdit({
 	onClose,
 	scheduleRecurrence,
 	storedRecurrence: storedScheduleRecurrence,
+	storedScheduleAmount,
 }: {
 	savedTransaction: Transaction;
 	accounts: AccountRef[];
@@ -242,6 +244,7 @@ function useTransactionEdit({
 	onClose: () => void;
 	scheduleRecurrence: Recurrence | null;
 	storedRecurrence?: Recurrence;
+	storedScheduleAmount?: TransactionAmountResolution | null;
 }) {
 	// Standard form state: every permitted field stays editable and the
 	// footer Save commits. activeField only feeds the locked-row
@@ -251,7 +254,11 @@ function useTransactionEdit({
 	const claimEditable = canClaimOccurrence(savedTransaction);
 	const editor = useInlineEditor<TransactionDraft>({
 		key: savedTransaction.id,
-		source: draftFromTransaction(savedTransaction, scheduleRecurrence),
+		source: draftFromTransaction(
+			savedTransaction,
+			scheduleRecurrence,
+			storedScheduleAmount,
+		),
 		conflictMessage:
 			"This transaction changed during your edit. Discard your edits and try again.",
 		onClose,
@@ -346,6 +353,7 @@ function useTransactionEdit({
 				baseline: savedTransaction,
 				values,
 				storedRecurrence,
+				storedAmount: storedScheduleAmount ?? null,
 			});
 			const ok = await performSave({
 				call: async () => {
@@ -608,6 +616,7 @@ export function TransactionDetail({
 		readOnly,
 		onClose,
 		scheduleRecurrence: storedRecurrence ?? null,
+		storedScheduleAmount: rawSchedule?.amount ?? null,
 		storedRecurrence,
 	});
 	const [confirmingDelete, setConfirmingDelete] = useState(false);

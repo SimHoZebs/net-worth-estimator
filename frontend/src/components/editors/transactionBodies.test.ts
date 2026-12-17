@@ -3,6 +3,7 @@ import type { Transaction } from "../../domain/model.ts";
 import type { Recurrence } from "../../domain/recurrence.ts";
 import {
 	claimUpdate,
+	claimedAverageFallbackOf,
 	combineDayTime,
 	detailTransactionValues,
 	detailScheduleValues,
@@ -80,6 +81,7 @@ function scheduleValues(
 		name: baselineSchedule.name,
 		amount: baselineSchedule.amount,
 		annualIncrease: baselineSchedule.annualIncrease,
+		amountResolution: null,
 		fromId: baselineSchedule.fromId,
 		toId: baselineSchedule.toId,
 		recurrence: monthlyRecurrence(),
@@ -373,6 +375,102 @@ describe("schedule patches", () => {
 			},
 		});
 		expect(values).toBeInstanceOf(Error);
+	});
+
+	it("builds a claimed-average resolution from the amount kind control", () => {
+		const values = detailScheduleValues({
+			draft: {
+				name: "Seattle Utilities",
+				amount: "98.92",
+				fromId: "checking",
+				toId: "utilities",
+				recurrence: monthlyRecurrence(),
+				startDate: "2026-10-15",
+				endDate: "",
+				noEndDate: true,
+				annualIncrease: "2.5",
+				amountKind: "claimed-average",
+				claimedAverageFallback: "303.06",
+				enabled: true,
+			},
+		});
+		if (values instanceof Error) throw values;
+		expect(values.amount).toBe(303.06);
+		expect(values.amountResolution).not.toBeNull();
+		expect(claimedAverageFallbackOf(values.amountResolution)).toBe(303.06);
+	});
+
+	it("blocks a claimed-average draft without a positive starting amount", () => {
+		const values = detailScheduleValues({
+			draft: {
+				name: "Seattle Utilities",
+				amount: "98.92",
+				fromId: "checking",
+				toId: "utilities",
+				recurrence: monthlyRecurrence(),
+				startDate: "2026-10-15",
+				endDate: "",
+				noEndDate: true,
+				annualIncrease: "",
+				amountKind: "claimed-average",
+				claimedAverageFallback: "0",
+				enabled: true,
+			},
+		});
+		expect(values).toBeInstanceOf(Error);
+	});
+
+	it("sends the resolution when switching to claimed-average and omits it when unchanged", () => {
+		const resolution = {
+			resolver: "expression",
+			config: { expression: "amount" },
+			inputs: {
+				amount: {
+					source: "provider" as const,
+					provider: "claimed-average",
+					arguments: { fallback: 303.06 },
+				},
+			},
+		};
+		const switched = scheduleUpdate({
+			baseline: baselineSchedule,
+			values: scheduleValues({ amountResolution: resolution }),
+			storedRecurrence: monthlyRecurrence(),
+			storedAmount: {
+				resolver: "expression",
+				config: { expression: "1800" },
+				inputs: {},
+			},
+		});
+		expect(switched.amend.amount).toEqual(resolution);
+
+		const unchanged = scheduleUpdate({
+			baseline: baselineSchedule,
+			values: scheduleValues({ amountResolution: resolution }),
+			storedRecurrence: monthlyRecurrence(),
+			storedAmount: resolution,
+		});
+		expect(unchanged.amend.amount).toBeUndefined();
+	});
+
+	it("sends a fixed amount when switching back from claimed-average", () => {
+		const patch = scheduleUpdate({
+			baseline: baselineSchedule,
+			values: scheduleValues({ amountResolution: null }),
+			storedRecurrence: monthlyRecurrence(),
+			storedAmount: {
+				resolver: "expression",
+				config: { expression: "amount" },
+				inputs: {
+					amount: {
+						source: "provider",
+						provider: "claimed-average",
+						arguments: { fallback: 303.06 },
+					},
+				},
+			},
+		});
+		expect(patch.amend.amount).toEqual({ value: 1800, annualIncrease: 2.5 });
 	});
 
 	it("keeps a matching account pair editable in place for the server to decide", () => {

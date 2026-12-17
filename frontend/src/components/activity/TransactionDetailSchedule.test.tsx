@@ -63,3 +63,59 @@ describe("transaction detail options claim gating", () => {
 		expect(trigger.disabled).toBe(false);
 	});
 });
+
+describe("schedule amount kind draft", () => {
+	const schedule: Transaction = {
+		...saved,
+		kind: "schedule",
+		claimScheduleId: null,
+		amount: 98.92,
+		amountKnown: false,
+	};
+	const claimedAverageAmount = {
+		resolver: "expression",
+		config: { expression: "amount" },
+		inputs: {
+			amount: {
+				source: "provider" as const,
+				provider: "claimed-average",
+				arguments: { fallback: 303.06 },
+			},
+		},
+	};
+
+	it("derives the claimed-average kind and fallback from the stored descriptor", () => {
+		const draft = draftFromTransaction(schedule, null, claimedAverageAmount);
+		expect(draft.amountKind).toBe("claimed-average");
+		expect(draft.claimedAverageFallback).toBe("303.06");
+	});
+
+	it("defaults to fixed with the current amount as the starting amount", () => {
+		const draft = draftFromTransaction(schedule, null, {
+			resolver: "expression",
+			config: { expression: "98.92" },
+			inputs: {},
+		});
+		expect(draft.amountKind).toBe("fixed");
+		expect(draft.claimedAverageFallback).toBe("98.92");
+	});
+
+	it("shows the amount type control for a schedule", () => {
+		const draft = draftFromTransaction(schedule, null, claimedAverageAmount);
+		render(
+			<MoreOptions
+				savedTransaction={schedule}
+				transactions={[schedule]}
+				transactionsLoaded
+				draft={draft}
+				updateDraft={() => {}}
+				locked={false}
+				categoryReadOnly={false}
+				occurrenceOptions={[]}
+			/>,
+		);
+		expect(screen.getByRole("combobox", { name: /Amount type/ })).toBeTruthy();
+		expect(screen.getByLabelText(/Starting amount/)).toBeTruthy();
+		expect(screen.queryByLabelText(/Annual amount increase/)).toBeNull();
+	});
+});

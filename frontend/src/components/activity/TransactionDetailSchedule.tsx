@@ -7,7 +7,11 @@ import {
 } from "../../domain/recurrence.ts";
 import { excludedBadgeLabel } from "../../domain/accountActivity.ts";
 import type { Transaction } from "../../domain/model.ts";
-import { timeOfDay } from "../editors/transactionBodies.ts";
+import type { TransactionAmountResolution } from "@/api/generated/model/transactionAmountResolution.ts";
+import {
+	claimedAverageFallbackOf,
+	timeOfDay,
+} from "../editors/transactionBodies.ts";
 import {
 	transactionDetailControlStyles,
 	transactionDetailFieldStyles,
@@ -54,6 +58,9 @@ export type TransactionDraft = {
 	endDate: string;
 	noEndDate: boolean;
 	annualIncrease: string;
+	/** Schedule amount kind: a fixed figure or the average of recent claims. */
+	amountKind: "fixed" | "claimed-average";
+	claimedAverageFallback: string;
 	enabled: boolean;
 	claimScheduleId: string;
 	claimOccurrenceDate: string;
@@ -66,7 +73,9 @@ export type TransactionDraft = {
 export function draftFromTransaction(
 	savedTransaction: Transaction,
 	scheduleRecurrence: Recurrence | null,
+	scheduleAmount?: TransactionAmountResolution | null,
 ): TransactionDraft {
+	const claimedAverageFallback = claimedAverageFallbackOf(scheduleAmount);
 	return {
 		name: savedTransaction.name,
 		amount: String(savedTransaction.amount),
@@ -78,6 +87,11 @@ export function draftFromTransaction(
 		endDate: savedTransaction.endDate ?? "",
 		noEndDate: savedTransaction.endDate == null,
 		annualIncrease: String(savedTransaction.annualIncrease),
+		amountKind: claimedAverageFallback !== null ? "claimed-average" : "fixed",
+		claimedAverageFallback:
+			claimedAverageFallback !== null
+				? String(claimedAverageFallback)
+				: String(savedTransaction.amount),
 		enabled: savedTransaction.enabled,
 		claimScheduleId: savedTransaction.claimScheduleId ?? "",
 		claimOccurrenceDate: savedTransaction.claimOccurrenceDate ?? "",
@@ -291,27 +305,107 @@ export function MoreOptions({
 						className={transactionDetailFieldStyles}
 					>
 						<FieldLabel
-							htmlFor={`${id}-annual`}
+							htmlFor={`${id}-amount-kind`}
 							className={transactionDetailLabelStyles}
 						>
-							Annual amount increase (%)
+							Amount type
 						</FieldLabel>
-						<Input
-							id={`${id}-annual`}
-							name="annualIncrease"
-							type="number"
-							required
-							disabled={locked || savedTransaction.amountKnown === false}
-							min="-50"
-							max="50"
-							step="0.1"
-							value={draft.annualIncrease}
-							className={transactionDetailControlStyles}
-							onChange={(event) =>
-								updateDraft({ annualIncrease: event.target.value }, "schedule")
+						<Select
+							disabled={locked}
+							value={draft.amountKind}
+							onValueChange={(value) =>
+								updateDraft(
+									{
+										amountKind:
+											value === "claimed-average" ? "claimed-average" : "fixed",
+									},
+									"schedule",
+								)
 							}
-						/>
+						>
+							<SelectTrigger
+								id={`${id}-amount-kind`}
+								className={`${transactionDetailControlStyles} w-full min-w-0`}
+							>
+								<SelectValue>
+									{(value: string | null) =>
+										value === "claimed-average"
+											? "Average of recent payments"
+											: "Fixed amount"
+									}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="fixed">Fixed amount</SelectItem>
+								<SelectItem value="claimed-average">
+									Average of recent payments
+								</SelectItem>
+							</SelectContent>
+						</Select>
 					</Field>
+					{draft.amountKind === "claimed-average" && (
+						<Field
+							data-detail-row
+							orientation="horizontal"
+							className={transactionDetailFieldStyles}
+						>
+							<FieldLabel
+								htmlFor={`${id}-fallback`}
+								className={transactionDetailLabelStyles}
+							>
+								Starting amount
+							</FieldLabel>
+							<Input
+								id={`${id}-fallback`}
+								name="claimedAverageFallback"
+								type="number"
+								required
+								disabled={locked}
+								min="0.01"
+								step="0.01"
+								value={draft.claimedAverageFallback}
+								className={transactionDetailControlStyles}
+								onChange={(event) =>
+									updateDraft(
+										{ claimedAverageFallback: event.target.value },
+										"schedule",
+									)
+								}
+							/>
+						</Field>
+					)}
+					{draft.amountKind === "fixed" && (
+						<Field
+							data-detail-row
+							orientation="horizontal"
+							className={transactionDetailFieldStyles}
+						>
+							<FieldLabel
+								htmlFor={`${id}-annual`}
+								className={transactionDetailLabelStyles}
+							>
+								Annual amount increase (%)
+							</FieldLabel>
+							<Input
+								id={`${id}-annual`}
+								name="annualIncrease"
+								type="number"
+								required
+								disabled={locked || savedTransaction.amountKnown === false}
+								min="-50"
+								max="50"
+								step="0.1"
+								value={draft.annualIncrease}
+								className={transactionDetailControlStyles}
+								onChange={(event) =>
+									updateDraft(
+										{ annualIncrease: event.target.value },
+										"schedule",
+									)
+								}
+							/>
+						</Field>
+					)}
 				</>
 			)}
 			{!schedule && (

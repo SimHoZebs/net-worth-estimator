@@ -4,6 +4,12 @@ import type { ScheduleRescheduleBody } from "@/api/generated/model/scheduleResch
 import type { TransactionAmendBody } from "@/api/generated/model/transactionAmendBody.ts";
 import type { TransactionClaimBody } from "@/api/generated/model/transactionClaimBody.ts";
 import type { TransactionRecordBody } from "@/api/generated/model/transactionRecordBody.ts";
+import type { TransactionAmountResolution as GeneratedTransactionAmountResolution } from "@/api/generated/model/transactionAmountResolution.ts";
+import {
+	toGeneratedAmountResolution,
+	type TransactionAmountResolution,
+} from "../../api/contracts.ts";
+import { amountRecipe, buildAmount } from "../../domain/amountCatalog.ts";
 import { recurrenceEqual, type Recurrence } from "../../domain/recurrence.ts";
 import { destinationIdsOf, type Transaction } from "../../domain/model.ts";
 import { parseDisplayNumber } from "./formValues.ts";
@@ -33,6 +39,8 @@ export interface ScheduleFormValues {
 	name: string;
 	amount: number;
 	annualIncrease: number;
+	/** Claimed-average descriptor when the amount kind is average-based; null keeps the literal amount and yearly increase. */
+	amountResolution: TransactionAmountResolution | null;
 	fromId: string | null;
 	toId: string | null;
 	recurrence: Recurrence;
@@ -66,7 +74,26 @@ export interface ScheduleDraftValues {
 	endDate: string;
 	noEndDate: boolean;
 	annualIncrease: string;
+	/** Absent on drafts that predate the amount-kind control; treated as fixed. */
+	amountKind?: "fixed" | "claimed-average";
+	claimedAverageFallback?: string;
 	enabled: boolean;
+}
+
+/** Fallback dollars when a descriptor is a claimed-average amount, else null. */
+export function claimedAverageFallbackOf(amount: unknown): number | null {
+	if (!amount || typeof amount !== "object") return null;
+	const inputs = (amount as { inputs?: Record<string, unknown> }).inputs;
+	if (!inputs) return null;
+	for (const binding of Object.values(inputs)) {
+		if (!binding || typeof binding !== "object") continue;
+		const provider = (binding as { provider?: unknown }).provider;
+		if (provider !== "claimed-average") continue;
+		const args = (binding as { arguments?: Record<string, unknown> }).arguments;
+		const fallback = Number(args?.fallback);
+		return Number.isFinite(fallback) && fallback > 0 ? fallback : null;
+	}
+	return null;
 }
 
 export function midnightOfDay(day: string): number {
@@ -142,7 +169,7 @@ function editedDestinations(
 
 export type ScheduleTerms = Omit<
 	ScheduleFormValues,
-	"amount" | "annualIncrease"
+	"amount" | "annualIncrease" | "amountResolution"
 >;
 
 /**
@@ -217,15 +244,23 @@ export function scheduleUpdate({
 	baseline,
 	values,
 	storedRecurrence,
+	storedAmount,
 }: {
 	baseline: Transaction;
 	values: ScheduleFormValues;
 	storedRecurrence?: Recurrence;
+	storedAmount?: GeneratedTransactionAmountResolution | null;
 }): { amend: ScheduleAmendBody; reschedule: ScheduleRescheduleBody } {
 	const amend: ScheduleAmendBody = {};
 	const reschedule: ScheduleRescheduleBody = {};
 	if (values.name !== baseline.name) amend.name = values.name;
-	if (
+	const storedFallback = claimedAverageFallbackOf(storedAmount);
+	if (values.amountResolution) {
+		const nextFallback = claimedAverageFallbackOf(values.amountResolution);
+		if (storedFallback === null || nextFallback !== storedFallback)
+			amend.amount = toGeneratedAmountResolution(values.amountResolution);
+	} else if (
+		storedFallback !== null ||
 		values.amount !== baseline.amount ||
 		values.annualIncrease !== baseline.annualIncrease
 	)
@@ -312,6 +347,30 @@ export function detailScheduleValues({
 }: {
 	draft: ScheduleDraftValues;
 }): ScheduleFormValues | Error {
+	if (draft.amountKind === "claimed-average") {
+		const fallback = parseDisplayNumber(draft.claimedAverageFallback ?? "");
+		if (fallback === null || fallback <= 0)
+			return new Error("Enter a starting amount above zero.");
+		const recipe = amountRecipe("claimed-average");
+		if (!recipe) return new Error("Average of recent payments is unavailable.");
+		const values: ScheduleFormValues = {
+			name: draft.name.trim(),
+			amount: fallback,
+			annualIncrease: 0,
+			amountResolution: buildAmount(
+				recipe,
+				{ fallback: String(fallback) },
+				"checking",
+			),
+			fromId: draft.fromId || null,
+			toId: draft.toId || null,
+			recurrence: draft.recurrence,
+			startDate: draft.startDate,
+			endDate: !draft.noEndDate && draft.endDate ? draft.endDate : null,
+			enabled: draft.enabled,
+		};
+		return values;
+	}
 	const amount = parseDisplayNumber(draft.amount);
 	if (amount === null) return new Error("Enter an amount of zero or more.");
 	const annualIncrease =
@@ -324,6 +383,7 @@ export function detailScheduleValues({
 		name: draft.name.trim(),
 		amount,
 		annualIncrease,
+		amountResolution: null,
 		fromId: draft.fromId || null,
 		toId: draft.toId || null,
 		recurrence: draft.recurrence,
