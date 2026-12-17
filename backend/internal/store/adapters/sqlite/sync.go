@@ -518,7 +518,7 @@ func (s *sqliteStore) ApplySync(checkpoints []store.SyncCheckpoint, directives [
 	if err := tx.Commit(); err != nil {
 		return summary, fmt.Errorf("sync commit: %w", err)
 	}
-	logClaimChanges(tx.claimEvents)
+	tx.flushEvents()
 	// The provisioned-account mark is consumed by this commit: the single
 	// dirty decision above already included it.
 	s.provisionedDirty.Store(false)

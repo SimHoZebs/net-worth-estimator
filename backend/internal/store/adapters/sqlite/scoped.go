@@ -29,6 +29,9 @@ type userTx struct {
 	// The commit sites flush them to the log only after a successful
 	// commit, so a rolled-back write never records a claim change.
 	claimEvents []claimChange
+	// promotionEvents collects claimed-average promotions made inside
+	// this transaction, flushed with claimEvents after commit.
+	promotionEvents []claimedAveragePromotion
 }
 
 func userArgs(userID string, args []any) []any {

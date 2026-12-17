@@ -2,9 +2,11 @@ package sqlite
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -41,6 +43,118 @@ func logClaimChanges(events []claimChange) {
 		}
 		slog.Info("transaction claim changed", attrs...)
 	}
+}
+
+// claimedAveragePromotion records one committed switch of a schedule's
+// amount to claimed-average, with the fallback it started from.
+type claimedAveragePromotion struct {
+	scheduleID string
+	fallback   float64
+	claims     int
+}
+
+// logClaimedAveragePromotions records committed amount promotions with the
+// same post-commit discipline as claim changes.
+func logClaimedAveragePromotions(events []claimedAveragePromotion) {
+	for _, event := range events {
+		slog.Info("schedule amount switched to claimed-average",
+			"schedule_id", event.scheduleID,
+			"fallback", event.fallback,
+			"claims", event.claims)
+	}
+}
+
+// flushEvents logs every claim-side event collected inside the committed
+// transaction. Commit sites call it only after a successful commit.
+func (t *userTx) flushEvents() {
+	logClaimChanges(t.claimEvents)
+	logClaimedAveragePromotions(t.promotionEvents)
+}
+
+// promotionEligibleSource reports whether a claim write from this source
+// may promote its schedule to claimed-average. Creation-time writes (the
+// schedule or transaction was just authored with its amount) and
+// restore/import writes (amounts are carried verbatim) never promote.
+func promotionEligibleSource(source string) bool {
+	switch source {
+	case "transaction_update", "transaction_create", "auto_claim_sweep",
+		"set_transaction_claims", "pattern_existing_schedule", "merge_hold":
+		return true
+	}
+	return false
+}
+
+// maybePromoteClaimedAverageTx switches the claimed schedule's amount to
+// claimed-average when its claimed actuals consistently disagree with the
+// literal amount (see domain.ClaimedAveragePromotion), inside the claim
+// write's transaction so the switch commits or rolls back with the claim.
+func maybePromoteClaimedAverageTx(tx *userTx, source string, scheduleID string) error {
+	if !promotionEligibleSource(source) {
+		return nil
+	}
+	var amountJSON string
+	err := tx.QueryRow(`SELECT amount_resolution_json FROM recurrence_rules WHERE id = ? AND user_id = ?`, scheduleID).Scan(&amountJSON)
+	if err == sql.ErrNoRows {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read schedule %s amount: %w", scheduleID, err)
+	}
+	var amount types.TransactionAmountResolution
+	if err := json.Unmarshal([]byte(amountJSON), &amount); err != nil {
+		return fmt.Errorf("read schedule %s amount: %w", scheduleID, err)
+	}
+	rows, err := tx.Query(`SELECT t.id, t.amount_resolution_json, t.void, s.enabled, c.fulfills_occurrence_date FROM transaction_claims c
+		JOIN transactions t ON t.id = c.transaction_id AND t.user_id = c.user_id
+		JOIN transaction_sim s ON s.transaction_id = t.id AND s.user_id = t.user_id
+		WHERE c.fulfills_rule_id = ? AND c.user_id = ?`, scheduleID)
+	if err != nil {
+		return fmt.Errorf("read claims for schedule %s: %w", scheduleID, err)
+	}
+	var claimed []types.Transaction
+	for rows.Next() {
+		var transaction types.Transaction
+		var txAmountJSON string
+		var voided, enabled int
+		var occurrence string
+		if err := rows.Scan(&transaction.ID, &txAmountJSON, &voided, &enabled, &occurrence); err != nil {
+			rows.Close()
+			return fmt.Errorf("read claims for schedule %s: %w", scheduleID, err)
+		}
+		if err := json.Unmarshal([]byte(txAmountJSON), &transaction.Amount); err != nil {
+			rows.Close()
+			return fmt.Errorf("read claims for schedule %s: %w", scheduleID, err)
+		}
+		transaction.Enabled = enabled != 0
+		transaction.Void = voided != 0
+		transaction.Claim = &types.TransactionClaim{ScheduleID: scheduleID, OccurrenceDate: types.IsoDate(occurrence)}
+		claimed = append(claimed, transaction)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("read claims for schedule %s: %w", scheduleID, err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("read claims for schedule %s: %w", scheduleID, err)
+	}
+	descriptor, fallback, claims, ok := domain.ClaimedAveragePromotion(
+		types.Schedule{ID: scheduleID, Amount: amount}, claimed)
+	if !ok {
+		return nil
+	}
+	encoded, err := json.Marshal(descriptor)
+	if err != nil {
+		return fmt.Errorf("encode claimed-average amount for schedule %s: %w", scheduleID, err)
+	}
+	if _, err := tx.Exec(`UPDATE recurrence_rules SET amount_resolution_json = ? WHERE id = ? AND user_id = ?`, string(encoded), scheduleID); err != nil {
+		return fmt.Errorf("switch schedule %s to claimed-average: %w", scheduleID, err)
+	}
+	tx.promotionEvents = append(tx.promotionEvents, claimedAveragePromotion{
+		scheduleID: scheduleID,
+		fallback:   fallback,
+		claims:     claims,
+	})
+	return nil
 }
 
 // SetTransactionClaims replaces occurrence claims for the named transactions in one
@@ -303,6 +417,11 @@ func upsertClaimTx(tx *userTx, source string, transactionID string, claim types.
 			event.previousOccurrenceDate = string(previous.OccurrenceDate)
 		}
 		tx.claimEvents = append(tx.claimEvents, event)
+		// A newly changed claim may prove the schedule's literal amount
+		// wrong; promotion rides this transaction so both commit together.
+		if err := maybePromoteClaimedAverageTx(tx, source, claim.ScheduleID); err != nil {
+			return err
+		}
 	}
 	return nil
 }

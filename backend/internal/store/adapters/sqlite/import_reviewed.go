@@ -44,7 +44,7 @@ func (s *sqliteStore) ImportReviewedModel(current, next *types.FinancialModel) e
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("reviewed import commit: %w", err)
 	}
-	logClaimChanges(tx.claimEvents)
+	tx.flushEvents()
 	return nil
 }
 

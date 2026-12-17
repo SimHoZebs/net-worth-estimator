@@ -115,6 +115,62 @@ func ClaimedAverageSpikeClaimAllowed(claims []ClaimedAmount, candidate ClaimedAm
 	return false
 }
 
+// ClaimedAveragePromotion reports whether a literal-amount schedule's
+// claimed actuals consistently disagree with its literal amount, and builds
+// the claimed-average descriptor the schedule should carry instead. The
+// window is the last DefaultClaimedAverageConfig.WindowSize claimed
+// actuals: promotion needs at least three, at most the spike allowance
+// among them, and at least one non-spike claim deviating from the literal
+// amount by more than the auto-claim tolerance — proof the literal amount
+// is wrong while the observed amounts agree with each other. The fallback
+// is the window's robust average. Non-literal schedules never promote.
+func ClaimedAveragePromotion(schedule types.Schedule, transactions []types.Transaction) (types.TransactionAmountResolution, float64, int, bool) {
+	literalCents, ok := autoClaimLiteralCents(schedule.Amount)
+	if !ok {
+		return types.TransactionAmountResolution{}, 0, 0, false
+	}
+	cfg := DefaultClaimedAverageConfig
+	claims := ClaimedAmountsBySchedule(transactions)[schedule.ID]
+	windowCents := claimedWindowCents(claims, "", cfg.WindowSize)
+	if len(windowCents) < 3 {
+		return types.TransactionAmountResolution{}, 0, 0, false
+	}
+	spikes := spikeIndices(windowCents, cfg)
+	if len(spikes) > cfg.SpikeAllowance {
+		return types.TransactionAmountResolution{}, 0, 0, false
+	}
+	isSpike := make(map[int]bool, len(spikes))
+	for _, index := range spikes {
+		isSpike[index] = true
+	}
+	deviates := false
+	for index, cents := range windowCents {
+		if isSpike[index] {
+			continue
+		}
+		if math.Abs(float64(cents-literalCents))/float64(literalCents) > autoClaimAmountTolerance {
+			deviates = true
+			break
+		}
+	}
+	if !deviates {
+		return types.TransactionAmountResolution{}, 0, 0, false
+	}
+	fallbackCents, ok := robustAverageCents(windowCents, cfg)
+	if !ok || fallbackCents <= 0 {
+		return types.TransactionAmountResolution{}, 0, 0, false
+	}
+	fallback := fallbackCents / 100
+	descriptor := types.TransactionAmountResolution{
+		Resolver: "expression",
+		Config:   map[string]any{"expression": "amount"},
+		Inputs: map[string]types.AmountInputBinding{
+			"amount": {Source: types.AmountInputSourceProvider, Provider: ClaimedAverageProvider, Arguments: map[string]any{ClaimedAverageFallbackArg: fallback}},
+		},
+	}
+	return descriptor, fallback, len(windowCents), true
+}
+
 // ClaimedAmountsBySchedule precomputes per-schedule claimed-actual amounts,
 // sorted by occurrence date. Claims on void or disabled rows and
 // transactions without a literal amount are not claimed actuals; a claimed

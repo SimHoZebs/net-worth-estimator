@@ -138,6 +138,15 @@ the transaction, the schedule and occurrence date, and the claim it
 replaced. Unchanged claim rewrites log nothing, and a rolled-back write
 logs nothing.
 
+A literal-amount schedule whose recent claimed actuals consistently
+disagree with its literal amount switches to claimed-average inside the
+claim write that completes the evidence: at least three claimed actuals in
+the last-six window, at most one spike among them, and at least one normal
+claim more than 15% from the literal amount. The fallback starts at the
+robust average, the switch commits or rolls back with the claim, and a
+dedicated log line records it. Creation and import or restore writes never
+promote, and any schedule can be switched back in its editor.
+
 Amount matching depends on the schedule's amount. The matching arithmetic,
 including spike allowance and same-batch counting, is owned by
 [TECHNICAL_OVERVIEW.md](../TECHNICAL_OVERVIEW.md).

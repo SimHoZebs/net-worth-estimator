@@ -205,7 +205,7 @@ func withRowTx(db *userDB, fn func(tx *userTx) error) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("row write commit: %w", err)
 	}
-	logClaimChanges(tx.claimEvents)
+	tx.flushEvents()
 	return nil
 }
 

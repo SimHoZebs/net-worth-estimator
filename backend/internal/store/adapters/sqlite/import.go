@@ -48,6 +48,6 @@ func (s *sqliteStore) ImportModel(model *types.FinancialModel) (*types.Financial
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("import commit: %w", err)
 	}
-	logClaimChanges(tx.claimEvents)
+	tx.flushEvents()
 	return storedModel, nil
 }

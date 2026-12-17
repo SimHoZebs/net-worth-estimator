@@ -310,3 +310,103 @@ func TestValidateAmountDescriptorClaimedAverage(t *testing.T) {
 		t.Fatalf("manual value = %v, want 100", value)
 	}
 }
+
+func promotionTestTransactions(scheduleID string, amounts ...string) []types.Transaction {
+	account := "checking"
+	days := []string{"2026-01-15", "2026-02-15", "2026-03-15", "2026-04-15", "2026-05-15", "2026-06-15"}
+	transactions := make([]types.Transaction, 0, len(amounts))
+	for i, amount := range amounts {
+		transaction := autoClaimTestTransaction("tx-promotion", "PAYMENT", days[i], amount, &account)
+		transaction.ID = string(rune('a'+i)) + "-tx"
+		transaction.Claim = &types.TransactionClaim{ScheduleID: scheduleID, OccurrenceDate: types.IsoDate(days[i])}
+		transactions = append(transactions, transaction)
+	}
+	return transactions
+}
+
+func TestClaimedAveragePromotion(t *testing.T) {
+	account := "checking"
+	literalSchedule := func(amount string) types.Schedule {
+		return types.Schedule{
+			ID: "util", Name: "Utilities", SourceAccountID: &account,
+			Amount: autoClaimTestAmount(amount), Recurrence: monthlyTestRecurrence(),
+			StartDate: "2026-01-15", Enabled: true,
+		}
+	}
+	cases := []struct {
+		name        string
+		schedule    types.Schedule
+		amounts     []string
+		wantPromote bool
+		wantFallbk  float64
+	}{
+		{
+			name:        "fluctuating amounts promote",
+			schedule:    literalSchedule("100"),
+			amounts:     []string{"90", "120", "95", "125"},
+			wantPromote: true,
+			wantFallbk:  107.5,
+		},
+		{
+			name:        "level shift promotes at the new level",
+			schedule:    literalSchedule("98.92"),
+			amounts:     []string{"98.92", "303.06", "303.06"},
+			wantPromote: true,
+			wantFallbk:  303.06,
+		},
+		{
+			name:        "stable amounts stay literal",
+			schedule:    literalSchedule("100"),
+			amounts:     []string{"100", "102", "99"},
+			wantPromote: false,
+		},
+		{
+			name:        "two claims are not enough",
+			schedule:    literalSchedule("100"),
+			amounts:     []string{"90", "130"},
+			wantPromote: false,
+		},
+		{
+			name:        "equal amounts stay literal",
+			schedule:    literalSchedule("100"),
+			amounts:     []string{"100", "100", "100"},
+			wantPromote: false,
+		},
+		{
+			name: "already claimed-average never re-promotes",
+			schedule: types.Schedule{
+				ID: "util", Name: "Utilities", SourceAccountID: &account,
+				Amount: claimedAverageAmount(100), Recurrence: monthlyTestRecurrence(),
+				StartDate: "2026-01-15", Enabled: true,
+			},
+			amounts:     []string{"90", "120", "95", "125"},
+			wantPromote: false,
+		},
+		{
+			name:        "inconsistent amounts do not promote",
+			schedule:    literalSchedule("100"),
+			amounts:     []string{"90", "100", "300", "320"},
+			wantPromote: false,
+		},
+	}
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			descriptor, fallback, claims, ok := ClaimedAveragePromotion(item.schedule, promotionTestTransactions("util", item.amounts...))
+			if ok != item.wantPromote {
+				t.Fatalf("promote = %v (fallback %v, claims %d), want %v", ok, fallback, claims, item.wantPromote)
+			}
+			if !ok {
+				return
+			}
+			if fallback != item.wantFallbk {
+				t.Fatalf("fallback = %v, want %v", fallback, item.wantFallbk)
+			}
+			if claims != len(item.amounts) {
+				t.Fatalf("claims = %d, want %d", claims, len(item.amounts))
+			}
+			if _, isClaimedAverage := claimedAverageSchedule(descriptor); !isClaimedAverage {
+				t.Fatalf("descriptor = %+v, want tight claimed-average shape", descriptor)
+			}
+		})
+	}
+}
