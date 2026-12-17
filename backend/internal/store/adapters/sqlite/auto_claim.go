@@ -30,10 +30,11 @@ func (s *sqliteStore) autoClaimSweepMarked(alreadyMarked bool) error {
 	if err != nil {
 		return err
 	}
-	merchantKeys := make(map[string]string, len(promotions))
+	promotionKeys := make(map[string]string, len(promotions))
 	for _, promotion := range promotions {
-		merchantKeys[promotion.ScheduleID] = promotion.MerchantKey
+		promotionKeys[promotion.ScheduleID] = promotion.MerchantKey
 	}
+	merchantKeys := domain.MerchantKeysForAutoClaim(model.Transactions, promotionKeys)
 	updates := domain.FindAutoClaims(model.Transactions, model.Schedules, merchantKeys)
 	if len(updates) == 0 {
 		return nil
@@ -45,6 +46,6 @@ func (s *sqliteStore) autoClaimSweepMarked(alreadyMarked bool) error {
 			Claim:         update.Claim,
 		})
 	}
-	_, err = s.setTransactionClaimsMarked(claims, nil, !alreadyMarked)
+	_, err = s.setTransactionClaimsMarked(claims, nil, !alreadyMarked, "auto_claim_sweep")
 	return err
 }

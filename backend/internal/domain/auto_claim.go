@@ -206,7 +206,7 @@ func autoClaimDay(transaction types.Transaction) string {
 // adding it keeps spikes within the schedule's spike allowance over its
 // current window. claimsBySchedule holds claimed actuals per schedule,
 // ordered by occurrence date, including claims assigned earlier in the batch.
-func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, claimed map[string]map[string]bool, merchantKeys map[string]string, claimsBySchedule map[string][]ClaimedAmount) *types.TransactionClaim {
+func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, claimed map[string]map[string]bool, merchantKeys map[string][]string, claimsBySchedule map[string][]ClaimedAmount) *types.TransactionClaim {
 	// Automatic claiming reads evidence rows: an unclaimed enabled or
 	// pending non-void row (projected rows never claim automatically).
 	if transaction.Claim != nil || !EvidenceParticipates(transaction) {
@@ -242,8 +242,15 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 		if !autoClaimRoutesMatch(transaction, *schedule) {
 			continue
 		}
-		if key := merchantKeys[schedule.ID]; key != "" {
-			if !autoClaimMerchantMatches(transaction.Name, key) {
+		if keys := merchantKeys[schedule.ID]; len(keys) > 0 {
+			matched := false
+			for _, key := range keys {
+				if autoClaimMerchantMatches(transaction.Name, key) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
 				continue
 			}
 		} else if !autoClaimNamesMatch(transaction.Name, schedule.Name) {
@@ -356,10 +363,47 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 	return &types.TransactionClaim{ScheduleID: best.scheduleID, OccurrenceDate: best.date}
 }
 
+// MerchantKeysForAutoClaim builds the per-schedule merchant keys the
+// matcher gates on. Each schedule inherits the normalized merchant keys of
+// its participating claimed transactions, so matching follows the
+// descriptor family a schedule already records rather than its current
+// display name; a non-empty promotion key replaces the derived keys for
+// its schedule.
+func MerchantKeysForAutoClaim(transactions []types.Transaction, promotionKeys map[string]string) map[string][]string {
+	keys := make(map[string][]string)
+	seen := make(map[string]map[string]bool)
+	for i := range transactions {
+		transaction := &transactions[i]
+		if transaction.Claim == nil || !ClaimedActualParticipates(*transaction) {
+			continue
+		}
+		key := NormalizedMerchantKey(transaction.Name)
+		if key == "" {
+			continue
+		}
+		scheduleSeen := seen[transaction.Claim.ScheduleID]
+		if scheduleSeen == nil {
+			scheduleSeen = map[string]bool{}
+			seen[transaction.Claim.ScheduleID] = scheduleSeen
+		}
+		if scheduleSeen[key] {
+			continue
+		}
+		scheduleSeen[key] = true
+		keys[transaction.Claim.ScheduleID] = append(keys[transaction.Claim.ScheduleID], key)
+	}
+	for scheduleID, key := range promotionKeys {
+		if key != "" {
+			keys[scheduleID] = []string{key}
+		}
+	}
+	return keys
+}
+
 // FindAutoClaims maps every unclaimed transaction to its unambiguous schedule
 // occurrence. Callers apply the updates through the existing claim write
 // path so validation and dirty marking stay uniform.
-func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule, merchantKeys map[string]string) []types.TransactionClaimUpdate {
+func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule, merchantKeys map[string][]string) []types.TransactionClaimUpdate {
 	claimed := make(map[string]map[string]bool, len(schedules))
 	for i := range transactions {
 		transaction := &transactions[i]

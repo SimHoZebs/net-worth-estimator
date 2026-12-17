@@ -53,7 +53,7 @@ func (s *sqliteStore) CreateTransaction(transaction types.Transaction) (types.Tr
 	transaction.Source, transaction.Pending, transaction.ExecutionOrder = store.SourceUser, false, 0
 	transaction.Void = false
 	err = withRowTx(s.db, func(tx *userTx) error {
-		if err := createTransactionTx(tx, &transaction); err != nil {
+		if err := createTransactionTx(tx, &transaction, "transaction_create"); err != nil {
 			return err
 		}
 		return markProjectionDirtyTx(tx)
@@ -66,7 +66,7 @@ func (s *sqliteStore) CreateTransaction(transaction types.Transaction) (types.Tr
 
 // createTransactionTx runs inside an open transaction; it never marks the
 // projection dirty itself.
-func createTransactionTx(tx *userTx, transaction *types.Transaction) error {
+func createTransactionTx(tx *userTx, transaction *types.Transaction, claimSource string) error {
 	if err := claimRowID(tx, transaction.ID, "transaction"); err != nil {
 		return err
 	}
@@ -74,13 +74,13 @@ func createTransactionTx(tx *userTx, transaction *types.Transaction) error {
 	if err != nil {
 		return err
 	}
-	return insertTransaction(tx, position, transaction, store.SourceUser)
+	return insertTransaction(tx, position, transaction, store.SourceUser, claimSource)
 }
 
 // UpdateTransaction preserves the parent row, its order, and dependent evidence.
 func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Transaction, error) {
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := updateTransactionTx(tx, &transaction); err != nil {
+		if err := updateTransactionTx(tx, &transaction, "transaction_update"); err != nil {
 			return err
 		}
 		return markProjectionDirtyTx(tx)
@@ -96,7 +96,7 @@ func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Tr
 
 // updateTransactionTx runs inside an open transaction; it never marks the
 // projection dirty itself.
-func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
+func updateTransactionTx(tx *userTx, transaction *types.Transaction, claimSource string) error {
 	lifecycle, err := transactionLifecycleOf(tx, transaction.ID)
 	if err != nil {
 		return err
@@ -179,10 +179,10 @@ func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
 		return err
 	}
 	if transaction.Claim != nil {
-		if err := insertClaimTx(tx, types.TransactionClaimUpdate{TransactionID: transaction.ID, Claim: *transaction.Claim}); err != nil {
+		if err := insertClaimTx(tx, claimSource, types.TransactionClaimUpdate{TransactionID: transaction.ID, Claim: *transaction.Claim}); err != nil {
 			return err
 		}
-	} else if err := deleteClaimTx(tx, transaction.ID); err != nil {
+	} else if err := deleteClaimTx(tx, claimSource, transaction.ID); err != nil {
 		return err
 	}
 	// Owner edits reshape automatic visibility in the same write:

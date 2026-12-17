@@ -205,6 +205,7 @@ func withRowTx(db *userDB, fn func(tx *userTx) error) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("row write commit: %w", err)
 	}
+	logClaimChanges(tx.claimEvents)
 	return nil
 }
 
@@ -541,7 +542,7 @@ func replaceRuleTx(tx *userTx, rule *types.Schedule) error {
 // DeleteSchedule removes one recurrence rule.
 func (s *sqliteStore) DeleteSchedule(id string) error {
 	return withRowTx(s.db, func(tx *userTx) error {
-		if err := deleteRuleTx(tx, id); err != nil {
+		if err := deleteRuleTx(tx, "schedule_delete", id); err != nil {
 			return err
 		}
 		return markProjectionDirtyTx(tx)

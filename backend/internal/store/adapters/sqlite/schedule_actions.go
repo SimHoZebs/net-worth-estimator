@@ -38,7 +38,7 @@ func (s *sqliteStore) CreateScheduleClaimingTransaction(schedule types.Schedule,
 		if err := insertRule(tx, position, &schedule); err != nil {
 			return err
 		}
-		if err := insertClaimTx(tx, types.TransactionClaimUpdate{
+		if err := insertClaimTx(tx, "schedule_from_transaction", types.TransactionClaimUpdate{
 			TransactionID: transactionID,
 			Claim:         types.TransactionClaim{ScheduleID: schedule.ID, OccurrenceDate: occurrenceDate},
 		}); err != nil {
@@ -66,7 +66,7 @@ func (s *sqliteStore) DeleteScheduleCreatingTransaction(scheduleID string, trans
 	}
 	transaction.Source = store.SourceUser
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := deleteClaimsForRuleTx(tx, scheduleID); err != nil {
+		if err := deleteClaimsForRuleTx(tx, "schedule_end_with_transaction", scheduleID); err != nil {
 			return err
 		}
 		result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, scheduleID)
@@ -90,7 +90,7 @@ func (s *sqliteStore) DeleteScheduleCreatingTransaction(scheduleID string, trans
 		if err != nil {
 			return err
 		}
-		if err := insertTransaction(tx, position, &transaction, store.SourceUser); err != nil {
+		if err := insertTransaction(tx, position, &transaction, store.SourceUser, "schedule_end_transaction"); err != nil {
 			return err
 		}
 		return markProjectionDirtyTx(tx)

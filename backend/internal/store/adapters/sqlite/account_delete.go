@@ -453,7 +453,7 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 		return err
 	}
 	for _, ruleID := range plan.ruleIDs {
-		if err := deleteRuleTx(tx, ruleID); err != nil {
+		if err := deleteRuleTx(tx, "account_delete", ruleID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(`DELETE FROM analysis_promotions WHERE rule_id = ? AND user_id = ?`, ruleID); err != nil {

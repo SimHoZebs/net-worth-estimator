@@ -142,14 +142,14 @@ func remergeTransactions(tx *userTx, incoming []types.Transaction, synced []type
 			continue
 		}
 		allocate(&incoming[i])
-		if err := insertTransaction(tx, position, &incoming[i], store.SourceUser); err != nil {
+		if err := insertTransaction(tx, position, &incoming[i], store.SourceUser, "model_import"); err != nil {
 			return 0, err
 		}
 		position++
 	}
 	for i := range synced {
 		allocate(&synced[i])
-		if err := insertTransaction(tx, position, &synced[i], synced[i].Source); err != nil {
+		if err := insertTransaction(tx, position, &synced[i], synced[i].Source, "sync_insert"); err != nil {
 			return 0, fmt.Errorf("re-merge synced transaction: %w", err)
 		}
 		position++
@@ -518,6 +518,7 @@ func (s *sqliteStore) ApplySync(checkpoints []store.SyncCheckpoint, directives [
 	if err := tx.Commit(); err != nil {
 		return summary, fmt.Errorf("sync commit: %w", err)
 	}
+	logClaimChanges(tx.claimEvents)
 	// The provisioned-account mark is consumed by this commit: the single
 	// dirty decision above already included it.
 	s.provisionedDirty.Store(false)

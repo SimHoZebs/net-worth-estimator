@@ -436,8 +436,9 @@ projection stops double-counting and the recorded rows stay intact.
   claim names a real scheduled occurrence; the same write persists the
   adjusted schedule row through the ordinary schedule update. Clearing a
   claim stays a manual single-row edit. This action creates no promotion
-  record, so schedules linked this way keep the name-based auto-claim
-  fallback when no promotion exists.
+  record. The claims it writes still teach auto-claim the pattern
+  descriptors, because a schedule without a promotion derives its merchant
+  keys from its participating claimed transactions.
 
 ## Transfer matching
 

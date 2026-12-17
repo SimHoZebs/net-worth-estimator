@@ -343,7 +343,7 @@ func supersedeRules(tx *userTx, model *types.FinancialModel, manualID, syncedID 
 		}
 		destinations := replaceIDs(rule.Destinations, manualID, syncedID)
 		if source != nil && containsID(destinations, *source) {
-			if err := deleteRuleTx(tx, rule.ID); err != nil {
+			if err := deleteRuleTx(tx, "account_supersede", rule.ID); err != nil {
 				return nil, err
 			}
 			deleted = append(deleted, rule.ID)
@@ -365,8 +365,8 @@ func supersedeRules(tx *userTx, model *types.FinancialModel, manualID, syncedID 
 	return deleted, nil
 }
 
-func deleteRuleTx(tx *userTx, ruleID string) error {
-	if err := deleteClaimsForRuleTx(tx, ruleID); err != nil {
+func deleteRuleTx(tx *userTx, source string, ruleID string) error {
+	if err := deleteClaimsForRuleTx(tx, source, ruleID); err != nil {
 		return err
 	}
 	result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, ruleID)

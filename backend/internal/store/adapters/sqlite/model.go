@@ -320,7 +320,7 @@ const transactionSelect = `p.id, p.name, p.source_account_id, p.destination_acco
 // transactionJoins attaches the transaction satellites to a transactions alias p.
 const transactionJoins = `FROM transactions p LEFT JOIN transaction_sim s ON s.user_id = p.user_id AND s.transaction_id = p.id LEFT JOIN transaction_claims c ON c.user_id = p.user_id AND c.transaction_id = p.id`
 
-func insertTransaction(tx *userTx, position int, transaction *types.Transaction, source string) error {
+func insertTransaction(tx *userTx, position int, transaction *types.Transaction, source string, claimSource string) error {
 	if transaction.ExecutionOrder == 0 {
 		if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) + 1 FROM transaction_sim WHERE user_id = ?`).Scan(&transaction.ExecutionOrder); err != nil {
 			return fmt.Errorf("allocate transaction execution order: %w", err)
@@ -366,7 +366,7 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 	// with the force-disable above, the shared upsert keeps a pending bank
 	// row enabled exactly when claimed for restored holds too.
 	if transaction.Claim != nil {
-		if err := upsertClaimTx(tx, transaction.ID, *transaction.Claim); err != nil {
+		if err := upsertClaimTx(tx, claimSource, transaction.ID, *transaction.Claim); err != nil {
 			return fmt.Errorf("insert transaction claim %s: %w", transaction.ID, err)
 		}
 	}

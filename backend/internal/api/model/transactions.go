@@ -222,9 +222,9 @@ func (s *handler) recordTransaction(ctx context.Context, input *transactionInput
 	if err != nil {
 		return nil, apierror.Internal(ctx, err)
 	}
-	merchantKeys := make(map[string]string, len(promotions))
+	promotionKeys := make(map[string]string, len(promotions))
 	for _, promotion := range promotions {
-		merchantKeys[promotion.ScheduleID] = promotion.MerchantKey
+		promotionKeys[promotion.ScheduleID] = promotion.MerchantKey
 	}
 	row, issues, saved, revision, err := runFinanceRowWrite(ctx, s, func(model *types.FinancialModel) {
 		transaction.Destinations = displayDestinations(model, transaction.Destinations)
@@ -249,6 +249,7 @@ func (s *handler) recordTransaction(ctx context.Context, input *transactionInput
 				dates[existing.Claim.OccurrenceDate] = true
 			}
 			claimsBySchedule := domain.ClaimedAmountsBySchedule(existingClaims)
+			merchantKeys := domain.MerchantKeysForAutoClaim(model.Transactions, promotionKeys)
 			if match := domain.MatchAutoClaim(transaction, model.Schedules, claimed, merchantKeys, claimsBySchedule); match != nil {
 				transaction.Claim = match
 			}

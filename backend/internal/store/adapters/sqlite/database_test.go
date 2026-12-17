@@ -148,7 +148,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		}
 		pending := syncPendingTransaction("same-transaction", "checking", "2026-08-02")
 		pending.ID = pendingID
-		if err := insertTransaction(tx, 1, &pending.Transaction, store.SourceBankSync); err != nil {
+		if err := insertTransaction(tx, 1, &pending.Transaction, store.SourceBankSync, "sync_insert"); err != nil {
 			tx.Rollback()
 			t.Fatal(err)
 		}

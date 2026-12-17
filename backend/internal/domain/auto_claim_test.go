@@ -340,7 +340,7 @@ func TestMatchAutoClaimPromotionKeySurvivesRename(t *testing.T) {
 		Amount: autoClaimTestAmount("15"), Recurrence: monthlyTestRecurrence(),
 		StartDate: "2026-01-01", Enabled: true,
 	}}
-	merchantKeys := map[string]string{"sub": "netflix"}
+	merchantKeys := map[string][]string{"sub": {"netflix"}}
 	transaction := autoClaimTestTransaction("tx-1", "NETFLIX.COM", "2026-02-02", "15", &account)
 	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, merchantKeys, nil)
 	if match == nil || match.ScheduleID != "sub" || match.OccurrenceDate != "2026-02-01" {
@@ -355,7 +355,7 @@ func TestMatchAutoClaimPromotionKeyMismatchRefusesNameMatch(t *testing.T) {
 		Amount: autoClaimTestAmount("15"), Recurrence: monthlyTestRecurrence(),
 		StartDate: "2026-01-01", Enabled: true,
 	}}
-	merchantKeys := map[string]string{"sub": "uber"}
+	merchantKeys := map[string][]string{"sub": {"uber"}}
 	transaction := autoClaimTestTransaction("tx-1", "NETFLIX", "2026-02-01", "15", &account)
 	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, merchantKeys, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for mismatched promotion key", match)
@@ -370,7 +370,7 @@ func TestMatchAutoClaimPromotionKeyRespectsOtherGates(t *testing.T) {
 		Amount: autoClaimTestAmount("1000"), Recurrence: monthlyTestRecurrence(),
 		StartDate: "2026-01-01", Enabled: true,
 	}
-	merchantKeys := map[string]string{"sub": "rent"}
+	merchantKeys := map[string][]string{"sub": {"rent"}}
 	baseTransaction := func() types.Transaction {
 		return autoClaimTestTransaction("tx-1", "RENT PAYMENT", "2026-02-02", "1000", &account)
 	}
@@ -431,5 +431,62 @@ func TestMatchAutoClaimPromotionKeyRespectsOtherGates(t *testing.T) {
 				t.Fatalf("match = %+v, want nil", match)
 			}
 		})
+	}
+}
+
+func TestMerchantKeysForAutoClaimDerivesFromClaimedTransactions(t *testing.T) {
+	account := "checking"
+	claimedTx := autoClaimTestTransaction("tx-old", "PROG DIRECT INS INS PREM", "2026-01-16", "159.89", &account)
+	claimedTx.Claim = &types.TransactionClaim{ScheduleID: "insurance", OccurrenceDate: "2026-01-16"}
+	// A second descriptor variant for the same schedule derives a second key.
+	variantTx := autoClaimTestTransaction("tx-older", "ORIG CO NAME:BANK OF AMERICA PMT", "2025-12-16", "159.89", &account)
+	variantTx.Claim = &types.TransactionClaim{ScheduleID: "insurance", OccurrenceDate: "2025-12-16"}
+	voidTx := autoClaimTestTransaction("tx-void", "VOIDED MERCHANT PAYMENT", "2026-01-16", "159.89", &account)
+	voidTx.Void = true
+	voidTx.Claim = &types.TransactionClaim{ScheduleID: "insurance", OccurrenceDate: "2026-01-16"}
+
+	keys := MerchantKeysForAutoClaim([]types.Transaction{claimedTx, variantTx, voidTx}, nil)
+	want := []string{"prog", "orig"}
+	got := keys["insurance"]
+	if len(got) != len(want) {
+		t.Fatalf("derived keys = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("derived keys = %v, want %v", got, want)
+		}
+	}
+
+	// A renamed schedule matches by the derived key, not its display name.
+	schedules := []types.Schedule{{
+		ID: "insurance", Name: "Car Insurance", SourceAccountID: &account,
+		Amount: autoClaimTestAmount("159.89"), Recurrence: monthlyTestRecurrence(),
+		StartDate: "2025-12-16", Enabled: true,
+	}}
+	transaction := autoClaimTestTransaction("tx-1", "PROG DIRECT INS INS PREM XXXXX6514", "2026-02-16", "159.89", &account)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, keys, nil)
+	if match == nil || match.ScheduleID != "insurance" || match.OccurrenceDate != "2026-02-16" {
+		t.Fatalf("match = %+v, want insurance on 2026-02-16 from derived key", match)
+	}
+}
+
+func TestMerchantKeysForAutoClaimPromotionReplacesDerived(t *testing.T) {
+	account := "checking"
+	claimedTx := autoClaimTestTransaction("tx-old", "PROG DIRECT INS", "2026-01-16", "159.89", &account)
+	claimedTx.Claim = &types.TransactionClaim{ScheduleID: "insurance", OccurrenceDate: "2026-01-16"}
+
+	keys := MerchantKeysForAutoClaim([]types.Transaction{claimedTx}, map[string]string{"insurance": "other"})
+	if got := keys["insurance"]; len(got) != 1 || got[0] != "other" {
+		t.Fatalf("keys = %v, want [other] (promotion replaces derived)", got)
+	}
+
+	schedules := []types.Schedule{{
+		ID: "insurance", Name: "Car Insurance", SourceAccountID: &account,
+		Amount: autoClaimTestAmount("159.89"), Recurrence: monthlyTestRecurrence(),
+		StartDate: "2025-12-16", Enabled: true,
+	}}
+	transaction := autoClaimTestTransaction("tx-1", "PROG DIRECT INS", "2026-02-16", "159.89", &account)
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, keys, nil); match != nil {
+		t.Fatalf("match = %+v, want nil when promotion key replaces the derived key", match)
 	}
 }

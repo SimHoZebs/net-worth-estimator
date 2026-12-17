@@ -125,9 +125,18 @@ occurrence is claimed automatically, with the same stored claim and gates as a
 manual link. A schedule created from a confirmed pattern stores that pattern's
 normalized merchant key on its promotion, so future movements are matched by
 the observed merchant identity instead of the editable schedule name. Renaming
-the schedule leaves its automatic claims intact. Schedules with no promotion
-keep the name-based match, and every other route, date-window, and
-single-winner gate stays unchanged.
+the schedule leaves its automatic claims intact. A schedule with no promotion
+instead derives its merchant keys from its participating claimed transactions,
+so a manual link also teaches the matcher the descriptor family the schedule
+records. A promotion key replaces the derived keys for its schedule. Every
+other route, date-window, and single-winner gate stays unchanged.
+
+Claim writes log at the store layer after the surrounding transaction
+commits. Each changed claim records one line naming its source (manual
+update, auto-claim sweep, pattern link, schedule action, sync, or import),
+the transaction, the schedule and occurrence date, and the claim it
+replaced. Unchanged claim rewrites log nothing, and a rolled-back write
+logs nothing.
 
 Amount matching depends on the schedule's amount. The matching arithmetic,
 including spike allowance and same-batch counting, is owned by

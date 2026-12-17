@@ -44,6 +44,7 @@ func (s *sqliteStore) ImportReviewedModel(current, next *types.FinancialModel) e
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("reviewed import commit: %w", err)
 	}
+	logClaimChanges(tx.claimEvents)
 	return nil
 }
 
@@ -169,7 +170,7 @@ func (t *reviewedImportTarget) CreateSchedule(rule types.Schedule) (types.Schedu
 }
 
 func (t *reviewedImportTarget) UpdateTransaction(transaction types.Transaction) (types.Transaction, error) {
-	if err := updateTransactionTx(t.tx, &transaction); err != nil {
+	if err := updateTransactionTx(t.tx, &transaction, "model_import"); err != nil {
 		return types.Transaction{}, err
 	}
 	return transaction, nil
@@ -189,14 +190,14 @@ func (t *reviewedImportTarget) CreateTransaction(transaction types.Transaction) 
 	}
 	transaction.Source, transaction.Pending, transaction.ExecutionOrder = store.SourceUser, false, 0
 	transaction.Void = false
-	if err := createTransactionTx(t.tx, &transaction); err != nil {
+	if err := createTransactionTx(t.tx, &transaction, "model_import"); err != nil {
 		return types.Transaction{}, err
 	}
 	return transaction, nil
 }
 
 func (t *reviewedImportTarget) DeleteSchedule(id string) error {
-	return deleteRuleTx(t.tx, id)
+	return deleteRuleTx(t.tx, "model_import", id)
 }
 
 func (t *reviewedImportTarget) SaveCheckpoint(checkpoint types.Checkpoint) (types.Checkpoint, error) {

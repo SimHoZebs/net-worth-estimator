@@ -3,16 +3,51 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
+	"log/slog"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+// claimChange is one committed claim write: a claim set or released on one
+// transaction, attributed to the write path that made it. Previous fields
+// name the claim the write replaced, and are empty when there was none.
+type claimChange struct {
+	source                 string
+	action                 string // "set" or "release"
+	transactionID          string
+	scheduleID             string
+	occurrenceDate         string
+	previousScheduleID     string
+	previousOccurrenceDate string
+}
+
+// logClaimChanges records committed claim writes. It runs only after the
+// surrounding transaction commits, so the log never claims a write that
+// rolled back. It logs identifiers and dates only, never names, amounts,
+// or subjects.
+func logClaimChanges(events []claimChange) {
+	for _, event := range events {
+		attrs := []any{
+			"source", event.source,
+			"action", event.action,
+			"transaction_id", event.transactionID,
+		}
+		if event.scheduleID != "" {
+			attrs = append(attrs, "schedule_id", event.scheduleID, "occurrence_date", event.occurrenceDate)
+		}
+		if event.previousScheduleID != "" {
+			attrs = append(attrs, "previous_schedule_id", event.previousScheduleID, "previous_occurrence_date", event.previousOccurrenceDate)
+		}
+		slog.Info("transaction claim changed", attrs...)
+	}
+}
+
 // SetTransactionClaims replaces occurrence claims for the named transactions in one
 // transaction. It touches only transaction_claims plus enabling a claimed
 // pending hold so concurrent name or amount edits never lose data.
 func (s *sqliteStore) SetTransactionClaims(claims []types.TransactionClaimUpdate) ([]types.Transaction, error) {
-	return s.setTransactionClaims(claims, nil)
+	return s.setTransactionClaims(claims, nil, "set_transaction_claims")
 }
 
 // SetPatternTransactionClaimsAndSchedule persists one pattern-to-existing-rule
@@ -35,7 +70,7 @@ func (s *sqliteStore) SetPatternTransactionClaimsAndSchedule(findingID, actor st
 			return err
 		}
 		for _, item := range claims {
-			if err := insertClaimTx(tx, item); err != nil {
+			if err := insertClaimTx(tx, "pattern_existing_schedule", item); err != nil {
 				return err
 			}
 		}
@@ -153,15 +188,15 @@ func updateRuleStartEndTx(tx *userTx, adjustment types.PatternScheduleAdjustment
 	return nil
 }
 
-func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate, accept func(*userTx) error) ([]types.Transaction, error) {
-	return s.setTransactionClaimsMarked(claims, accept, true)
+func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate, accept func(*userTx) error, source string) ([]types.Transaction, error) {
+	return s.setTransactionClaimsMarked(claims, accept, true, source)
 }
 
 // setTransactionClaimsMarked is setTransactionClaims with control over the
 // in-transaction projection dirty mark. The post-sync auto-claim sweep uses
 // mark=false when the sync already marked dirty in its own transaction, so
 // one sync bumps the projection revision exactly once.
-func (s *sqliteStore) setTransactionClaimsMarked(claims []types.TransactionClaimUpdate, accept func(*userTx) error, markDirty bool) ([]types.Transaction, error) {
+func (s *sqliteStore) setTransactionClaimsMarked(claims []types.TransactionClaimUpdate, accept func(*userTx) error, markDirty bool, source string) ([]types.Transaction, error) {
 	if len(claims) == 0 {
 		return []types.Transaction{}, nil
 	}
@@ -173,7 +208,7 @@ func (s *sqliteStore) setTransactionClaimsMarked(claims []types.TransactionClaim
 			}
 		}
 		for _, item := range claims {
-			if err := insertClaimTx(tx, item); err != nil {
+			if err := insertClaimTx(tx, source, item); err != nil {
 				return err
 			}
 		}
@@ -211,14 +246,14 @@ func (s *sqliteStore) setTransactionClaimsMarked(claims []types.TransactionClaim
 // that records a new claim (manual claim, owner update, schedule-from-
 // transaction, pattern promotion) routes through it, so a pending bank row
 // is enabled exactly when it carries a claim.
-func insertClaimTx(tx *userTx, item types.TransactionClaimUpdate) error {
+func insertClaimTx(tx *userTx, source string, item types.TransactionClaimUpdate) error {
 	if item.TransactionID == "" {
 		return store.InvalidID(item.TransactionID)
 	}
 	if item.Claim.ScheduleID == "" || item.Claim.OccurrenceDate == "" {
 		return fmt.Errorf("%w: transaction claim requires a rule and date", store.ErrPatternToExistingScheduleInvalid)
 	}
-	return upsertClaimTx(tx, item.TransactionID, item.Claim)
+	return upsertClaimTx(tx, source, item.TransactionID, item.Claim)
 }
 
 // upsertClaimTx writes one claim row exactly as carried, enabling a pending
@@ -226,7 +261,11 @@ func insertClaimTx(tx *userTx, item types.TransactionClaimUpdate) error {
 // non-empty rule and date: insertTransaction uses it to restore carried
 // claims verbatim (seed import and fresh-row inserts), where the enabled
 // side effect still keeps a claimed pending row enabled.
-func upsertClaimTx(tx *userTx, transactionID string, claim types.TransactionClaim) error {
+func upsertClaimTx(tx *userTx, source string, transactionID string, claim types.TransactionClaim) error {
+	previous, hasPrevious, err := claimOfTx(tx, transactionID)
+	if err != nil {
+		return err
+	}
 	lifecycle, err := transactionLifecycleOf(tx, transactionID)
 	if err != nil {
 		return err
@@ -245,13 +284,37 @@ func upsertClaimTx(tx *userTx, transactionID string, claim types.TransactionClai
 		transactionID, claim.ScheduleID, claim.OccurrenceDate); err != nil {
 		return fmt.Errorf("set transaction claim %s: %w", transactionID, err)
 	}
-	return refreshVisibilityForTransactionTx(tx, transactionID)
+	if err := refreshVisibilityForTransactionTx(tx, transactionID); err != nil {
+		return err
+	}
+	// Only a changed claim is a link event: owner writes carry the stored
+	// claim verbatim on unrelated edits, and logging those rewrites would
+	// bury real manual links under noise.
+	if !hasPrevious || previous != claim {
+		event := claimChange{
+			source:         source,
+			action:         "set",
+			transactionID:  transactionID,
+			scheduleID:     claim.ScheduleID,
+			occurrenceDate: string(claim.OccurrenceDate),
+		}
+		if hasPrevious {
+			event.previousScheduleID = previous.ScheduleID
+			event.previousOccurrenceDate = string(previous.OccurrenceDate)
+		}
+		tx.claimEvents = append(tx.claimEvents, event)
+	}
+	return nil
 }
 
 // deleteClaimTx releases one transaction's claim, the counterpart of
 // insertClaimTx: a pending bank row that loses its claim is disabled, so it
 // never executes unclaimed while the bank still reports the hold.
-func deleteClaimTx(tx *userTx, transactionID string) error {
+func deleteClaimTx(tx *userTx, source string, transactionID string) error {
+	previous, hasPrevious, err := claimOfTx(tx, transactionID)
+	if err != nil {
+		return err
+	}
 	lifecycle, err := transactionLifecycleOf(tx, transactionID)
 	if err != nil {
 		return err
@@ -264,12 +327,46 @@ func deleteClaimTx(tx *userTx, transactionID string) error {
 			return fmt.Errorf("disable released claim %s: %w", transactionID, err)
 		}
 	}
-	return refreshVisibilityForTransactionTx(tx, transactionID)
+	if err := refreshVisibilityForTransactionTx(tx, transactionID); err != nil {
+		return err
+	}
+	if hasPrevious {
+		tx.claimEvents = append(tx.claimEvents, claimChange{
+			source:                 source,
+			action:                 "release",
+			transactionID:          transactionID,
+			previousScheduleID:     previous.ScheduleID,
+			previousOccurrenceDate: string(previous.OccurrenceDate),
+		})
+	}
+	return nil
 }
 
 // deleteClaimsForRuleTx releases every claim on one rule, disabling each
 // pending bank row that carried one.
-func deleteClaimsForRuleTx(tx *userTx, ruleID string) error {
+func deleteClaimsForRuleTx(tx *userTx, source string, ruleID string) error {
+	released, err := tx.Query(`SELECT transaction_id, fulfills_occurrence_date FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = ?`, ruleID)
+	if err != nil {
+		return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+	}
+	var releasedClaims []claimChange
+	for released.Next() {
+		var event claimChange
+		event.source, event.action = source, "release"
+		event.previousScheduleID = ruleID
+		if err := released.Scan(&event.transactionID, &event.previousOccurrenceDate); err != nil {
+			released.Close()
+			return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+		}
+		releasedClaims = append(releasedClaims, event)
+	}
+	if err := released.Err(); err != nil {
+		released.Close()
+		return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+	}
+	if err := released.Close(); err != nil {
+		return fmt.Errorf("find claims for schedule %s: %w", ruleID, err)
+	}
 	rows, err := tx.Query(`SELECT c.transaction_id FROM transaction_claims c
 		JOIN transactions t ON t.id = c.transaction_id AND t.user_id = c.user_id
 		WHERE c.fulfills_rule_id = ? AND t.pending = 1 AND t.source != ? AND c.user_id = ?`, ruleID, store.SourceUser)
@@ -303,6 +400,7 @@ func deleteClaimsForRuleTx(tx *userTx, ruleID string) error {
 			return err
 		}
 	}
+	tx.claimEvents = append(tx.claimEvents, releasedClaims...)
 	return nil
 }
 
@@ -346,7 +444,7 @@ func (s *sqliteStore) MergeHoldIntoTransaction(holdID, postedTransactionID strin
 			return fmt.Errorf("%w: This hold and the posted charge record different occurrences. Release one claim before merging.", store.ErrHoldMergeConflict)
 		}
 		if holdClaimed && !postedClaimed {
-			if err := upsertClaimTx(tx, postedTransactionID, holdClaim); err != nil {
+			if err := upsertClaimTx(tx, "merge_hold", postedTransactionID, holdClaim); err != nil {
 				return err
 			}
 		}

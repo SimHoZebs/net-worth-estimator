@@ -637,7 +637,7 @@ func applyBankDirectives(tx *userTx, directives []store.BankDirective, summary *
 				if err := claimRowID(tx, transaction.ID, "transaction"); err != nil {
 					return nil, false, err
 				}
-				if err := insertTransaction(tx, position, &transaction, transaction.Source); err != nil {
+				if err := insertTransaction(tx, position, &transaction, transaction.Source, "sync_insert"); err != nil {
 					return nil, false, err
 				}
 				if err := recordBankKeys(tx, transaction.ID, upsert.Keys); err != nil {

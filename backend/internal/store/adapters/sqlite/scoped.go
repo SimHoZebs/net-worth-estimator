@@ -25,6 +25,10 @@ type userDB struct {
 type userTx struct {
 	*sql.Tx
 	userID string
+	// claimEvents collects claim writes made inside this transaction.
+	// The commit sites flush them to the log only after a successful
+	// commit, so a rolled-back write never records a claim change.
+	claimEvents []claimChange
 }
 
 func userArgs(userID string, args []any) []any {
